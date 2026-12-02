@@ -1,5 +1,5 @@
 ---
-import { ABOUT, type Lang } from '../i18n/about';
+import { ABOUT, LANGS, type Lang } from '../i18n/about';
 
 interface Props {
   lang: Lang;
@@ -21,13 +21,26 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
     <meta property="og:image" content={new URL(t.photo.src, Astro.site)} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={ABOUT[l].htmlLang} href={new URL(ABOUT[l].path, Astro.site)} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL('/', Astro.site)} />
   </head>
   <body>
     <main class="page">
       <div class="text">
+        <nav class="langs" aria-label={t.labels.langs}>
+          {
+            LANGS.map((l) =>
+              l === Astro.props.lang ? (
+                <span aria-current="page" lang={ABOUT[l].htmlLang}>{ABOUT[l].langName}</span>
+              ) : (
+                <a href={ABOUT[l].path} lang={ABOUT[l].htmlLang} hreflang={ABOUT[l].htmlLang}>{ABOUT[l].langName}</a>
+              ),
+            )
+          }
+        </nav>
         <header>
-          <h1>{t.name}<span class="local">{t.nameLocal}</span></h1>
-          <p class="lede">{t.lede.map((l) => <span class="nb">{l}</span>)}</p>
+          <h1>{t.name}{t.nameLocal && <span class="local">{t.nameLocal}</span>}</h1>
+          <p class="lede">{t.lede.map((l, i) => <Fragment>{i > 0 && t.htmlLang === 'en' ? ' ' : ''}<span class="nb">{l}</span></Fragment>)}</p>
         </header>
 
         <section>
@@ -64,14 +77,46 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       </div>
 
       <figure class="photo">
-        <a href={t.photo.href}>
+        <a href={t.photo.href} class="photo-link">
           <img src={t.photo.src} alt={t.photo.alt} width="1086" height="1448" decoding="async" />
-          <figcaption>{t.photo.caption}</figcaption>
+          <figcaption>{t.photo.caption}<span class="arrow" aria-hidden="true">→</span></figcaption>
         </a>
       </figure>
 
       <footer class="foot">© {new Date().getFullYear()} {t.name}</footer>
     </main>
+
+    <script is:inline>
+      // 点照片：先让字退场，再跳到肖像后期页。照片本身由跨页 View Transition 接到那边的位置。
+      (function () {
+        var link = document.querySelector('.photo-link');
+        if (!link) return;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var prefetched = false;
+        function prefetch() {
+          if (prefetched) return;
+          prefetched = true;
+          var l = document.createElement('link');
+          l.rel = 'prefetch';
+          l.href = link.href;
+          document.head.appendChild(l);
+        }
+        link.addEventListener('pointerenter', prefetch);
+        link.addEventListener('focus', prefetch);
+        link.addEventListener('click', function (e) {
+          if (reduce || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          document.documentElement.classList.add('leaving');
+          setTimeout(function () {
+            location.href = link.href;
+          }, 380);
+        });
+        // 从那边按返回键回来时，页面可能是从缓存里恢复的，要把字放回来
+        window.addEventListener('pageshow', function () {
+          document.documentElement.classList.remove('leaving');
+        });
+      })();
+    </script>
 
     <style is:global>
       /*
@@ -81,8 +126,12 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
        * - 页尾弱化。
        * 字只有五级：名字 > 一句介绍 > 项目名 > 说明和链接 > 标签和页尾。
        */
+      @view-transition {
+        navigation: auto;
+      }
       :root {
-        --paper: #f7f6f3;
+        color-scheme: light;
+        --paper: #faf8f3;
         --ink: #23262a;
         --ink-soft: #6b6963;
         --ink-faint: #77746d;
@@ -91,23 +140,14 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         --copper-wash: rgba(163, 74, 41, 0.08);
         --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
           'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        --sans-ja: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
+          'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
         --mono: ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace;
         --ease: cubic-bezier(0.16, 1, 0.3, 1);
         --gap-tight: 12px;
         --gap-para: 24px;
         --gap-group: 40px;
         --gap-block: 64px;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --paper: #1a1b1d;
-          --ink: #ecebe7;
-          --ink-soft: #a29f98;
-          --ink-faint: #7a7873;
-          --line: rgba(236, 235, 231, 0.14);
-          --copper: #e38f5c;
-          --copper-wash: rgba(227, 143, 92, 0.12);
-        }
       }
       * {
         box-sizing: border-box;
@@ -120,6 +160,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         font-size: 16px;
         line-height: 1.7;
         -webkit-font-smoothing: antialiased;
+      }
+      html:lang(ja) body,
+      [lang='ja'] {
+        font-family: var(--sans-ja);
       }
       a {
         color: var(--copper);
@@ -261,21 +305,79 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         display: block;
         width: 100%;
         height: auto;
-        transition: opacity 0.25s var(--ease);
+        view-transition-name: portrait;
       }
+      /* 小字平时几乎看不见，鼠标移到照片上才浮出来 */
       .photo figcaption {
+        display: flex;
+        align-items: baseline;
+        gap: 0.4em;
         margin-top: var(--gap-tight);
         font-size: 0.8125rem;
-        transition: color 0.2s var(--ease);
+        opacity: 0.18;
+        transition: opacity 0.4s var(--ease), color 0.4s var(--ease);
+      }
+      .photo .arrow {
+        transform: translateX(-4px);
+        transition: transform 0.4s var(--ease);
       }
       .photo a:hover {
         text-decoration: none;
       }
-      .photo a:hover img {
-        opacity: 0.92;
+      .photo a:hover figcaption,
+      .photo a:focus-visible figcaption {
+        opacity: 1;
+        color: var(--ink);
       }
-      .photo a:hover figcaption {
+      .photo a:hover .arrow,
+      .photo a:focus-visible .arrow {
+        transform: translateX(0);
+      }
+      /* 触屏没有悬停，小字常显但仍然淡 */
+      @media (hover: none) {
+        .photo figcaption {
+          opacity: 0.55;
+        }
+      }
+
+      /* 点了照片：字先退场，照片留下，接着跳页 */
+      .langs,
+      .text header,
+      .text section,
+      .foot,
+      .photo figcaption {
+        transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
+      }
+      .leaving .langs,
+      .leaving .text header,
+      .leaving .text section,
+      .leaving .foot,
+      .leaving .photo figcaption,
+      .leaving .photo a:hover figcaption {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+      .leaving .text section {
+        transition-delay: 0.04s;
+      }
+      ::view-transition-group(portrait) {
+        animation-duration: 0.9s;
+        animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+      }
+
+      .langs {
+        display: flex;
+        gap: var(--gap-tight);
+        margin-bottom: var(--gap-group);
+        font-size: 0.75rem;
+        color: var(--ink);
+      }
+      .langs a {
+        color: var(--ink-faint);
+      }
+      .langs a:hover {
         color: var(--copper);
+        text-decoration: none;
       }
 
       /* 页尾弱化 */
