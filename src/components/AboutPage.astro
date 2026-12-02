@@ -79,12 +79,17 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       <figure class="photo">
         <a href={t.photo.href} class="photo-link">
           <img src={t.photo.src} alt={t.photo.alt} width="1086" height="1448" decoding="async" />
-          <figcaption>{t.photo.caption}<span class="arrow" aria-hidden="true">→</span></figcaption>
+          <span class="glare" aria-hidden="true"></span>
+          <figcaption>
+            <span>{t.photo.caption}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </figcaption>
         </a>
       </figure>
 
       <footer class="foot">© {new Date().getFullYear()} {t.name}</footer>
     </main>
+    <div class="dim" aria-hidden="true"></div>
 
     <script is:inline>
       // 点照片：先让字退场，再跳到肖像后期页。照片本身由跨页 View Transition 接到那边的位置。
@@ -101,8 +106,30 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           l.href = link.href;
           document.head.appendChild(l);
         }
-        link.addEventListener('pointerenter', prefetch);
-        link.addEventListener('focus', prefetch);
+        // 鼠标移到照片上：房间的灯暗下去，照片被点亮，一束光跟着鼠标在照片上走
+        var root = document.documentElement;
+        function light(on) {
+          root.classList.toggle('lit', on);
+        }
+        link.addEventListener('pointerenter', function (e) {
+          prefetch();
+          if (e.pointerType === 'mouse') light(true);
+        });
+        link.addEventListener('pointerleave', function () {
+          light(false);
+        });
+        link.addEventListener('pointermove', function (e) {
+          var r = link.getBoundingClientRect();
+          link.style.setProperty('--mx', ((e.clientX - r.left) / r.width) * 100 + '%');
+          link.style.setProperty('--my', ((e.clientY - r.top) / r.height) * 100 + '%');
+        });
+        link.addEventListener('focus', function () {
+          prefetch();
+          if (link.matches(':focus-visible')) light(true);
+        });
+        link.addEventListener('blur', function () {
+          light(false);
+        });
         link.addEventListener('click', function (e) {
           if (reduce || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
@@ -113,7 +140,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         });
         // 从那边按返回键回来时，页面可能是从缓存里恢复的，要把字放回来
         window.addEventListener('pageshow', function () {
-          document.documentElement.classList.remove('leaving');
+          document.documentElement.classList.remove('leaving', 'lit');
         });
       })();
     </script>
@@ -297,68 +324,146 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         color: var(--ink-soft);
       }
 
+      /*
+       * 照片：悬停时房间变暗、照片被点亮（灯箱），一束暖光跟着鼠标。
+       * 变暗用的是肖像后期页的暗房底色，点下去之后就一路暗到那一页。
+       */
+      .photo {
+        z-index: 2;
+      }
       .photo a {
+        position: relative;
         display: block;
-        color: var(--ink-soft);
+        overflow: hidden;
+        color: #fff;
+        border-radius: 2px;
+        box-shadow: 0 0 0 rgba(255, 214, 160, 0);
+        transition: box-shadow 0.6s var(--ease), transform 0.6s var(--ease);
+      }
+      .photo a:hover {
+        text-decoration: none;
       }
       .photo img {
         display: block;
         width: 100%;
         height: auto;
         view-transition-name: portrait;
+        transition: filter 0.6s var(--ease);
       }
-      /* 小字平时几乎看不见，鼠标移到照片上才浮出来 */
+      .glare {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle at var(--mx, 50%) var(--my, 35%),
+          rgba(255, 240, 215, 0.95) 0%,
+          rgba(255, 236, 205, 0.4) 22%,
+          rgba(255, 236, 205, 0) 55%
+        );
+        mix-blend-mode: soft-light;
+        opacity: 0;
+        transition: opacity 0.5s var(--ease);
+        pointer-events: none;
+      }
       .photo figcaption {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
         display: flex;
         align-items: baseline;
-        gap: 0.4em;
-        margin-top: var(--gap-tight);
-        font-size: 0.8125rem;
-        opacity: 0.18;
-        transition: opacity 0.4s var(--ease), color 0.4s var(--ease);
+        justify-content: space-between;
+        gap: var(--gap-tight);
+        padding: 72px 20px 18px;
+        background: linear-gradient(to top, rgba(17, 15, 12, 0.72), rgba(17, 15, 12, 0));
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -0.005em;
+        opacity: 0;
+        transform: translateY(14px);
+        transition: opacity 0.45s var(--ease), transform 0.6s var(--ease);
       }
       .photo .arrow {
-        transform: translateX(-4px);
-        transition: transform 0.4s var(--ease);
+        font-weight: 400;
+        transform: translateX(-6px);
+        transition: transform 0.6s var(--ease);
       }
-      .photo a:hover {
-        text-decoration: none;
+      .lit .photo a {
+        transform: translateY(-4px);
+        box-shadow:
+          0 0 0 1px rgba(255, 236, 205, 0.12),
+          0 28px 90px -12px rgba(255, 206, 150, 0.45);
       }
-      .photo a:hover figcaption,
-      .photo a:focus-visible figcaption {
+      .lit .photo img {
+        filter: brightness(1.08) contrast(1.04) saturate(1.05);
+      }
+      .lit .glare {
         opacity: 1;
-        color: var(--ink);
       }
-      .photo a:hover .arrow,
-      .photo a:focus-visible .arrow {
+      .lit .photo figcaption {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .lit .photo .arrow {
         transform: translateX(0);
       }
-      /* 触屏没有悬停，小字常显但仍然淡 */
+
+      /* 房间的灯 */
+      .dim {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        background: #1b1916;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.6s var(--ease);
+      }
+      .lit .dim {
+        opacity: 0.62;
+      }
+
+      /* 触屏没有悬停：标题常显在照片上，不变暗 */
       @media (hover: none) {
         .photo figcaption {
-          opacity: 0.55;
+          opacity: 1;
+          transform: none;
+        }
+        .photo .arrow {
+          transform: none;
         }
       }
 
-      /* 点了照片：字先退场，照片留下，接着跳页 */
+      /* 点了照片：字退场，灯全暗，照片留下，接着跳页 */
       .langs,
       .text header,
       .text section,
-      .foot,
-      .photo figcaption {
+      .foot {
         transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
       }
       .leaving .langs,
       .leaving .text header,
       .leaving .text section,
-      .leaving .foot,
-      .leaving .photo figcaption,
-      .leaving .photo a:hover figcaption {
+      .leaving .foot {
         opacity: 0;
         transform: translateY(-8px);
       }
       .leaving .text section {
         transition-delay: 0.04s;
+      }
+      .leaving .dim {
+        opacity: 1;
+        transition-duration: 0.38s;
+      }
+      .leaving .photo figcaption,
+      .leaving .glare {
+        opacity: 0;
+        transition-duration: 0.25s;
+      }
+      .leaving .photo a {
+        box-shadow: none;
+      }
+      .leaving .photo img {
+        filter: none;
       }
       ::view-transition-group(portrait) {
         animation-duration: 0.9s;
@@ -403,9 +508,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
         .photo {
           order: 2;
-          position: static;
-          width: 50%;
+          position: relative;
+          width: 64%;
           margin-top: var(--gap-group);
+        }
+        .photo figcaption {
+          padding: 48px 14px 12px;
+          font-size: 1.0625rem;
         }
         .text > section {
           order: 3;
