@@ -1,0 +1,9 @@
+{
+ "west": 137.6,
+ "east": 140.25,
+ "south": 36.7,
+ "north": 38.6,
+ "step": 0.01,
+ "metresPerLevel": 12,
+ "source": "GSI DEM tiles (\u6a19\u9ad8\u30bf\u30a4\u30eb) zoom 9, resampled and smoothed by tools/build_relief_dem.py"
+}

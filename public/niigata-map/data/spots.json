@@ -1,0 +1,768 @@
+[
+  {
+    "id": "murakami",
+    "emoji": "🐟",
+    "color": "#ff7a59",
+    "lonlat": [139.48, 38.22],
+    "tier": "B",
+    "form": "district",
+    "name": {"zh": "村上城下町", "en": "Murakami Castle Town", "ja": "城下町・村上"},
+    "nameSource": {"en": "https://www.sake3.com/en/about.html", "ja": "https://www.sake3.com/area"},
+    "town": {"zh": "村上市", "en": "Murakami", "ja": "村上市"},
+    "what": {"zh": "满街屋檐下挂着鲑鱼干，像一条条鱼在跳舞。", "en": "Salted salmon hang under the eaves all along the street, like fish dancing in the wind.", "ja": "軒下に塩引き鮭がずらり。まるで魚がおどっているみたい。"},
+    "why": {"zh": "人少，有老街味道", "en": "Quiet, old-town charm", "ja": "人が少なく、城下町の風情たっぷり"},
+    "best": [10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 50 分钟", "en": "~50 min", "ja": "約50分"},
+      "how": {"zh": "JR 特急稻穗号", "en": "JR Ltd. Express Inaho", "ja": "JR特急いなほ"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "日本海东北道", "en": "Nihonkai-Tohoku Expwy", "ja": "日本海東北道"}
+    },
+    "events": {
+      "autumn": {"zh": "鲑鱼回到河里", "en": "Salmon return to the river", "ja": "鮭が川にもどってくる"},
+      "winter": {"zh": "屋檐下挂满鲑鱼", "en": "Salmon hang under eaves", "ja": "軒下に塩引き鮭"}
+    },
+    "trip": {"hub": "mur", "minutes": 15, "icon": "🚶", "line": "walk", "stay": 90}
+  },
+  {
+    "id": "tsukioka",
+    "emoji": "♨️",
+    "color": "#ef6fa6",
+    "lonlat": [139.3128014, 37.87961724],
+    "positionSource": "https://niigata-kankou.or.jp/spot/detail_11319.html",
+    "tier": "B",
+    "form": "district",
+    "name": {"zh": "月冈温泉", "en": "Tsukioka Onsen", "ja": "月岡温泉"},
+    "town": {"zh": "新发田市", "en": "Shibata", "ja": "新発田市"},
+    "what": {"zh": "温泉水是绿色的！泡完皮肤滑溜溜。", "en": "The hot spring water is emerald green, and your skin feels silky afterwards!", "ja": "お湯がエメラルドグリーン！入るとお肌つるつる。"},
+    "why": {"zh": "本地人爱去的温泉", "en": "A local favourite hot spring", "ja": "地元の人に愛される温泉"},
+    "best": [11, 12, 1, 2, 3],
+    "byTrain": {
+      "time": {"zh": "约 45 分钟", "en": "~45 min", "ja": "約45分"},
+      "how": {"zh": "JR 到丰荣站 + 接驳巴士", "en": "JR to Toyosaka + shuttle bus", "ja": "JR豊栄駅＋シャトルバス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 35 分钟", "en": "~35 min", "ja": "約35分"},
+      "how": {"zh": "磐越道 / 一般道", "en": "Ban-etsu Expwy / local roads", "ja": "磐越道・一般道"}
+    },
+    "events": {
+      "winter": {"zh": "边看雪边泡汤", "en": "Hot spring with snow views", "ja": "雪見風呂"}
+    },
+    "trip": {"hub": "ngt", "minutes": 45, "icon": "🚃", "line": "jrbus", "stay": 120}
+  },
+  {
+    "id": "yahiko",
+    "emoji": "⛩️",
+    "color": "#e04b4b",
+    "lonlat": [138.82602, 37.70671],
+    "positionSource": "https://www.yahiko-jinjya.or.jp/access/",
+    "terrainSite": true,
+    "tier": "S",
+    "form": "grounds",
+    "name": {"zh": "弥彦神社", "en": "Yahiko Shrine", "ja": "彌彦神社"},
+    "town": {"zh": "弥彦村", "en": "Yahiko", "ja": "弥彦村"},
+    "what": {"zh": "大大的红鸟居。坐缆车上山，一边是稻田，一边是大海。", "en": "A giant red torii gate. Ride the ropeway up: rice fields on one side, the sea on the other.", "ja": "大きな赤い鳥居。ロープウェイで山に登ると、片側は田んぼ、片側は海。"},
+    "why": {"zh": "2024 年日本人搜索新潟景点第 1", "en": "#1 most-searched Niigata spot in Japan, 2024", "ja": "2024年 新潟の観光スポット検索1位"},
+    "best": [4, 5, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "新干线到燕三条 + 弥彦线", "en": "Shinkansen to Tsubame-Sanjo + Yahiko Line", "ja": "新幹線で燕三条＋弥彦線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 50 分钟", "en": "~50 min", "ja": "約50分"},
+      "how": {"zh": "北陆道 三条燕 IC", "en": "Hokuriku Expwy, Sanjo-Tsubame IC", "ja": "北陸道 三条燕IC"}
+    },
+    "events": {
+      "spring": {"zh": "5 月 满山新绿", "en": "May: fresh green", "ja": "5月 新緑"},
+      "autumn": {"zh": "11 月 菊花节", "en": "Nov: chrysanthemum festival", "ja": "11月 菊まつり"}
+    },
+    "trip": {"hub": "ysd", "minutes": 10, "icon": "🚃", "line": "yahiko", "stay": 120}
+  },
+  {
+    "id": "tera",
+    "emoji": "🦀",
+    "color": "#ff9f1c",
+    "lonlat": [138.765, 37.635],
+    "tier": "A",
+    "form": "district",
+    "clear": 0.7,
+    "name": {"zh": "寺泊鱼市场通", "en": "Teradomari Fish Market Street", "ja": "寺泊魚の市場通り"},
+    "shortName": {"zh": "寺泊鱼市场", "en": "Teradomari Market", "ja": "寺泊魚の市場通り"},
+    "nameSource": {"ja": "https://niigata-kankou.or.jp/spot/detail_5823.html"},
+    "town": {"zh": "长冈市", "en": "Nagaoka", "ja": "長岡市"},
+    "what": {"zh": "一整条街都是鱼和螃蟹，可以边走边吃烤鱼串。", "en": "A whole street of fish and crabs. Snack on grilled fish skewers as you walk.", "ja": "通りじゅう魚とカニ！浜焼きを食べ歩きしよう。"},
+    "why": {"zh": "日本人搜索第 2，外国游客口碑 TOP10", "en": "#2 in Japanese searches; top 10 with foreign visitors", "ja": "国内検索2位・訪日客の口コミTOP10"},
+    "best": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "JR + 巴士，班次少", "en": "JR + bus, few departures", "ja": "JR＋バス（本数少なめ）"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "沿海边的 402 号公路", "en": "Coastal Route 402", "ja": "海沿いの国道402号"}
+    },
+    "events": {},
+    "trip": {"hub": "ysd", "minutes": 40, "icon": "🚃", "line": "echigobus", "stay": 90}
+  },
+  {
+    "id": "nagaoka",
+    "emoji": "🎆",
+    "color": "#8b5cf6",
+    "lonlat": [138.85, 37.45],
+    "tier": "A",
+    "clear": 0.2,
+    "form": "grounds",
+    "event": {"months": [8]},
+    "name": {"zh": "长冈祭大烟花大会", "en": "Nagaoka Fireworks", "ja": "長岡まつり大花火大会"},
+    "nameSource": {"ja": "https://nagaokamatsuri.com/"},
+    "town": {"zh": "长冈市", "en": "Nagaoka", "ja": "長岡市"},
+    "what": {"zh": "每年 8 月有超级大烟花，像天空开满了花。", "en": "Every August, giant fireworks fill the sky like blooming flowers.", "ja": "毎年8月、夜空いっぱいに大きな花火が咲く。"},
+    "why": {"zh": "日本三大烟花之一，8 月 2–3 日", "en": "One of Japan’s top 3 fireworks, Aug 2–3", "ja": "日本三大花火のひとつ（8月2・3日）"},
+    "best": [8],
+    "byTrain": {
+      "time": {"zh": "约 25 分钟", "en": "~25 min", "ja": "約25分"},
+      "how": {"zh": "上越新干线", "en": "Joetsu Shinkansen", "ja": "上越新幹線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "北陆道 → 关越道", "en": "Hokuriku → Kan-etsu Expwy", "ja": "北陸道→関越道"}
+    },
+    "events": {
+      "summer": {"zh": "8/2–3 大烟花", "en": "Aug 2–3: fireworks", "ja": "8/2–3 大花火"}
+    },
+    "trip": {"hub": "nag", "minutes": 10, "icon": "🚶", "line": "walk", "stay": 90}
+  },
+  {
+    "id": "hoshi",
+    "emoji": "🌾",
+    "color": "#59b84a",
+    "lonlat": [138.52952, 37.12424],
+    "positionSource": "https://www.tokamachishikankou.jp/spot/hoshitougenotanada/",
+    "terrainSite": true,
+    "tier": "A",
+    "form": "landform",
+    "name": {"zh": "星峠梯田", "en": "Hoshitoge Rice Terraces", "ja": "星峠の棚田"},
+    "nameSource": {"ja": "https://niigata-kankou.or.jp/spot/detail_10051.html"},
+    "town": {"zh": "十日町市", "en": "Tokamachi", "ja": "十日町市"},
+    "what": {"zh": "稻田一层一层像楼梯，早上会有云海。", "en": "Rice paddies stacked like stairs, with a sea of clouds on early mornings.", "ja": "階段みたいに重なる田んぼ。朝は雲海が見られることも。"},
+    "why": {"zh": "日本人搜索第 5，摄影爱好者最爱", "en": "#5 in Japanese searches; a photographers’ favourite", "ja": "国内検索5位・写真好きに大人気"},
+    "best": [5, 6, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 30 分", "en": "~2 hr 30 min", "ja": "約2時間30分"},
+      "how": {"zh": "JR + 北越急行 + 出租车", "en": "JR + Hokuhoku Line + taxi", "ja": "JR＋ほくほく線＋タクシー"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "关越道 → 山路，冬天要雪地胎", "en": "Kan-etsu Expwy → mountain road; snow tires in winter", "ja": "関越道→山道（冬はスタッドレス必須）"}
+    },
+    "events": {
+      "spring": {"zh": "5 月 水镜梯田", "en": "May: mirror paddies", "ja": "5月 水鏡の棚田"},
+      "autumn": {"zh": "秋天清晨 云海", "en": "Autumn dawn: sea of clouds", "ja": "秋の朝 雲海"}
+    },
+    "trip": {"hub": "tok", "minutes": 40, "icon": "🚕", "line": "taxi", "stay": 60}
+  },
+  {
+    "id": "kiyotsu",
+    "emoji": "🔭",
+    "color": "#14b8a6",
+    "lonlat": [138.74990, 36.97282],
+    "positionSource": "https://www.tokamachishikankou.jp/spot/kiyotsukyo/",
+    "terrainSite": true,
+    "tier": "S",
+    "form": "landform",
+    "name": {"zh": "清津峡隧道", "en": "Kiyotsu Gorge Tunnel", "ja": "清津峡渓谷トンネル"},
+    "town": {"zh": "十日町市", "en": "Tokamachi", "ja": "十日町市"},
+    "what": {"zh": "走进长长的隧道，尽头有一面会照出山谷的水镜子。", "en": "Walk a long tunnel to a mirror pool that reflects the whole gorge.", "ja": "長いトンネルの先に、渓谷を映す水鏡が待っている。"},
+    "why": {"zh": "外国游客口碑第 2，日本人搜索第 4", "en": "#2 with foreign visitors, #4 in Japanese searches", "ja": "訪日客の口コミ2位・国内検索4位"},
+    "best": [6, 7, 8, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "新干线到越后汤泽 + 巴士", "en": "Shinkansen to Echigo-Yuzawa + bus", "ja": "新幹線で越後湯沢＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "关越道 汤泽 IC", "en": "Kan-etsu Expwy, Yuzawa IC", "ja": "関越道 湯沢IC"}
+    },
+    "events": {
+      "summer": {"zh": "绿色峡谷", "en": "Green gorge", "ja": "緑の渓谷"},
+      "autumn": {"zh": "10 月下–11 月 红叶", "en": "Late Oct–Nov: autumn leaves", "ja": "10月下旬–11月 紅葉"}
+    },
+    "trip": {"hub": "yuz", "minutes": 30, "icon": "🚌", "line": "bus", "stay": 75}
+  },
+  {
+    "id": "yuzawa",
+    "emoji": "⛄",
+    "color": "#3b82f6",
+    "lonlat": [138.8222, 36.9244],
+    "tier": "A",
+    "form": "district",
+    "name": {"zh": "越后汤泽", "en": "Echigo-Yuzawa", "ja": "越後湯沢"},
+    "town": {"zh": "汤泽町", "en": "Yuzawa", "ja": "湯沢町"},
+    "what": {"zh": "下了新干线就是雪国温泉小镇。车站里的“ぽんしゅ馆”有大饭团，大人还能试喝上百种新潟清酒。", "en": "Step off the Shinkansen into a snowy hot-spring town. Ponshukan in the station has giant rice balls, and grown-ups can taste 100+ local sakes.", "ja": "新幹線をおりたら雪国の温泉街。駅ナカ「ぽんしゅ館」には大きなおにぎり、大人は利き酒も。"},
+    "why": {"zh": "新干线一下车就是雪国，车站里的“ぽんしゅ馆”很有名", "en": "Snow country right off the Shinkansen; the in-station Ponshukan is famous", "ja": "新幹線を降りればすぐ雪国。駅ナカの「ぽんしゅ館」が有名"},
+    "best": [12, 1, 2, 3],
+    "byTrain": {
+      "time": {"zh": "约 50 分钟", "en": "~50 min", "ja": "約50分"},
+      "how": {"zh": "上越新干线", "en": "Joetsu Shinkansen", "ja": "上越新幹線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 50 分", "en": "~1 hr 50 min", "ja": "約1時間50分"},
+      "how": {"zh": "关越道 汤泽 IC", "en": "Kan-etsu Expwy, Yuzawa IC", "ja": "関越道 湯沢IC"}
+    },
+    "events": {
+      "winter": {"zh": "雪国温泉小镇", "en": "Snowy hot-spring town", "ja": "雪国の温泉街"}
+    },
+    "trip": {"hub": "yuz", "minutes": 5, "icon": "🚶", "line": "walk", "stay": 120}
+  },
+  {
+    "id": "naeba",
+    "emoji": "⛷️",
+    "color": "#0ea5e9",
+    "lonlat": [138.78468, 36.79179],
+    "positionSource": "https://www.princehotels.co.jp/naeba/access/",
+    "terrainSite": true,
+    "tier": "S",
+    "form": "grounds",
+    "name": {"zh": "苗场", "en": "Naeba", "ja": "苗場"},
+    "town": {"zh": "汤泽町", "en": "Yuzawa", "ja": "湯沢町"},
+    "what": {"zh": "冬天滑雪，夏天有 Fuji Rock 音乐节，秋天坐超长的缆车看红叶。", "en": "Ski in winter, Fuji Rock festival in summer, and a super-long gondola ride over autumn leaves.", "ja": "冬はスキー、夏はフジロック、秋は長いゴンドラで紅葉の空中散歩。"},
+    "why": {"zh": "Google 搜索新潟景点第 1，外国游客口碑 TOP10", "en": "#1 on Google searches; top 10 with foreign visitors", "ja": "Google検索で新潟1位・訪日客の口コミTOP10"},
+    "best": [12, 1, 2, 3, 7, 10],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "新干线到越后汤泽 + 巴士", "en": "Shinkansen to Echigo-Yuzawa + bus", "ja": "新幹線で越後湯沢＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时 20 分", "en": "~2 hr 20 min", "ja": "約2時間20分"},
+      "how": {"zh": "关越道 → 17 号公路", "en": "Kan-etsu Expwy → Route 17", "ja": "関越道→国道17号"}
+    },
+    "events": {
+      "summer": {"zh": "7 月底 Fuji Rock", "en": "Late Jul: Fuji Rock", "ja": "7月末 フジロック"},
+      "autumn": {"zh": "缆车看红叶", "en": "Gondola over red leaves", "ja": "ゴンドラで紅葉"},
+      "winter": {"zh": "大雪场开张", "en": "Big slopes open", "ja": "ゲレンデオープン"}
+    },
+    "trip": {"hub": "yuz", "minutes": 40, "icon": "🚌", "line": "bus", "stay": 150, "ski": true}
+  },
+  {
+    "id": "takada",
+    "emoji": "🌸",
+    "color": "#f472b6",
+    "lonlat": [138.25, 37.1],
+    "tier": "B",
+    "form": "grounds",
+    "name": {"zh": "高田城址公园", "en": "Takada Castle Site Park", "ja": "高田城址公園"},
+    "nameSource": {"ja": "https://niigata-kankou.or.jp/spot/detail_8484.html"},
+    "town": {"zh": "上越市", "en": "Joetsu", "ja": "上越市"},
+    "what": {"zh": "春天有四千棵樱花，晚上点灯倒映在水里。", "en": "In spring, 4,000 cherry trees light up at night over the moat.", "ja": "春は約4000本の桜。夜はライトアップがお堀に映る。"},
+    "why": {"zh": "只在春天特别惊艳", "en": "Stunning, but only in spring", "ja": "春だけの絶景"},
+    "best": [4],
+    "byTrain": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "JR 特急白雪号 + 妙高跳马线", "en": "Ltd. Exp. Shirayuki + Myoko Haneuma Line", "ja": "特急しらゆき＋妙高はねうまライン"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 50 分", "en": "~1 hr 50 min", "ja": "約1時間50分"},
+      "how": {"zh": "北陆道 上越 IC", "en": "Hokuriku Expwy, Joetsu IC", "ja": "北陸道 上越IC"}
+    },
+    "events": {
+      "spring": {"zh": "4 月上旬 夜樱", "en": "Early Apr: night sakura", "ja": "4月上旬 夜桜"}
+    },
+    "trip": {"hub": "joe", "minutes": 10, "icon": "🚃", "line": "haneuma", "stay": 90}
+  },
+  {
+    "id": "myoko",
+    "emoji": "🏔️",
+    "color": "#64748b",
+    "lonlat": [138.17, 36.865],
+    "terrainSite": true,
+    "tier": "A",
+    "form": "landform",
+    "name": {"zh": "妙高高原", "en": "Myoko Kogen", "ja": "妙高高原"},
+    "town": {"zh": "妙高市", "en": "Myoko", "ja": "妙高市"},
+    "what": {"zh": "大雪山脚下，冬天有好多好多软软的粉雪。", "en": "At the foot of a big snowy mountain, with piles of soft powder snow.", "ja": "大きな雪山のふもと。ふかふかのパウダースノーがいっぱい。"},
+    "why": {"zh": "杉之原滑雪场进了外国游客口碑 TOP10", "en": "Suginohara ski area is top 10 with foreign visitors", "ja": "杉ノ原スキー場が訪日客の口コミTOP10"},
+    "best": [12, 1, 2, 3, 7, 8],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 40 分", "en": "~2 hr 40 min", "ja": "約2時間40分"},
+      "how": {"zh": "特急白雪号 + 妙高跳马线", "en": "Ltd. Exp. Shirayuki + Myoko Haneuma Line", "ja": "特急しらゆき＋妙高はねうまライン"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时 20 分", "en": "~2 hr 20 min", "ja": "約2時間20分"},
+      "how": {"zh": "北陆道 → 上信越道", "en": "Hokuriku → Joshinetsu Expwy", "ja": "北陸道→上信越道"}
+    },
+    "events": {
+      "winter": {"zh": "粉雪天堂", "en": "Powder snow heaven", "ja": "パウダースノー天国"}
+    },
+    "trip": {"hub": "joe", "minutes": 30, "icon": "🚃", "line": "haneuma", "stay": 150, "ski": true}
+  },
+  {
+    "id": "itoi",
+    "emoji": "💎",
+    "color": "#10b981",
+    "lonlat": [137.86, 37.04],
+    "tier": "B",
+    "form": "landform",
+    "name": {"zh": "翡翠海岸", "en": "Jade Coast", "ja": "ヒスイ海岸"},
+    "town": {"zh": "糸鱼川市", "en": "Itoigawa", "ja": "糸魚川市"},
+    "what": {"zh": "在海边石头堆里找绿色的翡翠宝石。", "en": "Hunt for green jade among the pebbles on the beach.", "ja": "浜辺の石の中から、緑のヒスイをさがそう。"},
+    "why": {"zh": "适合喜欢石头和大自然的小朋友", "en": "Great for kids who love rocks and nature", "ja": "石や自然が好きな子にぴったり"},
+    "best": [5, 6, 7, 8, 9],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 30 分", "en": "~2 hr 30 min", "ja": "約2時間30分"},
+      "how": {"zh": "特急白雪号 + 北陆新干线", "en": "Ltd. Exp. Shirayuki + Hokuriku Shinkansen", "ja": "特急しらゆき＋北陸新幹線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时 20 分", "en": "~2 hr 20 min", "ja": "約2時間20分"},
+      "how": {"zh": "北陆道 糸鱼川 IC", "en": "Hokuriku Expwy, Itoigawa IC", "ja": "北陸道 糸魚川IC"}
+    },
+    "events": {
+      "summer": {"zh": "海边捡翡翠", "en": "Beach jade hunting", "ja": "浜でヒスイさがし"}
+    },
+    "trip": {"hub": "itg", "minutes": 15, "icon": "🚶", "line": "walk", "stay": 90}
+  },
+  {
+    "id": "kinzan",
+    "emoji": "🪙",
+    "color": "#eab308",
+    "lonlat": [138.256, 38.0417],
+    "tier": "S",
+    "form": "grounds",
+    "anchor": {"lonlat": [138.2587, 38.0413], "ry": 0}, "unit": 0.21,
+    "name": {"zh": "史迹佐渡金山", "en": "Historic Site Sado Kinzan Gold Mine", "ja": "史跡 佐渡金山"},
+    "shortName": {"zh": "佐渡金山", "en": "Sado Gold Mine", "ja": "佐渡金山"},
+    "nameSource": {"en": "https://www.visitsado.com/en/spot/detail0098/", "ja": "https://www.sado-kinzan.com/"},
+    "town": {"zh": "佐渡市", "en": "Sado", "ja": "佐渡市"},
+    "what": {"zh": "钻进以前挖金子的山洞去探险！", "en": "Explore the old tunnels where people once dug for gold!", "ja": "昔、金をほっていた坑道を探検しよう！"},
+    "why": {"zh": "2024 年成为世界遗产，佐渡游客增长全县最快", "en": "World Heritage since 2024; Sado visitors growing fastest", "ja": "2024年に世界遺産登録。佐渡の観光客は県内で一番の伸び"},
+    "best": [4, 5, 6, 7, 8, 9, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 30 分", "en": "~2 hr 30 min", "ja": "約2時間30分"},
+      "how": {"zh": "喷射船 1 小时 + 巴士 1 小时", "en": "Jetfoil 1 hr + bus 1 hr", "ja": "ジェットフォイル1時間＋バス1時間"}
+    },
+    "byCar": {
+      "time": {"zh": "约 3 小时 30 分", "en": "~3 hr 30 min", "ja": "約3時間30分"},
+      "how": {"zh": "连车带人坐渡轮 2.5 小时 + 开车 1 小时", "en": "Car ferry 2.5 hr + 1 hr drive", "ja": "カーフェリー2.5時間＋車1時間"}
+    },
+    "events": {},
+    "trip": {"hub": "saw", "minutes": 20, "icon": "🚌", "line": "sadobus", "stay": 120}
+  },
+  {
+    "id": "ogi",
+    "emoji": "🛶",
+    "color": "#d97706",
+    "lonlat": [138.2795, 37.8147],
+    "tier": "A",
+    "form": "grounds",
+    "name": {"zh": "小木盆舟", "en": "Ogi Tub Boats", "ja": "小木のたらい舟"},
+    "town": {"zh": "佐渡市", "en": "Sado", "ja": "佐渡市"},
+    "what": {"zh": "坐进一个大木盆，在海上漂来漂去。", "en": "Climb into a giant wooden tub and float around the bay.", "ja": "大きな木のたらいに乗って、海の上をぷかぷか。"},
+    "why": {"zh": "佐渡最有代表性的体验", "en": "Sado’s signature experience", "ja": "佐渡を代表する体験"},
+    "best": [4, 5, 6, 7, 8, 9, 10],
+    "byTrain": {
+      "time": {"zh": "约 3 小时", "en": "~3 hr", "ja": "約3時間"},
+      "how": {"zh": "喷射船 + 巴士南线", "en": "Jetfoil + Minami Line bus", "ja": "ジェットフォイル＋南線バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 4 小时", "en": "~4 hr", "ja": "約4時間"},
+      "how": {"zh": "渡轮到两津 + 开车 1.5 小时", "en": "Ferry to Ryotsu + 1.5 hr drive", "ja": "フェリーで両津＋車1.5時間"}
+    },
+    "events": {
+      "spring": {"zh": "盆舟开始营业", "en": "Tub boats open", "ja": "たらい舟シーズン開始"}
+    },
+    "trip": {"hub": "ogp", "minutes": 10, "icon": "🚶", "line": "walk", "stay": 60}
+  },
+  {
+    "id": "marinepia",
+    "emoji": "🐬",
+    "color": "#0891b2",
+    "lonlat": [139.025, 37.918],
+    "tier": "A",
+    "form": "building",
+    "clear": 0.5,
+    "scale": 0.5,
+    "showWithin": 45,
+    "name": {"zh": "新潟市水族馆 Marinepia 日本海", "en": "Niigata City Aquarium Marinepia Nihonkai", "ja": "新潟市水族館 マリンピア日本海"},
+    "shortName": {"zh": "新潟水族馆", "en": "Marinepia Aquarium", "ja": "マリンピア日本海"},
+    "nameSource": {"en": "https://www.marinepia.or.jp/mlg/en.html", "ja": "https://www.marinepia.or.jp/"},
+    "town": {"zh": "新潟市", "en": "Niigata City", "ja": "新潟市"},
+    "what": {"zh": "看海豚表演，还有日本海的大鱼缸和企鹅。下雨天也能玩。", "en": "Dolphin shows, a big Sea of Japan tank and penguins. Great on rainy days too.", "ja": "イルカショーに日本海の大水槽、ペンギンも。雨の日でも楽しめる。"},
+    "why": {"zh": "新潟市水族馆进了外国游客口碑 TOP10", "en": "Top 10 with foreign visitors", "ja": "訪日客の口コミTOP10入り"},
+    "best": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 25 分钟", "en": "~25 min", "ja": "約25分"},
+      "how": {"zh": "新潟站坐巴士", "en": "Bus from Niigata Sta.", "ja": "新潟駅からバス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 15 分钟", "en": "~15 min", "ja": "約15分"},
+      "how": {"zh": "市区一般道", "en": "City roads", "ja": "市内一般道"}
+    },
+    "events": {},
+    "trip": {"hub": "ngt", "minutes": 25, "icon": "🚌", "line": "bus", "stay": 120}
+  },
+  {
+    "id": "piabandai",
+    "emoji": "🍣",
+    "color": "#ef4444",
+    "lonlat": [139.064, 37.928],
+    "tier": "A",
+    "form": "building",
+    "clear": 0.4,
+    "scale": 0.5,
+    "showWithin": 45,
+    "name": {"zh": "Pia Bandai 市场", "en": "Pia Bandai", "ja": "ピアBandai"},
+    "nameSource": {"ja": "https://www.bandai-nigiwai.jp/"},
+    "town": {"zh": "新潟市", "en": "Niigata City", "ja": "新潟市"},
+    "what": {"zh": "鱼市场旁边吃一大碗海鲜饭，还有回转寿司和刚摘的水果。", "en": "Eat a huge seafood bowl next to the fish market, plus conveyor-belt sushi and fresh fruit.", "ja": "鮮魚市場のとなりで海鮮丼！回転寿司やとれたての果物も。"},
+    "why": {"zh": "外国游客口碑 TOP10", "en": "Top 10 with foreign visitors", "ja": "訪日客の口コミTOP10入り"},
+    "best": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 15 分钟", "en": "~15 min", "ja": "約15分"},
+      "how": {"zh": "巴士，或步行 25 分钟", "en": "Bus, or 25 min on foot", "ja": "バス、または徒歩25分"}
+    },
+    "byCar": {
+      "time": {"zh": "约 10 分钟", "en": "~10 min", "ja": "約10分"},
+      "how": {"zh": "市区一般道，有免费停车场", "en": "City roads, free parking", "ja": "市内一般道・無料駐車場あり"}
+    },
+    "events": {},
+    "trip": {"hub": "ngt", "minutes": 15, "icon": "🚌", "line": "bus", "stay": 75}
+  },
+  {
+    "id": "hyoko",
+    "emoji": "🦢",
+    "color": "#38bdf8",
+    "lonlat": [139.211, 37.853],
+    "tier": "B",
+    "form": "landform",
+    "name": {"zh": "瓢湖", "en": "Hyoko Lake", "ja": "瓢湖"},
+    "nameSource": {"en": "https://www.tohokukanko.jp/en/attractions/detail_1694.html"},
+    "town": {"zh": "阿贺野市", "en": "Agano", "ja": "阿賀野市"},
+    "what": {"zh": "冬天有几千只天鹅从西伯利亚飞来，早上一起飞出去的样子超壮观。", "en": "In winter thousands of swans fly in from Siberia — watch them take off together in the morning.", "ja": "冬はシベリアから数千羽の白鳥が飛来。朝いっせいに飛び立つ姿は圧巻。"},
+    "why": {"zh": "冬天有几千只天鹅", "en": "Thousands of swans in winter", "ja": "冬は数千羽の白鳥"},
+    "best": [10, 11, 12, 1, 2, 3],
+    "byTrain": {
+      "time": {"zh": "约 45 分钟", "en": "~45 min", "ja": "約45分"},
+      "how": {"zh": "JR 到水原站 + 出租车", "en": "JR to Suibara + taxi", "ja": "JR水原駅＋タクシー"}
+    },
+    "byCar": {
+      "time": {"zh": "约 40 分钟", "en": "~40 min", "ja": "約40分"},
+      "how": {"zh": "磐越道 安田 IC", "en": "Ban-etsu Expwy, Yasuda IC", "ja": "磐越道 安田IC"}
+    },
+    "events": {
+      "autumn": {"zh": "10 月 天鹅飞来", "en": "Oct: swans arrive", "ja": "10月 白鳥が飛来"},
+      "winter": {"zh": "几千只天鹅过冬", "en": "Thousands of swans", "ja": "数千羽の白鳥"}
+    },
+    "trip": {"hub": "ngt", "minutes": 45, "icon": "🚃", "line": "jrtaxi", "stay": 60}
+  },
+  {
+    "id": "iwamuro",
+    "emoji": "♨️",
+    "color": "#f97316",
+    "lonlat": [138.845, 37.745],
+    "tier": "B",
+    "form": "district",
+    "clear": 0.6,
+    "name": {"zh": "岩室温泉", "en": "Iwamuro Onsen", "ja": "岩室温泉"},
+    "town": {"zh": "新潟市", "en": "Niigata City", "ja": "新潟市"},
+    "what": {"zh": "山脚下安静的温泉小村，可以泡足汤，看古老的木造旅馆。", "en": "A quiet hot-spring village under the hills, with a free foot bath and old wooden inns.", "ja": "山すその静かな温泉地。足湯や古い木造旅館をのんびり散歩。"},
+    "why": {"zh": "新潟市的后花园温泉", "en": "Niigata City’s backyard hot spring", "ja": "新潟市の奥座敷"},
+    "best": [10, 11, 12, 1, 2, 3],
+    "byTrain": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "JR 越后线到岩室站 + 巴士", "en": "Echigo Line to Iwamuro + bus", "ja": "越後線で岩室駅＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 40 分钟", "en": "~40 min", "ja": "約40分"},
+      "how": {"zh": "北陆道 巻潟东 IC", "en": "Hokuriku Expwy, Maki-Katahigashi IC", "ja": "北陸道 巻潟東IC"}
+    },
+    "events": {},
+    "trip": {"hub": "ngt", "minutes": 55, "icon": "🚃", "line": "echigobus", "stay": 120}
+  },
+  {
+    "id": "sasagawa",
+    "emoji": "🪨",
+    "color": "#0e7490",
+    "lonlat": [139.46, 38.32],
+    "tier": "B",
+    "form": "landform",
+    "name": {"zh": "笹川流", "en": "Sasagawa Nagare", "ja": "笹川流れ"},
+    "nameSource": {"en": "https://www.mlit.go.jp/tagengo-db/en/R6-00340.html", "ja": "https://niigata-kankou.or.jp/spot/detail_7145.html"},
+    "town": {"zh": "村上市", "en": "Murakami", "ja": "村上市"},
+    "what": {"zh": "海浪把岩石冲成各种怪样子。坐游船出海，还能喂海鸥。", "en": "Waves carved the rocks into strange shapes. Take the sightseeing boat and feed the seagulls.", "ja": "波がけずった奇岩がずらり。遊覧船でカモメにエサやりも。"},
+    "why": {"zh": "坐船看海上奇岩", "en": "Sea-carved rocks by boat", "ja": "船から奇岩を眺める"},
+    "best": [5, 6, 7, 8, 9],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 30 分", "en": "~1 hr 30 min", "ja": "約1時間30分"},
+      "how": {"zh": "特急稻穗号到村上 + 羽越本线到桑川", "en": "Inaho to Murakami + Uetsu Line to Kuwagawa", "ja": "特急いなほで村上＋羽越本線で桑川"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 30 分", "en": "~1 hr 30 min", "ja": "約1時間30分"},
+      "how": {"zh": "日本海东北道 → 345 号公路", "en": "Nihonkai-Tohoku Expwy → Route 345", "ja": "日本海東北道→国道345号"}
+    },
+    "events": {
+      "summer": {"zh": "坐游船看奇岩", "en": "Boat past odd rocks", "ja": "遊覧船で奇岩めぐり"}
+    },
+    "trip": {"hub": "mur", "minutes": 30, "icon": "🚃", "line": "uetsu", "stay": 90}
+  },
+  {
+    "id": "okutadami",
+    "emoji": "🛥️",
+    "color": "#0d9488",
+    "lonlat": [139.21, 37.16],
+    "tier": "B",
+    "form": "landform",
+    "name": {"zh": "奥只见湖", "en": "Lake Okutadami", "ja": "奥只見湖"},
+    "town": {"zh": "鱼沼市", "en": "Uonuma", "ja": "魚沼市"},
+    "what": {"zh": "深山里的大水坝湖，坐游船穿过一层层的山。冬天路被雪封住。", "en": "A huge dam lake deep in the mountains. Cruise between the ridges — the road is snowed shut in winter.", "ja": "山奥の大きなダム湖。遊覧船で山あいをクルーズ。冬は雪で道が閉鎖。"},
+    "why": {"zh": "路远人少，夏秋限定", "en": "Remote and quiet; summer–autumn only", "ja": "遠くて静か。夏〜秋限定"},
+    "best": [5, 6, 7, 8, 9, 10],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 30 分", "en": "~2 hr 30 min", "ja": "約2時間30分"},
+      "how": {"zh": "新干线到浦佐 + 巴士（只在夏秋）", "en": "Shinkansen to Urasa + bus (summer–autumn only)", "ja": "新幹線で浦佐＋バス（夏〜秋のみ）"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时 20 分", "en": "~2 hr 20 min", "ja": "約2時間20分"},
+      "how": {"zh": "关越道 小出 IC → 山路（冬季封路）", "en": "Kan-etsu Expwy, Koide IC → mountain road (closed in winter)", "ja": "関越道 小出IC→山道（冬期閉鎖）"}
+    },
+    "events": {
+      "summer": {"zh": "湖上游船", "en": "Lake cruise", "ja": "湖の遊覧船"},
+      "autumn": {"zh": "10 月 湖边红叶", "en": "Oct: lakeside colours", "ja": "10月 湖畔の紅葉"}
+    },
+    "trip": {"hub": "ura", "minutes": 80, "icon": "🚌", "line": "bus", "stay": 90},
+    "closed": ["winter"]
+  },
+  {
+    "id": "ishiuchi",
+    "emoji": "🎿",
+    "color": "#2563eb",
+    "lonlat": [138.80208, 36.97929],
+    "positionSource": "https://ishiuchi.or.jp/access/",
+    "terrainSite": true,
+    "tier": "B",
+    "form": "grounds",
+    "name": {"zh": "石打丸山滑雪场", "en": "Ishiuchi Maruyama Ski Resort", "ja": "石打丸山スキー場"},
+    "shortName": {"zh": "石打丸山", "en": "Ishiuchi Maruyama", "ja": "石打丸山"},
+    "nameSource": {"ja": "https://ishiuchi.or.jp/winter/"},
+    "town": {"zh": "南鱼沼市", "en": "Minamiuonuma", "ja": "南魚沼市"},
+    "what": {"zh": "雪道又宽又多，有专门给小朋友玩雪的乐园。", "en": "Wide, varied slopes and a snow park just for little kids.", "ja": "広くて多彩なゲレンデ。子ども向けのスノーパークも。"},
+    "why": {"zh": "离东京近、雪道多", "en": "Close to Tokyo, lots of runs", "ja": "東京から近く、コースが豊富"},
+    "best": [12, 1, 2, 3],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 10 分", "en": "~1 hr 10 min", "ja": "約1時間10分"},
+      "how": {"zh": "新干线到越后汤泽 + JR 上越线", "en": "Shinkansen to Echigo-Yuzawa + JR Joetsu Line", "ja": "新幹線で越後湯沢＋上越線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "关越道 盐泽石打 IC", "en": "Kan-etsu Expwy, Shiozawa-Ishiuchi IC", "ja": "関越道 塩沢石打IC"}
+    },
+    "events": {
+      "winter": {"zh": "滑雪季", "en": "Ski season", "ja": "スキーシーズン"}
+    },
+    "trip": {"hub": "yuz", "minutes": 20, "icon": "🚃", "line": "joetsuline", "stay": 240, "ski": true}
+  },
+  {
+    "id": "gala",
+    "emoji": "🚡",
+    "color": "#1d4ed8",
+    "lonlat": [138.79956, 36.95072],
+    "positionSource": "https://gala.co.jp/",
+    "terrainSite": true,
+    "tier": "S",
+    "form": "grounds",
+    "name": {"zh": "GALA 汤泽", "en": "GALA Yuzawa", "ja": "GALA湯沢"},
+    "town": {"zh": "汤泽町", "en": "Yuzawa", "ja": "湯沢町"},
+    "what": {"zh": "滑雪场就在新干线车站楼上！坐缆车直接上雪山，不会滑也能玩雪橇。", "en": "The ski resort sits right on top of its Shinkansen station. Ride the gondola straight up — no skiing needed for sledding.", "ja": "新幹線の駅がそのままスキー場！ゴンドラで雪山へ。すべれなくてもソリで遊べる。"},
+    "why": {"zh": "GALA 汤泽滑雪场连续两年外国游客口碑第 1", "en": "GALA Yuzawa: #1 with foreign visitors two years running", "ja": "GALA湯沢スキー場は訪日客の口コミ2年連続1位"},
+    "best": [12, 1, 2, 3, 4],
+    "byTrain": {
+      "time": {"zh": "约 1 小时", "en": "~1 hr", "ja": "約1時間"},
+      "how": {"zh": "新干线到越后汤泽 + 接驳巴士（冬季有直达 GALA 汤泽站的新干线）", "en": "Shinkansen to Echigo-Yuzawa + shuttle (some winter trains go straight to Gala-Yuzawa)", "ja": "新幹線で越後湯沢＋シャトル（冬はガーラ湯沢駅直通の列車も）"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 50 分", "en": "~1 hr 50 min", "ja": "約1時間50分"},
+      "how": {"zh": "关越道 汤泽 IC", "en": "Kan-etsu Expwy, Yuzawa IC", "ja": "関越道 湯沢IC"}
+    },
+    "events": {
+      "winter": {"zh": "12–5 月 滑雪季", "en": "Dec–May: ski season", "ja": "12–5月 スキーシーズン"}
+    },
+    "trip": {"hub": "yuz", "minutes": 10, "icon": "🚌", "line": "bus", "stay": 240, "ski": true}
+  },
+  {
+    "id": "tsumari",
+    "emoji": "🎨",
+    "color": "#db2777",
+    "lonlat": [138.762, 37.135],
+    "tier": "B",
+    "form": "grounds",
+    "name": {"zh": "大地艺术祭", "en": "Echigo-Tsumari Art Triennale", "ja": "大地の芸術祭"},
+    "shortName": {"zh": "大地艺术祭", "en": "Echigo-Tsumari Art", "ja": "大地の芸術祭"},
+    "nameSource": {"en": "https://www.echigo-tsumari.jp/en/about/", "ja": "https://www.echigo-tsumari.jp/"},
+    "town": {"zh": "十日町市", "en": "Tokamachi", "ja": "十日町市"},
+    "what": {"zh": "田野和老房子里藏着一百多件艺术作品，像在乡下寻宝。", "en": "Over a hundred artworks hidden in fields and old houses — a countryside treasure hunt.", "ja": "田んぼや古民家に100以上のアート作品。里山で宝さがし。"},
+    "why": {"zh": "三年一次的艺术节，很多作品平时也能看", "en": "A triennale; many works open all year", "ja": "3年に一度の芸術祭。作品は通年見られるものも"},
+    "best": [5, 6, 7, 8, 9, 10],
+    "byTrain": {
+      "time": {"zh": "约 1 小时 50 分", "en": "~1 hr 50 min", "ja": "約1時間50分"},
+      "how": {"zh": "新干线到越后汤泽 + 北越急行", "en": "Shinkansen to Echigo-Yuzawa + Hokuhoku Line", "ja": "新幹線で越後湯沢＋ほくほく線"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "关越道 六日町 IC → 253 号公路", "en": "Kan-etsu Expwy, Muikamachi IC → Route 253", "ja": "関越道 六日町IC→国道253号"}
+    },
+    "events": {},
+    "trip": {"hub": "tok", "minutes": 10, "icon": "🚶", "line": "walk", "stay": 120}
+  },
+  {
+    "id": "bijin",
+    "emoji": "🌳",
+    "color": "#65a30d",
+    "lonlat": [138.6196333, 37.1011616],
+    "positionSource": "https://www.tokamachishikankou.jp/spot/bijinbayashi/",
+    "tier": "B",
+    "form": "landform",
+    "name": {"zh": "美人林", "en": "Bijinbayashi", "ja": "美人林"},
+    "nameSource": {"en": "https://www.tokamachishikankou.jp/en/spot/bijinbayashi_en/"},
+    "town": {"zh": "十日町市", "en": "Tokamachi", "ja": "十日町市"},
+    "what": {"zh": "一大片笔直的山毛榉树，春天嫩绿，秋天金黄，走在里面好安静。", "en": "A grove of tall, straight beech trees — fresh green in spring, gold in autumn, and wonderfully quiet.", "ja": "まっすぐなブナがずらり。春は新緑、秋は黄金色。中を歩くととても静か。"},
+    "why": {"zh": "摄影爱好者很爱的森林", "en": "A photographers’ favourite forest", "ja": "写真好きに人気の森"},
+    "best": [5, 6, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 30 分", "en": "~2 hr 30 min", "ja": "約2時間30分"},
+      "how": {"zh": "新干线到越后汤泽 + 北越急行 + 出租车", "en": "Shinkansen + Hokuhoku Line + taxi", "ja": "新幹線＋ほくほく線＋タクシー"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "关越道 → 253 号公路 → 山路", "en": "Kan-etsu Expwy → Route 253 → hill road", "ja": "関越道→国道253号→山道"}
+    },
+    "events": {
+      "spring": {"zh": "5 月 山毛榉新绿", "en": "May: fresh beech leaves", "ja": "5月 ブナの新緑"},
+      "autumn": {"zh": "10 月下旬 金色树林", "en": "Late Oct: golden beeches", "ja": "10月下旬 黄金のブナ林"}
+    },
+    "trip": {"hub": "tok", "minutes": 40, "icon": "🚕", "line": "taxi", "stay": 60}
+  },
+  {
+    "id": "umigatari",
+    "emoji": "🐧",
+    "color": "#0284c7",
+    "lonlat": [138.255, 37.185],
+    "tier": "B",
+    "form": "building",
+    "name": {"zh": "上越市立水族博物馆 Umigatari", "en": "Joetsu Aquarium Umigatari", "ja": "上越市立水族博物館 うみがたり"},
+    "shortName": {"zh": "上越水族馆", "en": "Umigatari", "ja": "うみがたり"},
+    "nameSource": {"en": "https://www.umigatari.jp/joetsu/en/index.html", "ja": "https://www.umigatari.jp/joetsu/"},
+    "town": {"zh": "上越市", "en": "Joetsu", "ja": "上越市"},
+    "what": {"zh": "好多好多麦哲伦企鹅！海豚池子看出去像连着日本海。", "en": "So many Magellanic penguins! The dolphin pool looks like it flows straight into the sea.", "ja": "マゼランペンギンがいっぱい！イルカのプールは日本海とつながって見える。"},
+    "why": {"zh": "麦哲伦企鹅数量日本第一", "en": "Japan’s biggest Magellanic penguin colony", "ja": "マゼランペンギンの飼育数日本一"},
+    "best": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "特急白雪号到直江津 + 步行", "en": "Ltd. Exp. Shirayuki to Naoetsu + walk", "ja": "特急しらゆきで直江津＋徒歩"}
+    },
+    "byCar": {
+      "time": {"zh": "约 1 小时 40 分", "en": "~1 hr 40 min", "ja": "約1時間40分"},
+      "how": {"zh": "北陆道 上越 IC", "en": "Hokuriku Expwy, Joetsu IC", "ja": "北陸道 上越IC"}
+    },
+    "events": {},
+    "trip": {"hub": "nao", "minutes": 20, "icon": "🚶", "line": "walk", "stay": 120}
+  },
+  {
+    "id": "akakura",
+    "emoji": "♨️",
+    "color": "#b45309",
+    "lonlat": [138.163, 36.8915],
+    "tier": "B",
+    "form": "district",
+    "name": {"zh": "赤仓温泉", "en": "Akakura Onsen", "ja": "赤倉温泉"},
+    "town": {"zh": "妙高市", "en": "Myoko", "ja": "妙高市"},
+    "what": {"zh": "妙高山脚下的温泉村，滑完雪泡个热汤，晚上看满天星星。", "en": "A hot-spring village under Mt. Myoko: soak after skiing, then look at the stars.", "ja": "妙高山のふもとの温泉郷。スキーのあとは温泉、夜は満天の星。"},
+    "why": {"zh": "妙高山脚下的老温泉", "en": "Old hot-spring village under Mt. Myoko", "ja": "妙高山のふもとの温泉郷"},
+    "best": [12, 1, 2, 3, 7, 8],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 40 分", "en": "~2 hr 40 min", "ja": "約2時間40分"},
+      "how": {"zh": "特急白雪号 + 妙高跳马线 + 巴士", "en": "Ltd. Exp. Shirayuki + Haneuma Line + bus", "ja": "特急しらゆき＋はねうまライン＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时 20 分", "en": "~2 hr 20 min", "ja": "約2時間20分"},
+      "how": {"zh": "上信越道 妙高高原 IC", "en": "Joshinetsu Expwy, Myoko-Kogen IC", "ja": "上信越道 妙高高原IC"}
+    },
+    "events": {
+      "winter": {"zh": "雪中泡温泉", "en": "Onsen in the snow", "ja": "雪見の温泉"}
+    },
+    "trip": {"hub": "joe", "minutes": 45, "icon": "🚃", "line": "haneumabus", "stay": 120}
+  },
+  {
+    "id": "nou",
+    "emoji": "🦀",
+    "color": "#dc2626",
+    "lonlat": [137.975, 37.095],
+    "tier": "A",
+    "form": "building",
+    "name": {"zh": "道之驿 Marine Dream 能生", "en": "Marine Dream Nou", "ja": "道の駅 マリンドリーム能生"},
+    "shortName": {"zh": "能生道之驿", "en": "Marine Dream Nou", "ja": "マリンドリーム能生"},
+    "nameSource": {"ja": "https://www.marine-dream.net/"},
+    "town": {"zh": "糸鱼川市", "en": "Itoigawa", "ja": "糸魚川市"},
+    "what": {"zh": "一排小店在门口煮红色的大螃蟹，买一只当场吃！", "en": "A row of shops boiling big red crabs out front — buy one and eat it right there!", "ja": "店先でゆでた紅ズワイガニがずらり。買ってその場でかぶりつこう！"},
+    "why": {"zh": "NAVITIME 新潟景点人气第 5", "en": "#5 Niigata spot on NAVITIME", "ja": "NAVITIMEの新潟スポット5位"},
+    "best": [9, 10, 11, 12, 1, 2, 3, 4, 5],
+    "byTrain": {
+      "time": {"zh": "约 2 小时 50 分", "en": "~2 hr 50 min", "ja": "約2時間50分"},
+      "how": {"zh": "JR + 北陆新干线 + 越后心动铁道", "en": "JR + Hokuriku Shinkansen + Echigo Tokimeki Rwy", "ja": "JR＋北陸新幹線＋えちごトキめき鉄道"}
+    },
+    "byCar": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "北陆道 能生 IC", "en": "Hokuriku Expwy, Nou IC", "ja": "北陸道 能生IC"}
+    },
+    "events": {
+      "autumn": {"zh": "红楚蟹正好吃", "en": "Red snow crab season", "ja": "紅ズワイガニの季節"}
+    },
+    "trip": {"hub": "itg", "minutes": 25, "icon": "🚃", "line": "tokimeki", "stay": 75}
+  },
+  {
+    "id": "toki",
+    "emoji": "🐦",
+    "color": "#fb7185",
+    "lonlat": [138.4213, 38.0371],
+    "tier": "B",
+    "form": "grounds",
+    "name": {"zh": "朱鹮森林公园", "en": "Toki no Mori Park", "ja": "トキの森公園"},
+    "town": {"zh": "佐渡市", "en": "Sado", "ja": "佐渡市"},
+    "what": {"zh": "近距离看粉红色翅膀的朱鹮，它们差点在日本消失，是佐渡把它们救回来的。", "en": "See the pink-winged crested ibis up close — Sado brought them back from the edge of extinction in Japan.", "ja": "トキを間近で観察。日本で一度いなくなったトキを、佐渡がよみがえらせたよ。"},
+    "why": {"zh": "能近距离看朱鹮", "en": "See crested ibis up close", "ja": "トキを間近で観察"},
+    "best": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "byTrain": {
+      "time": {"zh": "约 2 小时", "en": "~2 hr", "ja": "約2時間"},
+      "how": {"zh": "喷射船 + 巴士", "en": "Jetfoil + bus", "ja": "ジェットフォイル＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 3 小时", "en": "~3 hr", "ja": "約3時間"},
+      "how": {"zh": "渡轮到两津 + 开车 20 分", "en": "Ferry to Ryotsu + 20 min drive", "ja": "フェリーで両津＋車20分"}
+    },
+    "events": {},
+    "trip": {"hub": "ryo", "minutes": 25, "icon": "🚌", "line": "sadobus", "stay": 60}
+  },
+  {
+    "id": "shukunegi",
+    "emoji": "🏘️",
+    "color": "#92400e",
+    "lonlat": [138.257, 37.813],
+    "tier": "B",
+    "form": "district",
+    "name": {"zh": "宿根木", "en": "Shukunegi", "ja": "宿根木"},
+    "nameSource": {"en": "https://www.visitsado.com/en/spot/detail0121/"},
+    "town": {"zh": "佐渡市", "en": "Sado", "ja": "佐渡市"},
+    "what": {"zh": "窄窄的石板小巷里挤满木头老房子，有一栋像船头一样尖尖的。", "en": "Narrow stone lanes packed with old wooden houses — one is pointed like a ship’s bow.", "ja": "せまい石畳の路地に木造の家がぎっしり。船の形をした三角家も。"},
+    "why": {"zh": "船匠住过的老村子，像时光倒流", "en": "An old shipwrights’ village, like stepping back in time", "ja": "船大工の集落。タイムスリップしたみたい"},
+    "best": [4, 5, 6, 7, 8, 9, 10, 11],
+    "byTrain": {
+      "time": {"zh": "约 3 小时 20 分", "en": "~3 hr 20 min", "ja": "約3時間20分"},
+      "how": {"zh": "喷射船 + 巴士南线 + 巴士", "en": "Jetfoil + Minami Line bus + bus", "ja": "ジェットフォイル＋南線バス＋バス"}
+    },
+    "byCar": {
+      "time": {"zh": "约 4 小时", "en": "~4 hr", "ja": "約4時間"},
+      "how": {"zh": "渡轮到两津 + 开车 1.5 小时", "en": "Ferry to Ryotsu + 1.5 hr drive", "ja": "フェリーで両津＋車1.5時間"}
+    },
+    "events": {},
+    "trip": {"hub": "ogp", "minutes": 20, "icon": "🚌", "line": "sadobus", "stay": 60}
+  }
+]

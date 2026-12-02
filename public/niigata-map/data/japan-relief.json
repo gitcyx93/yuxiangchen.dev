@@ -1,0 +1,15 @@
+{
+ "west": 122.5,
+ "east": 146.5,
+ "south": 30.2,
+ "north": 45.9,
+ "step": 0.01,
+ "width": 2401,
+ "height": 1571,
+ "metresPerLevel": 15,
+ "encoding": "8-bit grey; metres = level x metresPerLevel; level 0 = sea or no data, land is at least 1; pixel (col, row) is the point lon = west + col x step, lat = north - row x step",
+ "source": "GSI elevation tiles 標高タイル（基盤地図情報数値標高モデル） DEM10B PNG, zoom 8 (https://maps.gsi.go.jp/development/ichiran.html), resampled by tools/build_japan_relief.py",
+ "credit": "地理院タイル（標高タイル（基盤地図情報数値標高モデル））を加工して作成",
+ "licence": "国土地理院コンテンツ利用規約 (公共データ利用規約 PDL1.0, compatible with CC BY 4.0): name the source",
+ "downloaded": "2026-11-20"
+}

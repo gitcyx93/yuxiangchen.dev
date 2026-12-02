@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "west": 137.55,
+ "east": 140.25,
+ "south": 36.67875,
+ "north": 38.63,
+ "width": 2161,
+ "height": 1562,
+ "step": 0.00125,
+ "range": 1.2,
+ "source": "国土地理院 DEM10B 標高タイルを加工して作成",
+ "sourceGridMetres": 10,
+ "sourceUrl": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/{x}/{y}.png",
+ "encoding": "RG: signed residual map height around 32768; B: county/source confidence; rows north to south",
+ "demScale": 3.2,
+ "sha256": "7e897c89f310853a811100c63a6c08406bc316bbf9856adbd1f259ce237dfe55"
+}

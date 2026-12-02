@@ -1,0 +1,268 @@
+{
+  "places": [
+    {
+      "name": {"zh": "越后平原", "en": "Echigo Plain", "ja": "越後平野"},
+      "lonlat": [139.22, 37.76]
+    },
+    {
+      "name": {"zh": "日 本 海", "en": "SEA OF JAPAN", "ja": "日 本 海"},
+      "lonlat": [138.75, 38.35],
+      "kind": "sea"
+    },
+    {
+      "name": {"zh": "往东京 ↓", "en": "To Tokyo ↓", "ja": "東京へ ↓"},
+      "lonlat": [138.55, 36.62],
+      "kind": "sea"
+    },
+    {
+      "name": {"zh": "信浓川", "en": "Shinano River", "ja": "信濃川"},
+      "lonlat": [138.79, 37.255],
+      "kind": "river"
+    },
+    {
+      "name": {"zh": "阿贺野川", "en": "Agano River", "ja": "阿賀野川"},
+      "lonlat": [139.38, 37.705],
+      "kind": "river"
+    },
+    {
+      "id": "mount-myoko",
+      "placeKind": "landmark",
+      "name": {"zh": "⛰️ 妙高山 2454m", "en": "⛰️ Mt. Myoko 2454 m", "ja": "⛰️ 妙高山 2454m"},
+      "info": {"zh": "新潟县西南部的标志性火山；山高约2,454米。", "en": "An iconic volcano in southwestern Niigata, roughly 2,454 m high.", "ja": "新潟県南西部の象徴的な火山。標高約2,454m。"},
+      "lonlat": [138.107, 36.891],
+      "kind": "lm",
+      "height": 11.4
+    },
+    {
+      "id": "mount-yahiko",
+      "placeKind": "landmark",
+      "name": {"zh": "⛰️ 弥彦山 634m", "en": "⛰️ Mt. Yahiko 634 m", "ja": "⛰️ 弥彦山 634m"},
+      "info": {"zh": "位于越后平原西侧，海拔634米，山顶可眺望日本海。", "en": "A 634 m mountain on the western edge of the Echigo Plain, overlooking the Sea of Japan.", "ja": "越後平野の西にそびえる標高634mの山。日本海を望めます。"},
+      "lonlat": [138.8, 37.71],
+      "kind": "lm",
+      "height": 3.2
+    },
+    {
+      "id": "imori-pond",
+      "placeKind": "landmark",
+      "name": {"zh": "🪞 いもり池 · 倒映妙高山", "en": "🪞 Imori Pond · Myoko reflection", "ja": "🪞 いもり池（逆さ妙高）"},
+      "info": {"zh": "妙高高原的池塘；晴朗无风时可以看到妙高山倒影。", "en": "A pond in the Myoko Highlands known for reflections of Mt. Myoko on calm days.", "ja": "妙高高原にある池。穏やかな日は妙高山が水面に映ります。"},
+      "lonlat": [138.209, 36.873],
+      "kind": "lm"
+    },
+    {
+      "id": "ryotsu",
+      "placeKind": "port",
+      "name": {"zh": "两津港", "en": "Ryotsu Port", "ja": "両津港"},
+      "info": {"zh": "佐渡岛东侧的主要港口；渡轮时刻以佐渡汽船公告为准。", "en": "A main ferry gateway on eastern Sado. Check Sado Kisen for current sailings.", "ja": "佐渡島東部の主要港。船便は佐渡汽船の最新案内をご確認ください。"},
+      "source": "https://www.sadokisen.co.jp/",
+      "lonlat": [138.43, 38.09],
+      "geo": [138.43767, 38.08183],
+      "geoProvenance": {"dataset": "data/network.json", "stop": "両津港佐渡汽船", "method": "bus-terminal-node"},
+      "kind": "sado"
+    },
+    {
+      "id": "ogi",
+      "placeKind": "port",
+      "name": {"zh": "小木港", "en": "Ogi Port", "ja": "小木港"},
+      "info": {"zh": "佐渡岛南部的港口；航线有季节性变动，请查询船公司。", "en": "A port in southern Sado; ferry services can be seasonal, so check the operator.", "ja": "佐渡島南部の港。航路・運航日は時期により異なるためご確認ください。"},
+      "source": "https://www.sadokisen.co.jp/",
+      "lonlat": [138.29, 37.8],
+      "geo": [138.28182, 37.81671],
+      "geoProvenance": {"dataset": "data/network.json", "stop": "小木港佐渡汽船", "method": "bus-terminal-node"},
+      "kind": "sado"
+    },
+    {
+      "name": {"zh": "大佐渡山地", "en": "Osado Mountains", "ja": "大佐渡山地"},
+      "lonlat": [138.38, 38.21],
+      "kind": "sado",
+      "height": 7
+    },
+    {
+      "name": {"zh": "国中平原", "en": "Kuninaka Plain", "ja": "国中平野"},
+      "lonlat": [138.37, 38.02],
+      "kind": "sado"
+    },
+    {
+      "name": {"zh": "小佐渡丘陵", "en": "Kosado Hills", "ja": "小佐渡丘陵"},
+      "lonlat": [138.46, 37.92],
+      "kind": "sado",
+      "height": 5
+    },
+    {
+      "id": "lake-kamo",
+      "placeKind": "landmark",
+      "name": {"zh": "🦪 加茂湖", "en": "🦪 Lake Kamo", "ja": "🦪 加茂湖"},
+      "info": {"zh": "佐渡的海水湖，牡蛎养殖是当地特色。", "en": "A lagoon on Sado Island, known for oyster farming.", "ja": "佐渡島にある汽水湖で、カキの養殖が盛んです。"},
+      "lonlat": [138.48, 38.074],
+      "kind": "lm",
+      "height": 0.9
+    },
+    {
+      "id": "niigata-airport",
+      "form": "building",
+      "sight": false,
+      "placeKind": "landmark",
+      "name": {"zh": "✈️ 新潟机场", "en": "✈️ Niigata Airport", "ja": "✈️ 新潟空港"},
+      "info": {"zh": "新潟市的航空门户；航线与班次请以机场官网为准。", "en": "Niigata City's airport; check the official site for routes and flight schedules.", "ja": "新潟市の空の玄関口。就航路線や時刻表は空港公式サイトをご確認ください。"},
+      "source": "https://www.niigata-airport.gr.jp/",
+      "lonlat": [139.093, 37.95],
+      "kind": "lm",
+      "height": 2.6
+    },
+    {
+      "id": "senkaku-bay",
+      "placeKind": "landmark",
+      "name": {"zh": "🪨 尖阁湾", "en": "🪨 Senkaku Bay", "ja": "🪨 尖閣湾"},
+      "info": {"zh": "佐渡西海岸的海蚀岩湾，峭壁和海水是代表景观。", "en": "A rocky bay on Sado's west coast, known for its cliffs and blue water.", "ja": "佐渡の西海岸にある景勝地。切り立つ岩と青い海が特徴です。"},
+      "lonlat": [138.218, 38.088],
+      "kind": "lm",
+      "height": 2.7
+    },
+    {"id": "fukushimagata", "placeKind": "landmark", "form": "landform", "name": {"zh": "🦢 福岛潟", "en": "🦢 Fukushimagata Lagoon"}, "info": {"zh": "新潟市东郊的湖沼，面积260公顷，是县内最大的潟湖；水面映着五头连峰，冬天有天鹅等候鸟。", "en": "A lake on the eastern edge of Niigata City covering 260 hectares, the largest lagoon in the prefecture. The Gozu Mountains are reflected in the water, and swans and other migratory birds come in winter."}, "lonlat": [139.24359, 37.91157], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_7405.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-yoneyama", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 米山 992m", "en": "⛰️ Mt. Yoneyama 992 m"}, "info": {"zh": "柏崎市与上越市柿崎区之间的山，海拔992米，山顶有米山药师堂，四面都能远望。", "en": "A 992 m mountain between Kashiwazaki and the Kakizaki area of Joetsu. Yoneyama Yakushi Hall stands on the summit, with views in every direction."}, "lonlat": [138.48389, 37.28954], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_6001.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "sakata", "placeKind": "landmark", "form": "landform", "name": {"zh": "🦢 佐潟", "en": "🦢 Sakata Lagoon"}, "info": {"zh": "日本最大的砂丘湖，拉姆萨尔公约登录湿地；水生植物丰富，冬天有天鹅等候鸟飞来。", "en": "Japan’s largest dune lake and a Ramsar-listed wetland, rich in aquatic plants. Swans and other migratory birds fly in for the winter."}, "lonlat": [138.87966, 37.81923], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_10806.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-kakuda", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 角田山", "en": "⛰️ Mt. Kakuda"}, "info": {"zh": "属佐渡弥彦米山国定公园，草木种类很多，春天被称为「花之山」；可以望见越后平原、日本海和佐渡。", "en": "Part of Sado-Yahiko-Yoneyama Quasi-National Park, with a great variety of plants; in spring it is called the “Mountain of Flowers.” Views take in the Echigo Plain, the Sea of Japan and Sado."}, "lonlat": [138.84147, 37.77974], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_7404.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-hiuchi", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 火打山", "en": "⛰️ Mt. Hiuchi"}, "info": {"zh": "日本百名山之一。高谷池湿原、天狗之庭一带有高山植物，也是雷鸟的栖息地；登山道铺有木栈道。", "en": "One of Japan’s 100 Famous Mountains. Alpine plants grow around the Koyaike Marsh and Tengu-no-Niwa, also a habitat of the rock ptarmigan. The trail has boardwalks."}, "lonlat": [138.06806, 36.92247], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_8514.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-kugami", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 国上山 313m", "en": "⛰️ Mt. Kugami 313 m"}, "info": {"zh": "海拔313米，山顶可望见大河津分水，晴天能看到佐渡；山腰有县内最古老的寺院国上寺。", "en": "313 m high. The summit looks over the Okozu Diversion Channel, and Sado on clear days. On its slopes is Kokujoji, the oldest temple in the prefecture."}, "lonlat": [138.81392, 37.66482], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_10629.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "lake-daigenta", "placeKind": "landmark", "form": "landform", "name": {"zh": "🏞️ 大源太湖", "en": "🏞️ Lake Daigenta"}, "info": {"zh": "用拱形坝拦住大源太川形成的水库湖，四周是大源太山等群山，新绿和红叶都好看。", "en": "A reservoir formed by an arch dam on the Daigenta River, ringed by Mt. Daigenta and other peaks. Lovely in fresh spring green and in autumn colours."}, "lonlat": [138.88462, 36.91907], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_6923.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-hakkai", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 八海山 1778m", "en": "⛰️ Mt. Hakkai 1778 m"}, "info": {"zh": "海拔1778米的灵山，自古是山岳信仰的对象，越后三山之一。可乘缆车上到展望台，秋天看红叶。", "en": "A sacred 1,778 m mountain, worshipped since ancient times and one of the Three Mountains of Echigo. A ropeway runs up to an observation deck; autumn leaves in fall."}, "lonlat": [139.01946, 37.11157], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_6109.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "donden", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ Donden 山", "en": "⛰️ Mt. Donden"}, "info": {"zh": "大佐渡山地中部由三座900米级山头组成的高原，山形圆缓，正式名称为タダラ峰。", "en": "A plateau of three 900 m-class peaks in the middle of the Osado Mountains, with gently rounded slopes. Its official name is Tadara-mine."}, "lonlat": [138.3896, 38.14024], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_8987.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}},
+    {"id": "mount-sumon", "placeKind": "landmark", "form": "landform", "name": {"zh": "⛰️ 守门岳", "en": "⛰️ Mt. Sumon"}, "info": {"zh": "位于越后三山只见国定公园内，日本二百名山之一。", "en": "In Echigo Sanzan-Tadami Quasi-National Park; one of Japan’s 200 Famous Mountains."}, "lonlat": [139.13631, 37.39775], "kind": "lm", "source": {"url": "https://niigata-kankou.or.jp/spot/detail_7590.html", "checked": "2026-11-11", "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；旅游定位点，非测绘边界"}}
+  ],
+  "cities": [
+    {
+      "name": {"zh": "新潟市", "en": "Niigata", "ja": "新潟市"},
+      "lonlat": [139.1, 37.86]
+    },
+    {
+      "name": {"zh": "村上市", "en": "Murakami", "ja": "村上市"},
+      "lonlat": [139.6, 38.3]
+    },
+    {
+      "name": {"zh": "胎内市", "en": "Tainai", "ja": "胎内市"},
+      "lonlat": [139.41, 38.06]
+    },
+    {
+      "name": {"zh": "新发田市", "en": "Shibata", "ja": "新発田市"},
+      "lonlat": [139.38, 37.95]
+    },
+    {
+      "name": {"zh": "阿贺野市", "en": "Agano", "ja": "阿賀野市"},
+      "lonlat": [139.24, 37.8]
+    },
+    {
+      "name": {"zh": "五泉市", "en": "Gosen", "ja": "五泉市"},
+      "lonlat": [139.2, 37.7]
+    },
+    {
+      "name": {"zh": "加茂市", "en": "Kamo", "ja": "加茂市"},
+      "lonlat": [139.05, 37.66]
+    },
+    {
+      "name": {"zh": "三条市", "en": "Sanjo", "ja": "三条市"},
+      "lonlat": [139.06, 37.58]
+    },
+    {
+      "name": {"zh": "燕市", "en": "Tsubame", "ja": "燕市"},
+      "lonlat": [138.9, 37.67]
+    },
+    {
+      "name": {"zh": "长冈市", "en": "Nagaoka", "ja": "長岡市"},
+      "lonlat": [138.92, 37.42]
+    },
+    {
+      "name": {"zh": "柏崎市", "en": "Kashiwazaki", "ja": "柏崎市"},
+      "lonlat": [138.56, 37.33]
+    },
+    {
+      "name": {"zh": "小千谷市", "en": "Ojiya", "ja": "小千谷市"},
+      "lonlat": [138.79, 37.3]
+    },
+    {
+      "name": {"zh": "鱼沼市", "en": "Uonuma", "ja": "魚沼市"},
+      "lonlat": [139.02, 37.25]
+    },
+    {
+      "name": {"zh": "南鱼沼市", "en": "Minamiuonuma", "ja": "南魚沼市"},
+      "lonlat": [138.93, 37.05]
+    },
+    {
+      "name": {"zh": "十日町市", "en": "Tokamachi", "ja": "十日町市"},
+      "lonlat": [138.74, 37.15]
+    },
+    {
+      "name": {"zh": "汤泽町", "en": "Yuzawa", "ja": "湯沢町"},
+      "lonlat": [138.86, 36.86]
+    },
+    {
+      "name": {"zh": "上越市", "en": "Joetsu", "ja": "上越市"},
+      "lonlat": [138.36, 37.13]
+    },
+    {
+      "name": {"zh": "妙高市", "en": "Myoko", "ja": "妙高市"},
+      "lonlat": [138.28, 36.97]
+    },
+    {
+      "name": {"zh": "糸鱼川市", "en": "Itoigawa", "ja": "糸魚川市"},
+      "lonlat": [137.98, 36.98]
+    },
+    {
+      "name": {"zh": "佐渡市", "en": "Sado", "ja": "佐渡市"},
+      "lonlat": [138.4, 38.13]
+    }
+  ],
+  "routes": [
+    {
+      "kind": "rail",
+      "points": [[138.86, 36.77], [138.81, 36.935], [138.9, 37.15], [138.86, 37.33], [138.85, 37.45], [138.94, 37.645], [138.975, 37.70], [139.012, 37.76], [139.048, 37.815], [139.072, 37.86], [139.076, 37.892], [139.067, 37.909]],
+      "toTokyo": true,
+      "tags": [
+        {
+          "lonlat": [138.98, 36.72],
+          "title": {"zh": "🚄 东京 → 汤泽", "en": "🚄 Tokyo → Yuzawa", "ja": "🚄 東京 → 湯沢"},
+          "time": {"zh": "75分", "en": "75 min", "ja": "75分"}
+        },
+        {
+          "lonlat": [139.08, 37.6],
+          "title": {"zh": "🚄 汤泽 → 新潟", "en": "🚄 Yuzawa → Niigata", "ja": "🚄 湯沢 → 新潟"},
+          "time": {"zh": "50分", "en": "50 min", "ja": "50分"}
+        }
+      ]
+    },
+    {
+      "kind": "rail",
+      "points": [[138.255, 36.84], [138.248, 37.08], [138.05, 37.07], [137.86, 37.04], [137.68, 36.96]],
+      "toTokyo": true,
+      "tags": [
+        {
+          "lonlat": [138.42, 36.78],
+          "title": {"zh": "🚄 东京 → 上越妙高", "en": "🚄 Tokyo → Joetsu-Myoko", "ja": "🚄 東京 → 上越妙高"},
+          "time": {"zh": "2小时", "en": "2 hr", "ja": "2時間"}
+        }
+      ]
+    },
+    {
+      "kind": "ferry",
+      "points": [[139.06, 37.94], [138.44, 38.08]],
+      "tags": [
+        {
+          "lonlat": [138.8, 38.13],
+          "title": {"zh": "⛴️ 新潟 → 佐渡", "en": "⛴️ Niigata → Sado", "ja": "⛴️ 新潟 → 佐渡"},
+          "time": {"zh": "快船1小时", "en": "1 hr (jetfoil)", "ja": "高速船1時間"}
+        }
+      ]
+    },
+    {
+      "kind": "ferry",
+      "points": [[138.24, 37.18], [138.28, 37.81]],
+      "tags": [
+        {
+          "lonlat": [138.43, 37.56],
+          "title": {"zh": "⛴️ 直江津 → 小木", "en": "⛴️ Naoetsu → Ogi", "ja": "⛴️ 直江津 → 小木"},
+          "time": {"zh": "2小时40分 · 冬季停航", "en": "2 hr 40 min · no winter service", "ja": "2時間40分・冬期運休"}
+        }
+      ]
+    }
+  ]
+}

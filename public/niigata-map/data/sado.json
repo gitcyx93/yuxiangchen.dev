@@ -1,0 +1,48 @@
+{
+  "intro": {
+    "emoji": "🏝️",
+    "lonlat": [138.38, 38.03],
+    "distance": 64,
+    "title": {"zh": "佐渡岛", "en": "Sado Island", "ja": "佐渡島"},
+    "subtitle": {"zh": "海上的另一个新潟", "en": "Niigata’s island across the sea", "ja": "海の向こうのもうひとつの新潟"},
+    "text": {"zh": "从新潟港坐喷射船大约 1 小时就到。岛的北边是大佐渡山地，南边是小佐渡丘陵，中间夹着一片种满稻子的平原。", "en": "About an hour from Niigata Port by jetfoil. Mountains run along the north (Osado), gentle hills along the south (Kosado), and a plain of rice fields lies in between.", "ja": "新潟港からジェットフォイルで約1時間。北に大佐渡山地、南に小佐渡丘陵、そのあいだに田んぼの平野が広がる島です。"}
+  },
+  "chapters": [
+    {
+      "emoji": "🦪",
+      "lonlat": [138.48, 38.074],
+      "color": "#0ea5e9",
+      "title": {"zh": "加茂湖", "en": "Lake Kamo", "ja": "加茂湖"},
+      "distance": 26,
+      "text": {"zh": "船靠岸的两津港旁边就是加茂湖。湖和海连在一起，所以湖水有点咸；湖面上一排排木架是用来养牡蛎的。", "en": "Right beside Ryotsu Port, where the boats come in. The lake joins the sea, so its water is a little salty, and the rows of wooden frames are oyster farms.", "ja": "船が着く両津港のすぐとなり。海とつながっているので水が少ししょっぱい。湖に並ぶ木の棚はカキの養殖いかだです。"}
+    },
+    {
+      "spot": "toki",
+      "distance": 28,
+      "text": {"zh": "朱鹮的翅膀带着淡淡的粉红色。日本出生的野生朱鹮曾经全部消失，后来靠从中国来的朱鹮在佐渡繁殖，2008 年开始放回野外，现在岛上的稻田里又能看到它们了。", "en": "The crested ibis has wings tinged with pink. Japan’s own wild ibis died out, but birds from China were bred on Sado and released from 2008 — now they feed in the island’s rice fields again.", "ja": "トキのつばさは、うすいピンク色（とき色）。日本生まれの野生のトキは一度いなくなりましたが、中国から来たトキを佐渡で増やし、2008年から野生にもどしています。今は島の田んぼでまた見られるよ。"}
+    },
+    {
+      "spot": "kinzan",
+      "distance": 30,
+      "text": {"zh": "1601 年发现金矿，一直挖到 1989 年，挖了将近 400 年，2024 年成为世界文化遗产。宗太夫坑里有会动的人偶，演给你看以前的人怎么挖金子；山顶的“道游之割户”是一座被挖成两半的山。", "en": "Gold was found here in 1601 and mined until 1989 — almost 400 years. It became a World Heritage Site in 2024. In the Sodayu tunnel, moving figures show how miners worked, and up top, Doyu-no-Warito is a mountain split in two by digging.", "ja": "1601年に金が見つかり、1989年まで約400年ほり続けられ、2024年に世界遺産になりました。宗太夫坑では動く人形が昔の作業を見せてくれるよ。山の上の「道遊の割戸」は、ほりすぎて真っ二つになった山。"}
+    },
+    {
+      "emoji": "🪨",
+      "lonlat": [138.236, 38.088],
+      "color": "#64748b",
+      "title": {"zh": "尖阁湾", "en": "Senkaku Bay", "ja": "尖閣湾"},
+      "distance": 26,
+      "text": {"zh": "海浪把岩壁切成一片片尖尖的悬崖。坐船底透明的游船，可以看到海里的鱼和海藻。", "en": "Waves have cut the coast into jagged cliffs. A glass-bottomed boat lets you peek at the fish and seaweed below.", "ja": "波がけずった、とがった崖が続く湾。船底がガラスの遊覧船で、海の中の魚や海藻をのぞけます。"}
+    },
+    {
+      "spot": "shukunegi",
+      "distance": 24,
+      "text": {"zh": "以前造大木船的船匠住在这里。窄窄的石板巷里挤满木头房子，有一栋“三角家”尖尖的，像船头一样。", "en": "Shipwrights who built big wooden cargo boats once lived here. Wooden houses crowd narrow stone lanes, and the pointed “Sankaku-ya” looks like the bow of a ship.", "ja": "むかし千石船をつくった船大工たちの集落。せまい石畳の路地に木の家がぎっしり。とがった「三角家」は船のへさきみたい。"}
+    },
+    {
+      "spot": "ogi",
+      "distance": 24,
+      "text": {"zh": "盆舟本来是渔民在岩石多的海湾里采海螺、鲍鱼和海藻用的。现在小朋友也能自己划划看——想往前走可不容易哦！8 月还有太鼓团“鼓童”的地球庆典。", "en": "Tub boats were made for gathering shellfish and seaweed in rocky coves. Kids can try rowing one — going straight is harder than it looks! In August the Kodo drummers hold their Earth Celebration here.", "ja": "たらい舟は、岩の多い入り江でサザエやアワビ、海藻をとるための舟。子どもも自分でこいでみよう。まっすぐ進むのはむずかしいよ！8月には太鼓芸能集団「鼓童」のアース・セレブレーションも。"}
+    }
+  ]
+}

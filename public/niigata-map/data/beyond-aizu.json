@@ -1,0 +1,70 @@
+{
+ "_": "tools/build_beyond_aizu.py: names and small models in the Aizu basin (js/beyond-local.js)",
+ "places": [
+  {
+   "id": "aizuwakamatsu",
+   "kind": "city",
+   "lonlat": [
+    139.93,
+    37.495
+   ],
+   "name": {
+    "zh": "会津若松",
+    "en": "Aizu-Wakamatsu",
+    "ja": "会津若松"
+   }
+  },
+  {
+   "id": "tsurugajo",
+   "kind": "castle",
+   "lonlat": [
+    139.9298,
+    37.4875
+   ],
+   "name": {
+    "zh": "鹤之城",
+    "en": "Tsuruga Castle",
+    "ja": "鶴ヶ城"
+   }
+  },
+  {
+   "id": "higashiyama",
+   "kind": "onsen",
+   "lonlat": [
+    139.963,
+    37.48
+   ],
+   "name": {
+    "zh": "东山温泉",
+    "en": "Higashiyama Onsen",
+    "ja": "東山温泉"
+   }
+  },
+  {
+   "id": "kitakata",
+   "kind": "town",
+   "lonlat": [
+    139.875,
+    37.651
+   ],
+   "name": {
+    "zh": "喜多方",
+    "en": "Kitakata",
+    "ja": "喜多方"
+   }
+  },
+  {
+   "id": "inawashiro",
+   "kind": "lake",
+   "lonlat": [
+    140.09,
+    37.49
+   ],
+   "name": {
+    "zh": "猪苗代湖",
+    "en": "Lake Inawashiro",
+    "ja": "猪苗代湖"
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "west": 137.6,
+ "east": 140.25,
+ "south": 36.7,
+ "north": 38.6,
+ "step": 0.0025,
+ "metresPerLevel": 1,
+ "width": 1060,
+ "height": 760,
+ "source": "GSI dem_png zoom 11, resampled by tools/build_relief_dem_hi.py, not smoothed"
+}

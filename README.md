@@ -7,6 +7,7 @@
 | `/` | About：`src/pages/index.astro` |
 | `/takeweave` | Takeweave 试听室：`src/pages/takeweave.astro` + `src/components/takeweave/` + `public/audio/takeweave/` |
 | `/photo-editing/` | 照片编辑简史：`public/photo-editing/index.html`（生成物） |
+| `/niigata-map/` | 新潟冒险地图：`public/niigata-map/`（生成物，由 niigata-map 仓库的 `node tools/publish-site.cjs` 导出；不要在这里手改；带 `noindex`，首页没有链接） |
 | `/portrait-retouch/` | 肖像后期：`public/portrait-retouch/index.html`（生成物）+ `portrait.webp` |
 
 ```bash

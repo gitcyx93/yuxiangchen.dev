@@ -1,0 +1,11 @@
+/* Geographic context belongs to the map surface, with no button or card affordance. */
+.geographic{position:absolute;left:0;top:0;transform:translate(-50%,-50%) rotate(var(--geo-angle,0rad));transform-origin:center;
+  font-family:var(--fun);font-weight:400;font-size:16px;line-height:1.25;letter-spacing:.16em;white-space:nowrap;
+  color:#286f86;text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.95),0 0 9px rgba(255,255,255,.7);
+  pointer-events:none;user-select:none;opacity:.9;transition:opacity .25s,visibility .25s}
+.geographic.district{font-family:var(--body);font-size:13px;font-weight:700;letter-spacing:.12em;color:#626553;opacity:.8;
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 0 5px rgba(255,255,255,.85)}
+html[lang="en"] .geographic{font-size:14px;letter-spacing:.05em}
+html[lang="en"] .geographic.district{font-size:12px;letter-spacing:.04em}
+.geographic.gone{opacity:0;visibility:hidden;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.geographic{transition:none}}

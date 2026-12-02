@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美术实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* The scenes of the art library (niigata-art-lab) that open today, in one place. Same paper and ink as the map's
+   opening label (css/map.css #map-opening). 里山 is the map's own code and opens from this server; the rest are
+   served from a local clone of the library by tools/art-lab.cjs. */
+:root{--paper:#FAF8F3;--panel:#F2F3ED;--title:#1F4D3A;--text:#353B35;--muted:#626960;--accent:#8D5D37;--line:#E0E2DA;--press:#12301F;
+  --ease:cubic-bezier(.4,0,.6,1);--t:.32s;
+  --body:"Noto Sans SC","PingFang SC","Microsoft YaHei","Hiragino Sans",system-ui,sans-serif}
+html{background:var(--paper)}
+body{margin:0;color:var(--text);font:400 15px/1.7 var(--body)}
+main{box-sizing:border-box;max-width:1120px;margin:0 auto;padding:56px 56px 72px}
+a{color:inherit}
+.back{display:inline-block;font-size:13px;color:var(--muted);text-underline-offset:3px}
+h1{margin:24px 0 0;font:700 52px/1.2 var(--body);letter-spacing:.04em;color:var(--title)}
+.count{margin:12px 0 0;font-size:15px;color:var(--muted)}
+.count b{font-weight:700;color:var(--accent)}
+section{margin-top:64px}
+.head{display:flex;align-items:baseline;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h2{margin:0;font:700 24px/1.35 var(--body);color:var(--title)}
+.source{font-size:13px;color:var(--muted)}
+.state{margin-left:auto;font-size:13px;color:var(--muted)}
+.state::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--line)}
+.state.up::before{background:var(--title)}
+.state.down::before{background:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:16px;margin-top:24px}
+/* a card with a body: it stands 3px proud of the page and goes down when pressed */
+.scene{display:block;padding:16px 20px;border-radius:8px;background:#fff;box-shadow:0 3px 0 var(--line),0 0 0 1px var(--line);text-decoration:none;
+  transition:transform .1s var(--ease),box-shadow .1s var(--ease)}
+.scene:hover{box-shadow:0 3px 0 var(--title),0 0 0 1px var(--title)}
+.scene:active{transform:translateY(3px);box-shadow:0 0 0 var(--title),0 0 0 1px var(--title)}
+.scene:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.scene b{display:block;font:700 17px/1.45 var(--body);color:var(--title)}
+.scene span{display:block;margin-top:4px;font-size:13px;line-height:1.6;color:var(--muted)}
+.off .scene{pointer-events:none;opacity:.5}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.views a{padding:4px 12px;border-radius:999px;background:var(--panel);font-size:13px;text-decoration:none;color:var(--text)}
+.views a:hover{background:var(--line)}
+.how{display:none;margin:16px 0 0;padding:16px 20px;border-left:3px solid var(--accent);background:var(--panel);font-size:13px;color:var(--text)}
+.off .how{display:block}
+code{font:500 13px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--title)}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../../">← 返回地图</a>
+  <h1>美术实验室</h1>
+  <p class="count">能打开的场景 <b id="count">11</b> 个</p>
+
+  <section>
+    <div class="head"><h2>里山</h2><span class="source">我们自己做的，代码在地图里</span><span class="state up">可以打开</span></div>
+    <div class="grid">
+      <a class="scene" href="../stage/index.html?asset=satoyama&cam=view&time=morning&season=summer"><b>里山</b><span>新潟农村的山、水、田、村。四季、四个时段、六个机位</span></a>
+    </div>
+    <div class="views" id="satoyama"></div>
+  </section>
+
+  <section class="lab">
+    <div class="head"><h2>四季复刻</h2><span class="source">含游戏原件，只限内部研究</span><span class="state">正在检查</span></div>
+    <p class="how">美术库没有启动。在地图目录运行 <code>node tools/art-lab.cjs</code>，再刷新这一页。</p>
+    <div class="grid" data-group="solo"></div>
+  </section>
+
+  <section class="lab">
+    <div class="head"><h2>起始场景</h2><span class="source">含游戏原件，只限内部研究</span><span class="state">正在检查</span></div>
+    <p class="how">美术库没有启动。在地图目录运行 <code>node tools/art-lab.cjs</code>，再刷新这一页。</p>
+    <div class="grid" data-group="starter"></div>
+  </section>
+</main>
+<script>
+// Where tools/art-lab.cjs serves the library; ?lab=http://… points somewhere else.
+const LAB = (new URLSearchParams(location.search).get('lab') || 'http://localhost:8766').replace(/\/$/, '');
+const SOLO = [['spring', '春'], ['summer', '夏'], ['autumn', '秋'], ['winter', '冬']];
+// The six starter scenes the library keeps (starter-scenes/README.md), nearest to the game first; the note is that page's own.
+const STARTER = [
+  ['09-garden', '花园', '很接近。羊没有做'],
+  ['20-green-platform', '绿塔平台', '很接近。平台顶上两件小摆件没有'],
+  ['26-bath-house', '浴池', '很接近。池里灯光偏亮偏暖'],
+  ['15-lake-house', '湖心屋', '岛上应是石板，这里是土地'],
+  ['29-wooden-fort', '木堡（夜）', '两塔之间的门洞是一排竖木板'],
+  ['06-well', '水井', '井的尖顶浮在井旁边'],
+];
+const card = (href, name, note) => {
+  const a = document.createElement('a'), b = document.createElement('b'), s = document.createElement('span');
+  a.className = 'scene'; a.href = href; b.textContent = name; s.textContent = note; a.append(b, s); return a;
+};
+document.querySelector('[data-group=solo]').append(...SOLO.map(([id, name]) =>
+  card(`${LAB}/${id}-solo/viewer/index.html`, `${name}档`, '日式小农舍，逐帧复刻')));
+document.querySelector('[data-group=starter]').append(...STARTER.map(([id, name, note]) =>
+  card(`${LAB}/starter-render/r26/08.html?skyvis=1&mode=rules&scene=${id}#clean`, name, note)));
+// 里山: the same scene at other seasons and hours (app/stage reads everything from the address).
+const VIEWS = [['春 · 清晨', 'spring', 'morning', 'view'], ['夏 · 正午', 'summer', 'noon', 'terraces'], ['秋 · 黄昏', 'autumn', 'dusk', 'near'],
+  ['冬 · 夜', 'winter', 'night', 'shrine'], ['池塘溪边', 'summer', 'morning', 'pond'], ['东侧全景', 'autumn', 'noon', 'east']];
+document.getElementById('satoyama').append(...VIEWS.map(([label, season, time, cam]) => {
+  const a = document.createElement('a'); a.textContent = label;
+  a.href = `../stage/index.html?asset=satoyama&cam=${cam}&time=${time}&season=${season}${season === 'winter' ? '&snow=1' : ''}`; return a;
+}));
+// The library is private and is only ever served on the owner's own computer: on a published copy of the map
+// (tools/publish-site.cjs) its two groups are not shown at all.
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+if (!LOCAL) { document.querySelectorAll('section.lab').forEach(section => section.remove()); document.getElementById('count').textContent = 1; }
+// Ask the library's server for one page of each group, so a card never leads to a page that is not there.
+const reachable = path => fetch(`${LAB}/${path}`, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false);
+if (LOCAL) Promise.all([reachable('summer-solo/viewer/index.html'), reachable('starter-render/r26/08.html')]).then(found => {
+  document.querySelectorAll('section.lab').forEach((section, i) => {
+    const state = section.querySelector('.state');
+    section.classList.toggle('off', !found[i]);
+    state.classList.add(found[i] ? 'up' : 'down'); state.textContent = found[i] ? '可以打开' : '美术库没有启动';
+  });
+  document.getElementById('count').textContent = 1 + (found[0] ? SOLO.length : 0) + (found[1] ? STARTER.length : 0);
+});
+</script>
+</body>
+</html>

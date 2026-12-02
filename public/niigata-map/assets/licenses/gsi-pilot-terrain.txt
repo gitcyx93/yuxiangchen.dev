@@ -1,0 +1,48 @@
+Niigata terrain derivatives — GSI DEM10B (not CC0)
+
+出典：国土地理院「標高タイル（DEM10B）」
+国土地理院の標高タイルを加工して作成。
+Source: Geospatial Information Authority of Japan (GSI), DEM10B elevation tiles.
+Processed by niigata-map; GSI does not endorse this stylised map.
+
+Tile listing and use classification:
+https://maps.gsi.go.jp/development/ichiran.html#dem
+The listing puts elevation tiles under
+「2. 基本測量成果以外で出典の記載のみで利用可能なもの」.
+Follow the GSI Content Terms of Use, including attribution and identifying
+modified data; these are NOT described as CC0 assets.
+https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html
+
+Data definition / precision:
+https://maps.gsi.go.jp/development/hyokochi.html
+https://maps.gsi.go.jp/development/demtile.html
+https://cyberjapandata.gsi.go.jp/xyz/dem_png/{z}/{x}/{y}.png
+
+DEM10B is a roughly 10 m grid derived from 1:25,000 contour mapping, with
+vertical standard deviation within 5 m. GSI's PNG tiles are interpolated
+values, not original survey points. z14 is DEM10B's maximum zoom; fetching
+higher zooms would not provide a more accurate DEM10B source.
+
+Derived assets:
+data/pilot-terrain-normal.png
+data/pilot-terrain-features.png
+data/pilot-terrain.json
+data/terrain-residual.png
+data/terrain-residual.json
+data/terrain-surface.json
+
+Processing: area averaging, reprojection to the pilot's north-to-south grid,
+35/120/650 m filtering, residual slope gradients, local strictly downhill D8
+flow accumulation (depressions terminate flow), convexity, slope and a gentle
+8-direction horizon visibility approximation. Output texels are about 45 m,
+not 10 m. This is a stylised shading layer, not survey-grade topography or a
+hydrological prediction. The original pilot textures do not displace geometry.
+The county-wide residual additionally filters the source at 130/650 m, bounds
+its vertical exaggeration, and refines the shared terrain surface on a roughly
+145–187 m lattice. Broad stylised mountain forms remain; nearly planar faces
+are simplified with the placement surface kept identical to the drawn surface.
+No photographic rock/grass texture or artificial erosion simulation is used.
+Original GSI tiles stay in an ignored build cache.
+
+Build scripts: tools/build_pilot_terrain.py, tools/build_fine_dem.py,
+tools/bake-surface.cjs. Metadata records source/encoding, input hashes and bounds.
