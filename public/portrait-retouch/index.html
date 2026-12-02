@@ -57,9 +57,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ctl output { font: 400 clamp(2rem, 4vw, 3.25rem)/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
 .ctl input { grid-column: 1 / -1; width: 100%; height: 2.5rem; accent-color: var(--ink); }
 .presets { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.6rem; }
-button { font: 400 1.0625rem/1.2 var(--sans); padding: 0.7rem 1.4rem; border: 1px solid var(--faint); border-radius: 980px; background: transparent; color: var(--ink); cursor: pointer; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
-button:active { transform: scale(0.97); }
-button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* 按钮有厚度：顶上一道高光，底下一道暗边和投影；按下去会沉 */
+button { font: 400 1.0625rem/1.2 var(--sans); padding: 0.7rem 1.4rem; border: 1px solid #4A453D; border-radius: 980px; background: linear-gradient(#3A362F, #2A2722); color: var(--ink); cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 2px 0 #0E0D0B, 0 8px 18px rgba(0, 0, 0, 0.45); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease); }
+button:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 3px 0 #0E0D0B, 0 12px 24px rgba(0, 0, 0, 0.5); }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 0 0 #0E0D0B, 0 2px 6px rgba(0, 0, 0, 0.4); }
+button[aria-pressed="true"] { background: linear-gradient(#FFFDF8, #E4DDCF); border-color: #FFFDF8; color: var(--bg); box-shadow: 0 1px 0 #fff inset, 0 1px 0 #8F8878, 0 4px 10px rgba(0, 0, 0, 0.4); transform: translateY(1px); }
 .note, .foot { margin-top: 1.25rem; }
 .note + .note { margin-top: 0.4rem; }
 
@@ -82,8 +85,9 @@ button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); 
 .work canvas { width: 100%; height: 100%; transform-origin: var(--zx, 50%) var(--zy, 50%); transform: scale(var(--z, 1)); transition: transform var(--dur-move) var(--ease); }
 .work .tag { position: absolute; top: 0.6rem; left: 0.6rem; color: var(--ink); background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 0.2rem 0.55rem; border-radius: 980px; }
 .stage.orig .work .tag { background: var(--ink); color: var(--bg); }
-#hold { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); white-space: nowrap; background: color-mix(in srgb, var(--bg) 78%, transparent); border-color: transparent; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 0.9375rem; padding: 0.55rem 1.1rem; touch-action: none; }
-.stage.orig #hold { background: var(--ink); color: var(--bg); transform: translateX(-50%) scale(0.97); }
+#hold { position: absolute; left: 50%; bottom: 0.9rem; transform: translateX(-50%); white-space: nowrap; font-size: 0.9375rem; padding: 0.55rem 1.1rem; touch-action: none; }
+#hold:hover { transform: translateX(-50%) translateY(-1px); }
+.stage.orig #hold, #hold:active { transform: translateX(-50%) translateY(2px); }
 .stage.orig .ctl output { opacity: 0.3; }
 .ctl output { transition: opacity var(--dur) var(--ease); }
 
