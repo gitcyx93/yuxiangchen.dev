@@ -97,7 +97,7 @@ button[aria-pressed="true"], button.main { background: var(--ink); color: var(--
 }
 
 .fall { height: 230vh; }
-.pit { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; place-items: center; color: var(--film-ink); background: var(--grain) color-mix(in srgb, var(--film) calc(var(--dark, 0) * 100%), var(--bg)); }
+.pit { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; display: grid; place-items: center; color: var(--film-ink); background: var(--grain) color-mix(in srgb, var(--film) calc(var(--dark, 0) * 100%), var(--bg)); }
 .pit > * { grid-area: 1 / 1; }
 .pit.hit { animation: thud 0.42s var(--ease); }
 @keyframes thud { 0% { transform: translateY(0); } 18% { transform: translateY(22px); } 42% { transform: translateY(-9px); } 68% { transform: translateY(4px); } 100% { transform: none; } }
@@ -178,16 +178,19 @@ button { font: 500 var(--t-body)/1.2 var(--sans); letter-spacing: 0; padding: 0.
 button:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(38, 36, 31, 0.1), 0 8px 20px rgba(38, 36, 31, 0.14); }
 button:active { transform: scale(0.97); box-shadow: 0 0 0 1px rgba(38, 36, 31, 0.1), 0 2px 5px rgba(38, 36, 31, 0.1); }
 button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-#land { fill: var(--f3); stroke: none; } #pic.cam #land { opacity: 0 !important; }
+#land { fill: url(#gLand); stroke: none; }
+#frameMat { fill: #FFFDF8; stroke: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.12)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.12)) drop-shadow(0 22px 34px rgba(0, 0, 0, 0.16)); } #pic.cam #frameMat { opacity: 0 !important; }
+#frame { stroke-width: 1.25; stroke: rgba(38, 36, 31, 0.55); } #pic.cam #land { opacity: 0 !important; }
 #pic .who circle, #pic .who path { fill: var(--f3); } #pic .hat rect { fill: var(--ink); }
-#frameBg { fill: url(#sky); stroke: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.1)); }
-.cam-body { fill: #2B2925; stroke: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18)) drop-shadow(0 14px 22px rgba(0, 0, 0, 0.16)); }
-.cam-screen { fill: #0E0D0B; stroke: none; }
+#frameBg { fill: url(#sky); stroke: none; }
+.cam-body { fill: url(#gBody); stroke: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2)) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.26)); }
+.cam-screen { fill: #0E0D0B; stroke: #050504; stroke-width: 3; }
 .cam-key { fill: #C9462F; stroke: none; transition: transform var(--dur-quick, 0.1s) var(--ease); transform-box: fill-box; transform-origin: center; }
 .cam-key.down { transform: translateY(3px); }
-.cam-btn circle { fill: #F3EEE3; stroke: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); transition: transform 0.1s var(--ease); transform-box: fill-box; transform-origin: center; }
-.cam-btn path { stroke: #26241F; stroke-width: 2.5; }
-.cam-btn.down circle { transform: translateY(1.5px) scale(0.92); filter: none; }
+.cam-dial { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); cursor: grab; }
+.cam-dial .knurl { fill: #14120F; stroke: #6A6458; stroke-width: 5; stroke-dasharray: 1.5 2.5; }
+.cam-dial .cap { fill: url(#gDial); stroke: #0E0D0B; stroke-width: 1; }
+.cam-dial .idx { stroke: #E0563C; stroke-width: 3.5; }
 .cam-label { font: 600 11px var(--sans); fill: #B9B2A4; stroke: none; text-anchor: middle; }
 .cam-read { font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; fill: #F3EEE3; stroke: none; letter-spacing: 0.04em; }
 #pic.cam #frameBg { opacity: 0 !important; }
@@ -229,6 +232,9 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 @keyframes cue { 0%, 100% { translate: 0 0; opacity: 0.35; } 50% { translate: 0 8px; opacity: 0.9; } }
 .still .cue { animation: none; }
 #pic .lead { display: none; }
+.lede { margin: 0.9em auto 0; max-width: 34em; color: var(--mute); text-wrap: pretty; }
+.apple .step[data-side] .lede { margin-inline: 0; }
+@media (max-width: 760px) { .lede { font-size: 0.9375rem; line-height: 1.5; margin-top: 0.6em; } }
 .fine { display: block; margin-top: 0.75rem; font: 400 clamp(0.8125rem, min(0.95vw, 1.7vh), 1.375rem)/1.5 var(--sans); color: var(--mute); text-wrap: pretty; max-width: 30em; margin-inline: auto; }
 .apple .step[data-side] .fine { margin-inline: 0; }
 /* 面上只留一句话；想细看的人点"细说"，正文在弹出的那张纸上 */
@@ -263,7 +269,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 @media (max-height: 520px) {
   .apple { --r1: 22%; --r2: 40%; } .apple #pic { transform: translateX(-50%) !important; }
   .apple .step h2, .apple .step:first-child h2 { margin-top: 0.1rem; font-size: 1.5rem; } .apple .reveal { font-size: 1rem; } .apple .q { font-size: 0.9375rem; }
-  .apple .top { padding-bottom: 0.4rem; } .apple .bot { padding-top: 0.4rem; } .fine { margin-top: 0.25rem; font-size: 0.75rem; line-height: 1.35; } .cue { display: none; }
+  .lede { display: none; } .apple .top { padding-bottom: 0.4rem; } .apple .bot { padding-top: 0.4rem; } .fine { margin-top: 0.25rem; font-size: 0.75rem; line-height: 1.35; } .cue { display: none; }
 }
 </style>
 
@@ -278,18 +284,21 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     <section class="step" data-fig="now"  data-zoom="1.15" data-kind="open" data-year="2026">
       <p class="label">2026</p>
       <h2>AI 修过的照片，还有什么意义？</h2>
+      <p class="lede">一张照片从拍下到被人看到，中间总有人动过手。下面按时间往回走，看几个例子。</p>
       <p class="slot">正文待写</p>
     </section>
     <section class="step" data-fig="raw"  data-kind="do" data-year="2000s">
       <p class="label">2000s</p>
       <h2>数码相机</h2>
-      <p class="q">按一按相机上的键。</p>
+      <p class="lede">数码相机的传感器记下的，是每个像素收到了多少光。存成 RAW 时这些数据原样保留，颜色和明暗留到之后再算。</p>
+      <p class="q">转一转相机上的拨盘。</p>
       <p class="reveal">RAW 记下的是传感器数据。曝光和白平衡，拍完再定。<small class="fine">白平衡可以完全重定。曝光只能在传感器记下的范围内拉回来，过曝成全白的地方救不回。</small></p>
       <p class="slot">正文待写</p>
     </section>
     <section class="step" data-fig="ps" data-side="l"  data-zoom="1.3" data-kind="do" data-year="1990">
       <p class="label">1990</p>
       <h2>Photoshop</h2>
+      <p class="lede">1990 年，Photoshop 把暗房里的几种做法搬进了电脑。其中两个工具沿用了暗房的名字：减淡和加深。</p>
       <p class="q">在照片上拖几下，把一块地方擦亮。</p>
       <p class="reveal">这叫减淡。它的图标画的是暗房里的遮光板：一百年前，人们用手和纸片挡光，做的是同一件事。<small class="fine">Photoshop 1.0 发布于 1990 年 2 月。暗房里，减淡是让相纸的某一块少受光，印出来更亮；加深是多给光，印出来更暗。</small></p>
       <p class="slot">正文待写</p>
@@ -297,6 +306,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     <section class="step" data-fig="pyramid"  data-zoom="1.25" data-kind="do" data-year="1982">
       <p class="label">1982</p>
       <h2>两座金字塔</h2>
+      <p class="lede">《国家地理》1982 年的一期封面，用的是一张吉萨金字塔的照片。照片是横着拍的，封面是竖的。</p>
       <p class="q">封面是竖的，放不下。把右边那座拖进虚线框。</p>
       <p class="reveal">你刚刚做的事，《国家地理》在 1982 年做过。<small class="fine">原片是横幅。杂志用数字方式把两座金字塔挪近，好放进竖版封面。这件事后来引起了争议，杂志表示不再这样做。</small></p>
       <p class="slot">正文待写</p>
@@ -304,6 +314,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     <section class="step" data-fig="lincoln"  data-kind="do" data-year="1860s">
       <p class="label">1860s</p>
       <h2>一张总统肖像</h2>
+      <p class="lede">这幅林肯的站像出现在 1860 年代，流传很广。它不是照着一个人画的。</p>
       <p class="q">把他的头拿起来看看。</p>
       <p class="reveal"><span class="pin" data-x="296" data-y="82">头是林肯的。</span><span class="pin" data-x="296" data-y="205">身体是另一位政治家的。</span><small class="fine">身体取自约翰·卡尔霍恩的一幅肖像。</small></p>
       <p class="slot">正文待写</p>
@@ -311,6 +322,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     <section class="step" data-fig="frame"  data-kind="slide" data-year="相机">
       <p class="label">相机</p>
       <h2>按下快门之前</h2>
+      <p class="lede">相机只看得见镜头前的一小块。站在哪里、朝哪一边、什么时候按，都由拍的人决定。</p>
       <p class="q">拖一下画框，换个取景。</p>
       <label class="ctl" for="k-frame"><span class="label">取景</span><output id="o-frame" for="k-frame"></output><input type="range" id="k-frame" min="0" max="100" step="1" value="50" data-unit=""></label>
       <p class="reveal">往哪儿对，框进什么，曝光多久。取舍在按下快门之前就做完了。</p>
@@ -320,7 +332,8 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   <div class="stage" id="figStage">
     <div class="card">
       <svg id="pic" viewBox="0 0 400 300" role="img" aria-label="一幅随滚动变形的示意图">
-        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9C2B3"/><stop offset="1" stop-color="#ECE6DA"/></linearGradient></defs>
+        <defs><linearGradient id="gLand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9B1A2"/><stop offset="1" stop-color="#857D6E"/></linearGradient><linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#45413A"/><stop offset="0.12" stop-color="#2F2C27"/><stop offset="1" stop-color="#1B1916"/></linearGradient><radialGradient id="gDial" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#6A645A"/><stop offset="0.6" stop-color="#34302A"/><stop offset="1" stop-color="#1B1916"/></radialGradient><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9C2B3"/><stop offset="1" stop-color="#ECE6DA"/></linearGradient></defs>
+        <rect id="frameMat"/>
         <rect id="frameBg"/>
         <polygon id="land" clip-path="url(#fclip)"/>
         <!-- 垫在下面的面 -->
@@ -333,8 +346,8 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
           <g transform="translate(26.15,43) scale(0.7077,0.71)"><rect x="70" y="50" width="260" height="200" class="f2"/><polygon points="70,250 70,210 110,170 150,130 178,158 205,185 228,167 250,150 290,183 330,215 330,250" class="f3"/>
             <rect id="wbWarm" x="70" y="50" width="260" height="200" fill="#FF9A3C" fill-opacity="0" stroke="none"/><rect id="wbCool" x="70" y="50" width="260" height="200" fill="#3C8CFF" fill-opacity="0" stroke="none"/>
             <rect class="lite" id="expUp" x="70" y="50" width="260" height="200" fill-opacity="0"/><rect class="dark" id="expDown" x="70" y="50" width="260" height="200" fill-opacity="0"/><rect class="lite" id="flash" x="70" y="50" width="260" height="200" fill-opacity="0"/></g>
-          <text class="cam-label" x="304" y="92">曝光</text><g class="cam-btn" data-k="ev" data-d="1" transform="translate(286,114)"><circle r="15"/><path d="M-6 0h12M0-6v12"/></g><g class="cam-btn" data-k="ev" data-d="-1" transform="translate(322,114)"><circle r="15"/><path d="M-6 0h12"/></g>
-          <text class="cam-label" x="304" y="160">白平衡</text><g class="cam-btn" data-k="wb" data-d="1" transform="translate(286,182)"><circle r="15"/><path d="M-6 0h12M0-6v12"/></g><g class="cam-btn" data-k="wb" data-d="-1" transform="translate(322,182)"><circle r="15"/><path d="M-6 0h12"/></g>
+          <text class="cam-label" x="304" y="86">曝光补偿</text><g class="cam-dial" transform="translate(304,118)"><circle r="25" class="knurl"/><circle r="21" class="cap"/><g id="dialEv"><line y1="-19" y2="-9" class="idx"/></g></g>
+          <text class="cam-label" x="304" y="164">白平衡</text><g class="cam-dial" transform="translate(304,196)"><circle r="25" class="knurl"/><circle r="21" class="cap"/><g id="dialWb"><line y1="-19" y2="-9" class="idx"/></g></g>
           <text class="cam-read" x="76" y="244" id="camRead">EV 0.0   5500K</text>
         </g>
         <rect class="x dark" data-at="moon" id="night" x="60" y="50" width="280" height="200"/>
@@ -408,21 +421,16 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
         <div class="t-btns rise" id="tBtns"><button type="button" id="tGo"></button><button type="button" class="quiet" id="tAgain" hidden>从头再看一遍</button></div>
         <div class="t-after rise" id="tAfter">
           <p class="slot">原理说明，待写</p>
+          <p class="label"><a href="/portrait-retouch/">下一篇：肖像后期，接受多少你来定</a></p>
           <p class="label"><a href="https://zh.wikipedia.org/wiki/%E7%9B%B2%E7%82%B9" target="_blank" rel="noopener">盲点是怎么回事（维基百科）</a><a href="https://en.wikipedia.org/wiki/Filling-in" target="_blank" rel="noopener">大脑怎样补上它（英文）</a></p>
         </div>
       </div>
     </div>
   </div>
 </section>
-<div class="dawn"></div>
 
 <dialog id="sheet" aria-labelledby="sheetT"><button type="button" class="x" id="sheetX" aria-label="关上">×</button><div class="in"><p class="label" id="sheetY"></p><h2 id="sheetT"></h2><p class="body" id="sheetB"></p></div></dialog>
 
-<div class="end">
-  <p class="slot">收束的一段，待写</p>
-  <p><a href="/portrait-retouch/">下一篇：肖像后期，接受多少你来定</a></p>
-  <p class="label">骨架稿。年份和史实来自记忆，发表前逐条核对。示意图是占位，不是史料。</p>
-</div>
 </main>
 
 <script>
@@ -442,7 +450,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     for (const s of steps) {
       const top = document.createElement('div'), bot = document.createElement('div'), ask = document.createElement('div');
       top.className = 'top'; bot.className = 'bot'; ask.className = 'ask';
-      top.append(...s.querySelectorAll(':scope > .label, :scope > h2')); ask.append(...s.querySelectorAll(':scope > .q, :scope > .acts'));
+      top.append(...s.querySelectorAll(':scope > .label, :scope > h2, :scope > .lede')); ask.append(...s.querySelectorAll(':scope > .q, :scope > .acts'));
       bot.append(ask, ...s.querySelectorAll(':scope > .reveal')); s.append(top, bot, ...s.querySelectorAll(':scope > .slot, :scope > .ctl'));
       const slot = s.querySelector(':scope > .slot'), rv = s.querySelector('.reveal');
       if (slot && rv && slot.textContent.trim() !== '正文待写') {   // 正文还没写时不放这个按钮，免得点开是空的 const m = document.createElement('button'); m.type = 'button'; m.className = 'more'; m.textContent = '细说';
@@ -496,6 +504,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   function draw() {
     const c = cur;
     frame.setAttribute('x', c[0]); frame.setAttribute('y', c[1]); frame.setAttribute('width', c[2]); frame.setAttribute('height', c[3]); frame.style.opacity = c[4];
+    const fm = $('frameMat'); fm.setAttribute('x', c[0] - 8); fm.setAttribute('y', c[1] - 8); fm.setAttribute('width', c[2] + 16); fm.setAttribute('height', c[3] + 16); fm.style.opacity = c[4];
     const fb = $('frameBg'); fb.setAttribute('x', c[0]); fb.setAttribute('y', c[1]); fb.setAttribute('width', c[2]); fb.setAttribute('height', c[3]); fb.style.opacity = c[4];
     ridge.setAttribute('points', pts(c.slice(5, 23)));
     $('land').setAttribute('points', pts(c.slice(5, 23)) + `${c[21].toFixed(1)},${c[1] + c[3]} ${c[5].toFixed(1)},${c[1] + c[3]}`); $('land').style.opacity = c[4];
@@ -554,14 +563,14 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
     const k = (cam.wb - 5500) / 2500;   // 色温设得高，画面偏暖；设得低，画面偏冷
     $('wbWarm').setAttribute('fill-opacity', Math.max(0, k) * 0.34); $('wbCool').setAttribute('fill-opacity', Math.max(0, -k) * 0.34);
     $('camRead').textContent = `EV ${cam.ev > 0 ? '+' : ''}${cam.ev.toFixed(1)}   ${cam.wb}K`;
+    $('dialEv').setAttribute('transform', `rotate(${cam.ev / 0.3 * 30})`); $('dialWb').setAttribute('transform', `rotate(${(cam.wb - 5500) / 500 * 30})`);
   }
-  function camPress(p) {
-    for (const b of pic.querySelectorAll('.cam-btn')) {
-      const [, x, y] = b.getAttribute('transform').match(/translate\(([\d.]+),([\d.]+)\)/).map(Number);
-      if (Math.hypot(p.x - x, p.y - y) > 19) continue;
-      if (b.dataset.k === 'ev') cam.ev = clamp(Math.round((cam.ev + 0.3 * b.dataset.d) * 10) / 10, -2.1, 2.1); else cam.wb = clamp(cam.wb + 500 * b.dataset.d, 3000, 8000);
-      b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 140); camShow(); return true;
-    }
+  // 两个拨盘：按住转，每 30 度一档；只点一下的话，点右半边加一档，点左半边减一档
+  const DIALS = { ev: [304, 118], wb: [304, 196] };
+  function camTurn(k, n) { if (k === 'ev') cam.ev = clamp(Math.round((cam.ev + 0.3 * n) * 10) / 10, -2.1, 2.1); else cam.wb = clamp(cam.wb + 500 * n, 3000, 8000); camShow(); }
+  function camPress(p, e) {
+    for (const k in DIALS) { const [cx, cy] = DIALS[k]; if (Math.hypot(p.x - cx, p.y - cy) > 30) continue;
+      pic.setPointerCapture(e.pointerId); grab = { dial: k, a: Math.atan2(p.y - cy, p.x - cx), acc: 0, moved: false, x: p.x }; return false; }
     if (p.x > 256 && p.x < 308 && p.y > 22 && p.y < 56) { $('shutter').classList.add('down'); $('flash').setAttribute('fill-opacity', 0.9); setTimeout(() => { $('shutter').classList.remove('down'); $('flash').setAttribute('fill-opacity', 0); }, 130); return true; }
     return false;
   }
@@ -570,20 +579,20 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 
   // 读者直接在画上动手
   const stepOf = (id) => steps.find((x) => x.dataset.fig === id);
-  const HINT = { raw: [286, 114], phone: [200, 232], ps: [200, 150], pyramid: [290, 188], erased: [235, 180], lincoln: [200, 112], frame: [200, 145] };
+  const HINT = { raw: [304, 118], phone: [200, 232], ps: [200, 150], pyramid: [290, 188], erased: [235, 180], lincoln: [200, 112], frame: [200, 145] };
   const hint = (id) => { const h = HINT[id], on = !!h && !stepOf(id).classList.contains('done'); if (h) { $('hint').setAttribute('cx', h[0]); $('hint').setAttribute('cy', h[1]); } $('hint').classList.toggle('on', on); };
   const done = (id) => { stepOf(id).classList.add('done'); reveal(id); hint(id); };
-  const DRAG = ['ps', 'pyramid', 'frame'], TAP = ['phone', 'erased', 'lincoln', 'raw'];
+  const DRAG = ['ps', 'pyramid', 'frame', 'raw'], TAP = ['phone', 'erased', 'lincoln'];
   const toSvg = (e) => { const m = pic.getScreenCTM().inverse(); return { x: e.clientX * m.a + m.e, y: e.clientY * m.d + m.f }; };
   let grab = null, rubbed = 0, lastP = null;
   pic.addEventListener('dragstart', (e) => e.preventDefault());
   pic.addEventListener('pointerdown', (e) => {
     e.preventDefault(); getSelection()?.removeAllRanges();
     const p = toSvg(e);
-    if (at === 'raw') { if (camPress(p)) done('raw'); return; }
+    if (at === 'raw') { if (camPress(p, e)) done('raw'); return; }
     if (at === 'phone' || at === 'lincoln') return done(at);
     if (at === 'erased') { const all = [...pic.querySelectorAll('.who')], who = all[clamp(Math.round((p.x - 95) / 70), 0, 3)]; all.forEach((w) => w.classList.toggle('gone', w === who)); done('erased'); return; }
-    if (!DRAG.includes(at)) return;
+    if (!DRAG.includes(at) || at === 'raw') return;
     pic.setPointerCapture(e.pointerId); grab = { x: p.x, base: at === 'frame' ? cur[0] : 0 }; lastP = p; cancelAnimationFrame(anim);
     if (at === 'ps') rub(p);
   });
@@ -599,12 +608,15 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   pic.addEventListener('pointermove', (e) => {
     if (!grab) return;
     const p = toSvg(e), dx = p.x - grab.x;
+    if (grab.dial) { const [cx, cy] = DIALS[grab.dial], a = Math.atan2(p.y - cy, p.x - cx); let d = a - grab.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+      grab.a = a; grab.acc += d * 180 / Math.PI; while (Math.abs(grab.acc) >= 30) { const n = Math.sign(grab.acc); camTurn(grab.dial, n); grab.acc -= 30 * n; grab.moved = true; done('raw'); } return; }
     if (at === 'ps') return rub(p);
     if (at === 'pyramid') { const d = clamp(dx, -96, 24); for (let i = 5; i < 9; i++) cur[5 + i * 2] = PYR[i * 2] + d; grab.d = d; draw(); }
     if (at === 'frame') { P.frame[0] = cur[0] = clamp(grab.base + dx, 0, 250); $('k-frame').value = cur[0] / 2.5; draw(); $('hint').classList.remove('on'); if (Math.abs(dx) > 30) stepOf('frame').classList.add('done'); }
   });
   const drop = () => {
     if (!grab) return;
+    if (grab.dial && !grab.moved) { camTurn(grab.dial, grab.x >= DIALS[grab.dial][0] ? 1 : -1); done('raw'); }
     if (at === 'pyramid') { if ((grab.d || 0) < -44) done('pyramid'); else go(poseOf('pyramid')); }
     grab = null; lastP = null;
   };
@@ -690,7 +702,7 @@ const gap = ((FROM + TO) / 2 - CROSS) / 100 * w, far = gap / Math.tan(15 * Math.
     for (const [id, k] of [['eIris', 26], ['ePupil', 30], ['eGlint', 22]]) $(id).setAttribute('transform', `translate(${(dx * k).toFixed(1)},${(dy * k * 0.6).toFixed(1)})`);
   });
   function onFall() {
-    const r = fall.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight)), st = fall.style;
+    const r = fall.getBoundingClientRect(), p = clamp(-r.top / (r.height - pit.offsetHeight)), st = fall.style;
     st.setProperty('--dark', p * p); st.setProperty('--so', Math.sin(p * Math.PI) * 0.9); st.setProperty('--sy', -(p * p) * 9000 + 'px');
     if (p >= 0.995 && !landed) { landed = true; if (!still) { pit.classList.add('hit'); setTimeout(() => pit.classList.remove('hit'), 450); } film(); }
     if (p < 0.6 && landed) reset();
@@ -702,7 +714,7 @@ const gap = ((FROM + TO) / 2 - CROSS) / 100 * w, far = gap / Math.tan(15 * Math.
   function plunge() {
     auto = true; armed = false;
     const top = fall.getBoundingClientRect().top + scrollY, len = fall.offsetHeight - innerHeight;
-    glide(scrollY, top + len, 1150, (k) => 0.1 * k + 0.9 * k * k, () => setTimeout(() => { auto = false; }, 900));
+    glide(scrollY, document.documentElement.scrollHeight - innerHeight, 1150, (k) => 0.1 * k + 0.9 * k * k, () => setTimeout(() => { auto = false; }, 900));
   }
   const hold = (e) => { if (auto && e.cancelable) e.preventDefault(); };
   addEventListener('wheel', hold, { passive: false }); addEventListener('touchmove', hold, { passive: false });
