@@ -23,12 +23,12 @@
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0.2 0'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.3' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.26  0 0 0 0.16 -0.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E");
   --sans: "PingFang SC", "SF Pro Text", "Hiragino Sans", "Noto Sans SC", system-ui, sans-serif;
   --mono: var(--sans);
-  --t-hero: clamp(2.125rem, 4.4vw, 3.5rem);
-  --t-step: clamp(1.75rem, 3.2vw, 2.5rem);
+  --t-hero: clamp(1.625rem, min(4.4vw, 7.4vh), 6.5rem);
+  --t-step: clamp(1.5rem, min(3.2vw, 5.6vh), 3.5rem);
   --t-title: clamp(1.75rem, 3.6vw, 2.5rem);
-  --t-reveal: 1.3125rem;
-  --t-body: 1.0625rem;
-  --t-label: 0.75rem;
+  --t-reveal: clamp(1.125rem, min(1.5vw, 2.6vh), 1.75rem);
+  --t-body: clamp(1rem, min(1.2vw, 2.1vh), 1.75rem);
+  --t-label: clamp(0.75rem, min(0.9vw, 1.6vh), 1.25rem);
   --dur: 0.24s; --dur-slow: 0.32s; --dur-move: 0.7s; --ease: cubic-bezier(0.4, 0, 0.6, 1);
   --gl: max(22px, env(safe-area-inset-left, 0px)); --gr: max(22px, env(safe-area-inset-right, 0px));
   --bar-h: 2.75rem;
@@ -122,27 +122,34 @@ button[aria-pressed="true"], button.main { background: var(--ink); color: var(--
 .test { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 1.5rem; padding-block: calc(var(--bar-h) + 6vh) 5vh; pointer-events: none; }
 .t-say { padding: 0 var(--gr) 0 var(--gl); font: 600 var(--t-hero)/1.25 var(--sans); text-align: center; text-wrap: balance; min-height: 2.6em; }
 .t-say.big { font-size: clamp(3.5rem, 13vw, 8.5rem); line-height: 1; }
-.t-stage { position: relative; align-self: center; justify-self: center; width: min(100%, 52rem); height: clamp(9rem, 30vh, 20rem); touch-action: manipulation; pointer-events: auto; }
+.t-stage { container-type: inline-size; position: relative; align-self: center; justify-self: center; width: min(92vw, 76rem); height: clamp(9rem, 30vh, 20rem); touch-action: manipulation; pointer-events: auto; }
 .t-stage > * { position: absolute; top: 50%; }
 .t-stage > .rise { transform: translate(-50%, calc(-50% + 12px)); } .t-stage > .rise.in { transform: translate(-50%, -50%); }
 .t-stage > .t-line.rise { transform: translateY(12px); } .t-stage > .t-line.rise.in { transform: none; }
-.t-line { height: 6px; margin-top: -3px; background: var(--film-ink); border-radius: 3px; }
-.t-cross { left: 10%; width: 1.6rem; height: 1.6rem; }
+.t-line { height: clamp(5px, 0.7cqw, 10px); margin-top: calc(clamp(5px, 0.7cqw, 10px) / -2); background: var(--film-ink); border-radius: 3px; }
+.t-cross { left: 10%; width: clamp(26px, 5cqw, 64px); aspect-ratio: 1; }
 .t-cross::before, .t-cross::after { content: ""; position: absolute; background: var(--film-ink); }
-.t-cross::before { left: 0; right: 0; top: calc(50% - 1px); height: 2px; } .t-cross::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
-.t-dot { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--film-ink); }
+.t-cross::before { left: 0; right: 0; top: calc(50% - 2px); height: 4px; border-radius: 2px; } .t-cross::after { top: 0; bottom: 0; left: calc(50% - 2px); width: 4px; border-radius: 2px; }
+.t-dot { width: clamp(16px, 3.4cqw, 46px); aspect-ratio: 1; border-radius: 50%; background: var(--film-ink); }
 .t-zone { height: 4.5rem; width: 5.5rem; border: 1px dashed rgba(243, 238, 227, 0.5); border-radius: 50%; }
-.t-foot { display: grid; justify-items: center; gap: 0.9rem; padding: 0 var(--gr) 0 var(--gl); min-height: 9.5rem; align-content: start; }
+.t-foot { display: grid; justify-items: center; gap: 0.9rem; padding: 0 var(--gr) 0 var(--gl); min-height: min(9.5rem, 24vh); align-content: start; }
 .t-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 .t-after { display: grid; justify-items: center; gap: 0.6rem; } .t-after a { color: var(--film-ink); }
 .t-after .slot, .apple .t-after .slot { display: block; background: rgba(243, 238, 227, 0.08); color: rgba(243, 238, 227, 0.45); margin: 0; max-width: 30rem; }
-.pit button { background: linear-gradient(#FFFDF8, #E4DDCF); border-color: #FFFDF8; color: var(--film); min-width: 9rem; font-weight: 600; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 2px 0 #8F8878, 0 10px 24px rgba(0, 0, 0, 0.5); }
-.pit button:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 3px 0 #8F8878, 0 14px 30px rgba(0, 0, 0, 0.55); }
-.pit button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 #8F8878, 0 3px 8px rgba(0, 0, 0, 0.5); }
-.pit button.quiet { background: transparent; color: var(--film-ink); border-color: rgba(243, 238, 227, 0.4); box-shadow: none; font-weight: 400; }
-.pit kbd { font: 600 0.75rem/1 var(--sans); margin-left: 0.6rem; padding: 0.2rem 0.4rem; border-radius: 5px; background: rgba(27, 25, 22, 0.12); }
+.pit button { background: var(--film-ink); color: var(--film); min-width: 8.5em; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+.pit button:hover { background: #FFFDF8; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
+.pit button:active { transform: scale(0.97); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); }
+.pit button.quiet, .pit button.quiet:hover { background: transparent; color: var(--film-ink); box-shadow: 0 0 0 1px rgba(243, 238, 227, 0.35); font-weight: 400; }
+.pit kbd { font: 500 0.72em/1 var(--sans); margin-left: 0.7em; opacity: 0.5; }
 @media (pointer: coarse) { .pit kbd { display: none; } }
-.pit .label { color: rgba(243, 238, 227, 0.55); text-align: center; }
+.pit .label { color: rgba(243, 238, 227, 0.6); text-align: center; font-weight: 400; font-size: clamp(0.875rem, min(1.05vw, 1.9vh), 1.5rem); text-wrap: balance; }
+/* 矮屏（横着的手机）：压缩上下的留白，结尾只留按钮和链接 */
+@media (max-height: 520px) {
+  .test { padding-block: calc(var(--bar-h) + 2vh) 3vh; gap: 0.4rem; } .t-say { min-height: 0; } .t-say.big { font-size: clamp(2.5rem, 18vh, 5rem); }
+  .t-stage { height: 22vh; } .t-foot { min-height: 0; gap: 0.45rem; } .t-after .slot, .apple .t-after .slot { display: none; }
+  .pit button { padding-block: 0.5em; }
+}
+.t-after .label { display: grid; gap: 0.3rem; justify-items: center; }
 .dawn { height: 40vh; background: linear-gradient(var(--film), var(--bg)); }
 .still .rise, .still #bigEye, .still #eyeZoom { transition: none !important; }
 .brain-tag { max-width: 60rem; margin-inline: auto; padding: 2.5rem var(--gr) 0 var(--gl); }
@@ -166,10 +173,10 @@ button[aria-pressed="true"], button.main { background: var(--ink); color: var(--
 .end { max-width: 60rem; margin-inline: auto; padding-block: 2rem 5rem; padding-left: var(--gl); padding-right: var(--gr); display: grid; gap: 1rem; }
 
 /* 盲点测试（由 build.py 从 blind-spot.html 取入） */
-button, .brain button { font: 400 var(--t-body)/1.2 var(--sans); letter-spacing: 0; text-transform: none; padding: 0.75rem 1.5rem; min-width: 5.5rem; border: 1px solid var(--line); border-radius: 980px; background: var(--bg); color: var(--ink); cursor: pointer;
-  background-image: linear-gradient(#FFFDF8, #F1EBDF); box-shadow: 0 1px 0 #fff inset, 0 2px 0 #CFC8B9, 0 6px 14px rgba(0, 0, 0, 0.1); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
-button:hover { transform: translateY(-1px); box-shadow: 0 1px 0 #fff inset, 0 3px 0 #CFC8B9, 0 10px 20px rgba(0, 0, 0, 0.13); }
-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #fff inset, 0 0 0 #CFC8B9, 0 2px 4px rgba(0, 0, 0, 0.1); }
+button { font: 500 var(--t-body)/1.2 var(--sans); letter-spacing: 0; padding: 0.7em 1.5em; min-width: 5.5rem; border: 0; border-radius: 980px; background: #FFFDF8; color: var(--ink); cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(38, 36, 31, 0.08), 0 4px 12px rgba(38, 36, 31, 0.1); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+button:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(38, 36, 31, 0.1), 0 8px 20px rgba(38, 36, 31, 0.14); }
+button:active { transform: scale(0.97); box-shadow: 0 0 0 1px rgba(38, 36, 31, 0.1), 0 2px 5px rgba(38, 36, 31, 0.1); }
 button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 #land { fill: var(--f3); stroke: none; } #pic.cam #land { opacity: 0 !important; }
 #pic .who circle, #pic .who path { fill: var(--f3); } #pic .hat rect { fill: var(--ink); }
@@ -208,12 +215,12 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 .apple .top { grid-row: 1; align-self: end; padding-bottom: clamp(1rem, 3vh, 2rem); transform: translateY(calc(var(--p, 0) * -70px)); }
 .apple .bot { grid-row: 3; display: grid; justify-items: center; align-content: start; padding-top: clamp(1rem, 3vh, 2rem); transform: translateY(calc(var(--p, 0) * -110px)); }
 .apple .bot > * { grid-area: 1 / 1; max-width: 26em; }
-.apple .step h2 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.1; letter-spacing: -0.01em; margin-top: 0.6rem; }
-.apple .step:first-child h2 { font-size: clamp(2.25rem, 6vw, 4.75rem); }
+.apple .step h2 { font-size: clamp(1.75rem, min(5vw, 8vh), 5.75rem); line-height: 1.1; letter-spacing: -0.01em; margin-top: 0.6rem; }
+.apple .step:first-child h2 { font-size: clamp(2rem, min(6vw, 9.5vh), 7rem); }
 .apple .ask { transition: opacity var(--dur-slow) var(--ease); }
-.apple .q { margin-top: 0; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); color: var(--ink); }
+.apple .q { margin-top: 0; font-size: clamp(1rem, min(1.6vw, 2.7vh), 1.625rem); color: var(--ink); }
 .apple .step .acts { justify-content: center; }
-.apple .reveal { margin-top: 0; text-wrap: balance; font-size: clamp(1.25rem, 2.1vw, 1.75rem); line-height: 1.32; transform: translateY(12px); transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
+.apple .reveal { margin-top: 0; text-wrap: balance; font-size: clamp(1.125rem, min(2.1vw, 3.5vh), 3rem); line-height: 1.32; transform: translateY(12px); transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
 .apple .step.done .reveal { transform: none; }
 .apple .step.done .ask { opacity: 0; pointer-events: none !important; }
 .apple .step.on button, .apple .step.on.done .reveal { pointer-events: auto; }
@@ -222,10 +229,10 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 @keyframes cue { 0%, 100% { translate: 0 0; opacity: 0.35; } 50% { translate: 0 8px; opacity: 0.9; } }
 .still .cue { animation: none; }
 #pic .lead { display: none; }
-.fine { display: block; margin-top: 0.75rem; font: 400 0.8125rem/1.5 var(--sans); color: var(--mute); text-wrap: pretty; max-width: 30em; margin-inline: auto; }
+.fine { display: block; margin-top: 0.75rem; font: 400 clamp(0.8125rem, min(0.95vw, 1.7vh), 1.375rem)/1.5 var(--sans); color: var(--mute); text-wrap: pretty; max-width: 30em; margin-inline: auto; }
 .apple .step[data-side] .fine { margin-inline: 0; }
 /* 面上只留一句话；想细看的人点"细说"，正文在弹出的那张纸上 */
-.more { display: block; margin: 1.1rem auto 0; min-width: 0; padding: 0.5rem 1rem 0.5rem 0.8rem; font-size: 0.9375rem; }
+.more { display: block; margin: 1.1rem auto 0; min-width: 0; padding: 0.5rem 1rem 0.5rem 0.8rem; font-size: 0.9em; }
 .more::before { content: "+"; display: inline-block; margin-right: 0.4rem; font-weight: 600; }
 .apple .step:not(.done) .more { pointer-events: none !important; }
 .apple .step[data-side] .more { margin-left: 0; }
@@ -244,14 +251,20 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   .apple .step[data-fig="lincoln"] .bot, .apple .step[data-fig="lincoln"] .reveal { transform: none; position: static; max-width: none; }
   .apple .pin { position: absolute; transform: translateY(-50%); text-align: left; max-width: 9em; margin-left: 0.6rem; }
   .apple .step[data-side] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto 1.15fr; text-align: left; column-gap: 4vw; }
-  .apple .step[data-side] .top, .apple .step[data-side] .bot { width: min(100%, 27rem); padding: 0; }
+  .apple .step[data-side] .top, .apple .step[data-side] .bot { width: min(100%, clamp(22rem, 30vw, 44rem)); padding: 0; }
   .apple .step[data-side] .top { grid-row: 2; align-self: auto; } .apple .step[data-side] .bot { grid-row: 3; justify-items: start; margin-top: 2rem; }
   .apple .step[data-side="l"] > * { grid-column: 1; justify-self: end; } .apple .step[data-side="r"] > * { grid-column: 2; justify-self: start; }
-  .apple .step[data-side] h2 { font-size: clamp(2.25rem, 4.2vw, 3.75rem); }
+  .apple .step[data-side] h2 { font-size: clamp(2rem, min(4.2vw, 7.5vh), 7rem); }
   .apple .step[data-side] .reveal { text-wrap: pretty; }
 }
 @media (max-width: 760px) { .apple .stage { order: 0; height: calc(100vh - var(--bar-h)); padding: 0; background: none; } .apple .step { min-height: 0; padding-block: 0; } }
 .still.apple .step { opacity: var(--o, 0); }
+/* 矮屏上的故事各站：画不放大，字收小，放在最后才能盖过前面的规则 */
+@media (max-height: 520px) {
+  .apple { --r1: 22%; --r2: 40%; } .apple #pic { transform: translateX(-50%) !important; }
+  .apple .step h2, .apple .step:first-child h2 { margin-top: 0.1rem; font-size: 1.5rem; } .apple .reveal { font-size: 1rem; } .apple .q { font-size: 0.9375rem; }
+  .apple .top { padding-bottom: 0.4rem; } .apple .bot { padding-top: 0.4rem; } .fine { margin-top: 0.25rem; font-size: 0.75rem; line-height: 1.35; } .cue { display: none; }
+}
 </style>
 
 <nav class="nav" aria-label="页内位置">
@@ -395,7 +408,7 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
         <div class="t-btns rise" id="tBtns"><button type="button" id="tGo"></button><button type="button" class="quiet" id="tAgain" hidden>从头再看一遍</button></div>
         <div class="t-after rise" id="tAfter">
           <p class="slot">原理说明，待写</p>
-          <p class="label"><a href="https://zh.wikipedia.org/wiki/%E7%9B%B2%E7%82%B9" target="_blank" rel="noopener">盲点是怎么回事（维基百科）</a> · <a href="https://en.wikipedia.org/wiki/Filling-in" target="_blank" rel="noopener">大脑怎样补上它（英文）</a></p>
+          <p class="label"><a href="https://zh.wikipedia.org/wiki/%E7%9B%B2%E7%82%B9" target="_blank" rel="noopener">盲点是怎么回事（维基百科）</a><a href="https://en.wikipedia.org/wiki/Filling-in" target="_blank" rel="noopener">大脑怎样补上它（英文）</a></p>
         </div>
       </div>
     </div>
@@ -630,9 +643,12 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   // 盲点在视线外侧约 15 度。屏幕的物理尺寸网页拿不到，只能按设备类型估一个该离多远
   function howFar() {
     const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 600;
-    const ppi = coarse ? (small ? 155 : 132) : 100, w = $('tStage').getBoundingClientRect().width;
-    const cm = ((FROM + TO) / 2 - CROSS) / 100 * w / ppi * 2.54, d = Math.max(8, Math.round(cm / Math.tan(15 * Math.PI / 180) / 5) * 5);
-    return [d, coarse && small && innerWidth < innerHeight];
+    const ppi = coarse ? (small ? 155 : 132) : (screen.width <= 1800 ? 120 : 105),   // 每英寸多少个 CSS 像素：手机约 155，平板约 132，笔记本约 120，外接大屏约 105
+      w = $('tStage').getBoundingClientRect().width;
+const gap = ((FROM + TO) / 2 - CROSS) / 100 * w, far = gap / Math.tan(15 * Math.PI / 180);   // 十字到扫动中点的距离，和由它推出的眼睛距离，单位都是屏幕上的像素
+    const d = Math.max(8, Math.round(far / ppi * 2.54 / 5) * 5), k = far / innerWidth;
+    const rel = k < 0.85 ? '比这个窗口的宽度短一些' : k < 1.15 ? '和这个窗口差不多宽' : `是这个窗口宽度的 ${(Math.round(k * 10) / 10).toFixed(1)} 倍左右`;
+    return [d, coarse && small && innerWidth < innerHeight, rel];
   }
   // 换一句话：旧的退下，新的升上来；按钮等话站稳了再出来
   function say(text, btn, hint, big) {
@@ -642,14 +658,14 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   }
   function line(on) {
     const half = (tx - CROSS) * 0.09;
-    $('tL1').style.left = CROSS + 4 + '%'; $('tL1').style.width = tx - half - CROSS - 4 + '%'; $('tL2').style.left = tx + half + '%'; $('tL2').style.width = 98 - tx - half + '%';
+    $('tL1').style.left = CROSS + 7 + '%'; $('tL1').style.width = tx - half - CROSS - 7 + '%'; $('tL2').style.left = tx + half + '%'; $('tL2').style.width = 98 - tx - half + '%';
     rise($('tL1'), on); rise($('tL2'), on);
   }
   function sweep(t) { if (tLast) tx += ((t - tLast) / 1000) * SPEED; tLast = t; tDot.style.left = tx + '%'; if (tx >= TO) return step(9); tRaf = requestAnimationFrame(sweep); }
   function step(n) {
     tState = n; $('tAgain').hidden = n !== 7;
     if (n === 0) say('现在，伸出左手，遮住左眼。', '遮好了');
-    if (n === 1) { const [d, turn] = howFar(); say(`离屏幕大约 ${d} 厘米。`, '好了', turn ? '把手机横过来会容易得多。' : '这个距离是按屏幕大小估的，差一点没关系。'); }
+    if (n === 1) { const [d, turn, rel] = howFar(); say(`离屏幕大约 ${d} 厘米。`, '好了', `眼睛到屏幕的距离，${rel}。` + (turn ? '把手机横过来会容易得多。' : '')); }
     if (n === 2) { rise($('tCross'), true); say('用右眼盯住这个十字。', '开始', '接下来不管出现什么，眼睛都不要离开它。'); }
     if (n === 3) { rise(tZone, false); rise($('tAfter'), false); line(false); tx = FROM; tLast = 0; tDot.style.left = tx + '%'; say('有一个点正在走过来。它消失的时候，按一下。', '消失了', '别去看那个点。');
       later(1500, () => { rise(tDot, true); tRaf = requestAnimationFrame(sweep); }); }
