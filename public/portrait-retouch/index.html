@@ -74,6 +74,11 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .rig .layer { transform: translateX(calc(var(--x) * var(--spread) * 106%)) scale(var(--sc)); transition: opacity var(--dur-slow) var(--ease); }
 .rig canvas, .rig img { width: 100%; height: 100%; object-fit: cover; }
 .rig .whole { transform: scale(var(--sc)); opacity: var(--whole, 1); }
+/* 从个人站 About 页点照片进来时，同一张照片从那边的位置接过来（跨页 View Transition；不支持的浏览器照常跳转） */
+@view-transition { navigation: auto; }
+#whole { view-transition-name: portrait; }
+::view-transition-group(portrait) { animation-duration: 0.9s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.6s; }
 .rig figcaption { position: absolute; top: 100%; left: 0; right: 0; margin-top: 0.75rem; opacity: 0; transition: opacity var(--dur-slow) var(--ease); display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
 .rig figcaption b { font: 600 1.0625rem/1.2 var(--sans); color: var(--ink); letter-spacing: 0; }
 .rig.named figcaption { opacity: 1; }
@@ -279,7 +284,15 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   }
   const whole = $('whole');
   const run = () => { try { decompose(); } catch (e) { $('recon').textContent = 'n/a'; } };
-  if (whole.complete && whole.naturalWidth) run(); else whole.addEventListener('load', run);
+  // 拆三层的计算很重，会卡住主线程。等首帧画完、跨页转场（如果有）走完再做
+  let started = false;
+  const start = () => {
+    if (started) return; started = true;
+    const go = () => setTimeout(run, 60);
+    if (whole.complete && whole.naturalWidth) go(); else whole.addEventListener('load', go);
+  };
+  addEventListener('pagereveal', (e) => { const vt = e.viewTransition; if (vt) vt.finished.then(start, start); else start(); }, { once: true });
+  setTimeout(start, 1500);   // 不支持 pagereveal 的浏览器
 
   /* 舞台状态由当前这一段决定。每一段在页面上只是一截空白，字都在舞台里 */
   const rig = $('rig'), layers = [...rig.querySelectorAll('.layer')], steps = [...document.querySelectorAll('.step')];
@@ -287,7 +300,8 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   let mode = '';
   function setStage(step, p) {
     const m = step.dataset.mode;
-    if (m !== mode) { rig.classList.add('moving'); setTimeout(() => rig.classList.remove('moving'), 750); mode = m; }
+    // 第一次定位不加过渡：照片直接出现在该在的大小和位置（从 About 页跨页接过来时也不会再长大一次）
+    if (m !== mode) { if (mode) { rig.classList.add('moving'); setTimeout(() => rig.classList.remove('moving'), 750); } mode = m; }
     const docked = m === 'mix';
     const t = m === 'whole' ? 0 : m === 'split' ? smooth(span(p, 0.05, 0.55)) : 1;
     const zone = rig.parentElement, fw = rig.clientWidth || 1, wide = matchMedia('(min-width: 1000px)').matches;
@@ -304,7 +318,10 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     const [z, zx, zy] = (step.dataset.zoom || '1,50,50').split(','); work.style.setProperty('--z', z); work.style.setProperty('--zx', zx + '%'); work.style.setProperty('--zy', zy + '%');
     $('where').textContent = step.dataset.name;
     const side = step.dataset.side;   // 字在哪边，照片就让到另一边
-    $('scene').style.setProperty('--px', side === 'l' ? '23vw' : side === 'r' ? '-23vw' : '0vw');
+    const scene = $('scene'), first = !scene.dataset.placed;
+    if (first) scene.style.transition = 'none';   // 第一次直接就位，不滑进来
+    scene.style.setProperty('--px', side === 'l' ? '23vw' : side === 'r' ? '-23vw' : '0vw');
+    if (first) { scene.dataset.placed = '1'; scene.getBoundingClientRect(); requestAnimationFrame(() => { scene.style.transition = ''; }); }
   }
 
   let queued = false;
