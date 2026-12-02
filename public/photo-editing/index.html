@@ -97,7 +97,7 @@ button[aria-pressed="true"], button.main { background: var(--ink); color: var(--
 }
 
 .fall { height: 230vh; }
-.pit { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; place-items: center; background: var(--grain) color-mix(in srgb, var(--film) calc(var(--dark, 0) * 100%), var(--bg)); }
+.pit { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; place-items: center; color: var(--film-ink); background: var(--grain) color-mix(in srgb, var(--film) calc(var(--dark, 0) * 100%), var(--bg)); }
 .pit > * { grid-area: 1 / 1; }
 .pit.hit { animation: thud 0.42s var(--ease); }
 @keyframes thud { 0% { transform: translateY(0); } 18% { transform: translateY(22px); } 42% { transform: translateY(-9px); } 68% { transform: translateY(4px); } 100% { transform: none; } }
@@ -106,31 +106,45 @@ button[aria-pressed="true"], button.main { background: var(--ink); color: var(--
   background: repeating-linear-gradient(90deg, transparent 0 5.8%, rgba(38, 36, 31, 0.55) 5.8% 6%, transparent 6% 13.1%, rgba(38, 36, 31, 0.3) 13.1% 13.22%, transparent 13.22% 21%);
   -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 110px, transparent 110px 300px); mask-image: repeating-linear-gradient(180deg, #000 0 110px, transparent 110px 300px);
   -webkit-mask-position: 0 var(--sy, 0px); mask-position: 0 var(--sy, 0px); }
-#bigEye { width: 100%; height: 100%; opacity: var(--eo, 0); transform: scale(var(--es, 24)); }
-#eyeAll { transform-box: fill-box; transform-origin: center; transition: transform 0.09s var(--ease); } #eyeAll.shut { transform: scaleY(0.04); }
-.e-white { fill: #F3EEE3; stroke: none; } .e-iris { fill: #6B5A3C; stroke: #26241F; stroke-width: 3; } .e-pupil { fill: #1B1916; stroke: none; } .e-glint { fill: #FFFDF8; stroke: none; opacity: var(--gl-o, 0.9); }
-.say { margin: 0; padding: 0 var(--gr) 0 var(--gl); align-self: end; margin-bottom: 8vh; font: 600 var(--t-hero)/1.25 var(--sans); color: var(--film-ink); text-align: center; text-wrap: balance; opacity: var(--l1, 0); transform: translateY(calc((1 - var(--l1, 0)) * 14px)); }
-.test { background: var(--film); color: var(--film-ink); min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 2rem; padding-block: 12vh 8vh; }
-.t-say { padding: 0 var(--gr) 0 var(--gl); font: 600 var(--t-hero)/1.25 var(--sans); text-align: center; text-wrap: balance; min-height: 2.6em; transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
-.t-say.swap { opacity: 0; transform: translateY(10px); }
+/* 坠到底之后的一切都在这一块黑里发生，按时间和读者的按键往下走，不再靠滚动。
+   出现的方式只有一种：淡入，同时上移 12 像素，0.6 秒。字、按钮、十字、线都用它 */
+.rise { opacity: 0; transform: translateY(12px); transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); pointer-events: none; }
+.rise.in { opacity: 1; transform: none; pointer-events: auto; }
+/* 眼睛：先是满屏的瞳孔，镜头拉远才看出是眼睛；退场时合上眼皮 */
+#bigEye { width: 100%; height: 100%; opacity: 0; overflow: hidden; }
+#eyeZoom { transform-box: view-box; transform-origin: 200px 150px; transform: scale(24); }   /* 放大的是画里面的这一组，不是整个元素，边缘才不会被切成方块 */
+#bigEye.on { opacity: 1; transition: opacity 0.5s var(--ease); }
+#bigEye.far #eyeZoom { transform: scale(1); transition: transform 3.2s cubic-bezier(0.16, 0.7, 0.2, 1); }
+#bigEye.gone { opacity: 0; transition: opacity 0.6s var(--ease) 0.25s; }
+#eyeAll { transform-box: fill-box; transform-origin: center; transition: transform 0.11s var(--ease); } #eyeAll.shut { transform: scaleY(0.03); }
+#bigEye.gone #eyeAll { transform: scaleY(0.03); transition: transform 0.35s var(--ease); }
+.say { margin: 0; padding: 0 var(--gr) 0 var(--gl); align-self: end; margin-bottom: 8vh; font: 600 var(--t-hero)/1.25 var(--sans); text-align: center; text-wrap: balance; }
+.test { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 1.5rem; padding-block: calc(var(--bar-h) + 6vh) 5vh; pointer-events: none; }
+.t-say { padding: 0 var(--gr) 0 var(--gl); font: 600 var(--t-hero)/1.25 var(--sans); text-align: center; text-wrap: balance; min-height: 2.6em; }
 .t-say.big { font-size: clamp(3.5rem, 13vw, 8.5rem); line-height: 1; }
-.t-stage { position: relative; align-self: center; justify-self: center; width: min(100%, 52rem); height: clamp(12rem, 36vh, 22rem); touch-action: manipulation; }
-.t-line { height: 6px; margin-top: -3px; background: var(--film-ink); border-radius: 3px; }
-.apple .t-after .slot { display: block; } .test button[aria-pressed="true"] { background: transparent; color: var(--film-ink); border-color: var(--film-ink); }
-.t-after { display: grid; justify-items: center; gap: 0.9rem; } .t-after a { color: var(--film-ink); } .t-after .slot { background: rgba(243, 238, 227, 0.08); color: rgba(243, 238, 227, 0.45); margin: 0; max-width: 30rem; }
+.t-stage { position: relative; align-self: center; justify-self: center; width: min(100%, 52rem); height: clamp(9rem, 30vh, 20rem); touch-action: manipulation; pointer-events: auto; }
 .t-stage > * { position: absolute; top: 50%; }
-.t-cross { left: 10%; width: 1.6rem; height: 1.6rem; transform: translate(-50%, -50%); }
+.t-stage > .rise { transform: translate(-50%, calc(-50% + 12px)); } .t-stage > .rise.in { transform: translate(-50%, -50%); }
+.t-stage > .t-line.rise { transform: translateY(12px); } .t-stage > .t-line.rise.in { transform: none; }
+.t-line { height: 6px; margin-top: -3px; background: var(--film-ink); border-radius: 3px; }
+.t-cross { left: 10%; width: 1.6rem; height: 1.6rem; }
 .t-cross::before, .t-cross::after { content: ""; position: absolute; background: var(--film-ink); }
 .t-cross::before { left: 0; right: 0; top: calc(50% - 1px); height: 2px; } .t-cross::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
-.t-dot { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--film-ink); transform: translate(-50%, -50%); }
-.t-zone { height: 4.5rem; transform: translate(-50%, -50%); width: 5.5rem; border: 1px dashed rgba(243, 238, 227, 0.5); border-radius: 50%; }
-.t-foot { display: grid; justify-items: center; gap: 1rem; padding: 0 var(--gr) 0 var(--gl); }
-.test button { background: linear-gradient(#FFFDF8, #E4DDCF); border-color: #FFFDF8; color: var(--film); min-width: 9rem; font-weight: 600; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 2px 0 #8F8878, 0 10px 24px rgba(0, 0, 0, 0.5); }
-.test button:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 3px 0 #8F8878, 0 14px 30px rgba(0, 0, 0, 0.55); }
-.test button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 #8F8878, 0 3px 8px rgba(0, 0, 0, 0.5); }
-.test .label { color: rgba(243, 238, 227, 0.5); text-align: center; }
+.t-dot { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--film-ink); }
+.t-zone { height: 4.5rem; width: 5.5rem; border: 1px dashed rgba(243, 238, 227, 0.5); border-radius: 50%; }
+.t-foot { display: grid; justify-items: center; gap: 0.9rem; padding: 0 var(--gr) 0 var(--gl); min-height: 9.5rem; align-content: start; }
+.t-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.t-after { display: grid; justify-items: center; gap: 0.6rem; } .t-after a { color: var(--film-ink); }
+.t-after .slot, .apple .t-after .slot { display: block; background: rgba(243, 238, 227, 0.08); color: rgba(243, 238, 227, 0.45); margin: 0; max-width: 30rem; }
+.pit button { background: linear-gradient(#FFFDF8, #E4DDCF); border-color: #FFFDF8; color: var(--film); min-width: 9rem; font-weight: 600; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 2px 0 #8F8878, 0 10px 24px rgba(0, 0, 0, 0.5); }
+.pit button:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 3px 0 #8F8878, 0 14px 30px rgba(0, 0, 0, 0.55); }
+.pit button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 #8F8878, 0 3px 8px rgba(0, 0, 0, 0.5); }
+.pit button.quiet { background: transparent; color: var(--film-ink); border-color: rgba(243, 238, 227, 0.4); box-shadow: none; font-weight: 400; }
+.pit kbd { font: 600 0.75rem/1 var(--sans); margin-left: 0.6rem; padding: 0.2rem 0.4rem; border-radius: 5px; background: rgba(27, 25, 22, 0.12); }
+@media (pointer: coarse) { .pit kbd { display: none; } }
+.pit .label { color: rgba(243, 238, 227, 0.55); text-align: center; }
 .dawn { height: 40vh; background: linear-gradient(var(--film), var(--bg)); }
-.still .fall { height: auto; } .still .pit { position: static; height: 70vh; } .still #bigEye { opacity: 1; transform: none; } .still .say { opacity: 1; transform: none; }
+.still .rise, .still #bigEye, .still #eyeZoom { transition: none !important; }
 .brain-tag { max-width: 60rem; margin-inline: auto; padding: 2.5rem var(--gr) 0 var(--gl); }
 .mod { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 3rem; align-items: center; max-width: 72rem; margin-inline: auto; padding: clamp(3rem, 8vw, 6rem) var(--gr) 0 var(--gl); }
 .mod-text { max-width: 22em; margin-left: auto; width: 100%; }
@@ -344,25 +358,46 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   </div>
 </div>
 
-<section class="fall" id="fall" aria-label="坠落">
+<section class="fall" id="fall" aria-label="坠落，然后是盲点实验">
   <div class="pit" id="pit">
     <div class="streaks"></div>
-    <svg id="bigEye" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <clipPath id="eyeClip"><path d="M40 150Q200 14 360 150Q200 286 40 150Z"/></clipPath>
-      <g id="eyeAll"><path d="M40 150Q200 14 360 150Q200 286 40 150Z" class="e-white"/><g clip-path="url(#eyeClip)"><circle id="eIris" cx="200" cy="150" r="62" class="e-iris"/><circle id="ePupil" cx="200" cy="150" r="26" class="e-pupil"/><circle id="eGlint" cx="186" cy="134" r="7" class="e-glint"/></g></g>
+    <svg id="bigEye" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <clipPath id="eyeClip"><path d="M40 150Q200 14 360 150Q200 286 40 150Z"/></clipPath>
+        <radialGradient id="gWhite" cx="0.5" cy="0.5" r="0.62"><stop offset="0.45" stop-color="#FBF7EF"/><stop offset="0.8" stop-color="#D9D1C2"/><stop offset="1" stop-color="#8E8576"/></radialGradient>
+        <radialGradient id="gIris" cx="0.5" cy="0.5" r="0.5"><stop offset="0.36" stop-color="#B08A48"/><stop offset="0.6" stop-color="#7A5A2C"/><stop offset="0.86" stop-color="#4A351B"/><stop offset="1" stop-color="#1F160C"/></radialGradient>
+        <radialGradient id="gCornea" cx="0.36" cy="0.3" r="0.7"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></radialGradient>
+        <linearGradient id="gLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.72"/><stop offset="0.42" stop-color="#000" stop-opacity="0.12"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.22"/></linearGradient>
+        <filter id="soft"><feGaussianBlur stdDeviation="1.2"/></filter>
+      </defs>
+      <g id="eyeZoom"><g id="eyeAll">
+        <path d="M40 150Q200 14 360 150Q200 286 40 150Z" fill="url(#gWhite)" stroke="none"/>
+        <g clip-path="url(#eyeClip)" stroke="none">
+          <ellipse cx="56" cy="151" rx="13" ry="8" fill="#C4867C" opacity="0.45" filter="url(#soft)"/>
+          <g id="eIris"><circle cx="200" cy="150" r="64" fill="#1A120A"/><circle cx="200" cy="150" r="61" fill="url(#gIris)"/><g id="fibres"></g><circle cx="200" cy="150" r="61" fill="url(#gCornea)"/></g>
+          <circle id="ePupil" cx="200" cy="150" r="25" fill="#0B0907"/>
+          <g id="eGlint"><ellipse cx="183" cy="131" rx="9" ry="6.5" fill="#FFFDF8" opacity="0.95" transform="rotate(-25 183 131)"/><circle cx="221" cy="170" r="3" fill="#FFFDF8" opacity="0.5"/></g>
+          <rect x="40" y="14" width="320" height="272" fill="url(#gLid)"/>
+        </g>
+        <path d="M40 150Q200 14 360 150" fill="none" stroke="#0B0907" stroke-width="5" stroke-linecap="round"/>
+        <path d="M40 150Q200 286 360 150" fill="none" stroke="#5E564A" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+        <path d="M66 104Q200 -6 334 104" fill="none" stroke="#F3EEE3" stroke-width="1.5" stroke-linecap="round" opacity="0.14"/>
+      </g></g>
     </svg>
-    <p class="say" id="say1">你觉得世界太可怕了，还能相信什么？</p>
+    <p class="say rise" id="say1">其实，修图的历史也许更加悠久。</p>
+    <div class="test" id="test">
+      <p class="t-say rise" id="tSay"></p>
+      <div class="t-stage" id="tStage"><div class="t-cross rise" id="tCross"></div><div class="t-line rise" id="tL1"></div><div class="t-line rise" id="tL2"></div><div class="t-dot rise" id="tDot"></div><div class="t-zone rise" id="tZone"></div></div>
+      <div class="t-foot">
+        <p class="label rise" id="tHint"></p>
+        <div class="t-btns rise" id="tBtns"><button type="button" id="tGo"></button><button type="button" class="quiet" id="tAgain" hidden>从头再看一遍</button></div>
+        <div class="t-after rise" id="tAfter">
+          <p class="slot">原理说明，待写</p>
+          <p class="label"><a href="https://zh.wikipedia.org/wiki/%E7%9B%B2%E7%82%B9" target="_blank" rel="noopener">盲点是怎么回事（维基百科）</a> · <a href="https://en.wikipedia.org/wiki/Filling-in" target="_blank" rel="noopener">大脑怎样补上它（英文）</a></p>
+        </div>
+      </div>
+    </div>
   </div>
-</section>
-
-<section class="test" id="test" aria-label="盲点">
-  <p class="t-say" id="tSay">那么请注意画面中的十字。</p>
-  <div class="t-stage" id="tStage"><div class="t-cross"></div><div class="t-line" id="tL1" hidden></div><div class="t-line" id="tL2" hidden></div><div class="t-dot" id="tDot" hidden></div><div class="t-zone" id="tZone" hidden></div></div>
-  <div class="t-foot"><button type="button" id="tGo">看到了</button><p class="label" id="tHint"></p>
-    <div class="t-after" id="tAfter" hidden>
-      <p class="slot">原理说明，待写</p>
-      <p class="label"><a href="https://zh.wikipedia.org/wiki/%E7%9B%B2%E7%82%B9" target="_blank" rel="noopener">盲点是怎么回事（维基百科）</a> · <a href="https://en.wikipedia.org/wiki/Filling-in" target="_blank" rel="noopener">大脑怎样补上它（英文）</a></p>
-    </div></div>
 </section>
 <div class="dawn"></div>
 
@@ -561,89 +596,105 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
   pic.addEventListener('pointerup', drop); pic.addEventListener('pointercancel', drop);
   $('paddle').setAttribute('transform', 'translate(200,150)');
 
-  // 坠落：纸变黑，竖线向上掠过，触底一震；黑其实是瞳孔，镜头拉远才看出是一只眼睛
-  const fall = $('fall'), pit = $('pit'), eyeAll = $('eyeAll');
+  // 坠落和它之后的事。滚动只管"掉下去"（纸变黑、竖线掠过）。一到底，后面全在同一块黑里按时间和按键往下走：
+  // 眼睛自己出现、自己退场，然后是三步准备和盲点实验，最后可以重做或从头再看
+  const fall = $('fall'), pit = $('pit'), eye = $('bigEye'), eyeAll = $('eyeAll');
   const seg = (p, a, b) => clamp((p - a) / (b - a));
-  // 滚动只管"掉下去"这一段（纸变黑、竖线掠过）。到底之后的事按时间播放，像一段影片：眼睛出现、镜头拉远、台词浮出
-  let reel = 0, reelT0 = 0, reelOn = false, reelRaf = 0;
-  function paint(drop, v) {
-    const st = fall.style;
-    st.setProperty('--dark', drop * drop); st.setProperty('--so', Math.sin(drop * Math.PI) * 0.9); st.setProperty('--sy', -(drop * drop) * 9000 + 'px');
-    st.setProperty('--eo', seg(v, 0.02, 0.06)); const z = seg(v, 0.14, 0.72), ez = 1 - Math.pow(1 - z, 3);
-    st.setProperty('--es', 24 - 23 * ez); st.setProperty('--gl-o', seg(v, 0.45, 0.65) * 0.9);
-    st.setProperty('--l1', seg(v, 0.78, 1));
+  const ms = (n) => (still ? Math.min(n, 60) : n);
+  for (let i = 0; i < 90; i++) {   // 虹膜上的放射纹：位置写死，不用随机数
+    const a = i / 90 * Math.PI * 2, r0 = 27 + (i * 7) % 6, r1 = 44 + (i * 13) % 16, l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', 200 + Math.cos(a) * r0); l.setAttribute('y1', 150 + Math.sin(a) * r0); l.setAttribute('x2', 200 + Math.cos(a) * r1); l.setAttribute('y2', 150 + Math.sin(a) * r1);
+    l.setAttribute('stroke', i % 3 ? '#E2BC76' : '#2A1C0C'); l.setAttribute('stroke-width', 0.7 + (i % 4) * 0.25); l.setAttribute('opacity', 0.16 + (i % 5) * 0.05); $('fibres').append(l);
   }
-  function play(t) {
-    reel = still ? 1 : clamp((t - reelT0) / 4200); film();
-    if (reel < 1 && reelOn) reelRaf = requestAnimationFrame(play);
-  }
-  function film() {
-    const r = fall.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight));
-    if (p >= 0.995 && !reelOn) { reelOn = true; if (!still) { pit.classList.add('hit'); setTimeout(() => pit.classList.remove('hit'), 450); } reelT0 = performance.now() + 500; reelRaf = requestAnimationFrame(play); }
-    if (p < 0.6 && reelOn) { reelOn = false; reel = 0; cancelAnimationFrame(reelRaf); }
-    paint(p, reelOn ? Math.max(0, reel) : 0);
-    return r.top < innerHeight && r.bottom > 0 && reel > 0.7;
-  }
-  const blink = () => { eyeAll.classList.add('shut'); setTimeout(() => eyeAll.classList.remove('shut'), 130); };
-  setInterval(() => { if (!still && film()) blink(); }, 3700);
-  fall.addEventListener('click', blink);
-  addEventListener('pointermove', (e) => {
-    if (still) return; const r = fall.getBoundingClientRect(); if (r.top > innerHeight || r.bottom < 0) return;
-    const dx = (e.clientX / innerWidth - 0.5) * 2, dy = (e.clientY / innerHeight - 0.5) * 2;
-    for (const [id, k] of [['eIris', 26], ['ePupil', 32], ['eGlint', 30]]) $(id).setAttribute('transform', `translate(${(dx * k).toFixed(1)},${(dy * k * 0.6).toFixed(1)})`);
-  });
-  // 走到故事的尽头，页面自己往下掉：越掉越快，触底一震，停一下，镜头再自己拉远。这段时间里滚轮和手指不管用
-  const manual = still || location.hash === '#manual';
-  let auto = false, armed = true, lastY = scrollY;
-  const glide = (a, b, ms, ease, then) => { const t0 = performance.now(); const f = (t) => { const k = clamp((t - t0) / ms); scrollTo(0, a + (b - a) * ease(k)); if (k < 1) requestAnimationFrame(f); else then(); }; requestAnimationFrame(f); };
-  function plunge() {
-    auto = true; armed = false;
-    const top = fall.getBoundingClientRect().top + scrollY, len = fall.offsetHeight - innerHeight;
-    glide(scrollY, top + len, 1150, (k) => 0.1 * k + 0.9 * k * k, () => setTimeout(() => { auto = false; }, 1800));
-  }
-  const hold = (e) => { if (auto && e.cancelable) e.preventDefault(); };
-  addEventListener('wheel', hold, { passive: false }); addEventListener('touchmove', hold, { passive: false });
-  addEventListener('keydown', (e) => { if (auto && ['Space', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.code)) e.preventDefault(); });
-  addEventListener('scroll', () => {
-    film();
-    const top = fall.getBoundingClientRect().top, down = scrollY > lastY; lastY = scrollY;
-    if (top > innerHeight) armed = true;
-    if (!manual && armed && !auto && down && top < innerHeight * 0.45 && top > 0) plunge();
-  }, { passive: true }); film();
+  const rise = (el, on) => el.classList.toggle('in', on);
+  let run = 0, landed = false;
+  const later = (n, fn) => { const id = run; setTimeout(() => { if (id === run) fn(); }, ms(n)); };
+  const blink = () => { eyeAll.classList.add('shut'); setTimeout(() => eyeAll.classList.remove('shut'), 140); };
 
-  // 盲点：一句一句往下走，由读者自己按
-  const tSay = $('tSay'), tGo = $('tGo'), tDot = $('tDot'), tHint = $('tHint'), tZone = $('tZone');
+  const tSay = $('tSay'), tGo = $('tGo'), tDot = $('tDot'), tHint = $('tHint'), tZone = $('tZone'), tBtns = $('tBtns');
   const FROM = 22, TO = 97, SPEED = still ? 11 : 8, LAG = 0.28, CROSS = 10;
-  // 盲点在视线外侧约 15 度。按十字到扫动中点的距离，估一个该离多远。屏幕的物理尺寸网页拿不到，只能按设备类型估
+  let tState = -1, tx = FROM, tLast = 0, tRaf = 0;
+  function clearLab() { cancelAnimationFrame(tRaf); tState = -1; for (const el of [tSay, tBtns, tHint, tDot, tZone, $('tCross'), $('tL1'), $('tL2'), $('tAfter')]) rise(el, false); tSay.classList.remove('big'); }
+  function reset() { run++; landed = false; clearLab(); eye.className.baseVal = ''; rise($('say1'), false); }
+  // 影片：瞳孔 → 拉远成眼睛 → 一句话 → 眨一下 → 合眼退场 → 实验第一步
+  function film() {
+    run++; clearLab(); eye.className.baseVal = ''; rise($('say1'), false); void eye.getBoundingClientRect();
+    later(350, () => { eye.classList.add('on'); later(120, () => eye.classList.add('far')); });
+    later(3300, () => rise($('say1'), true));
+    later(4700, blink);
+    later(7200, () => { rise($('say1'), false); eye.classList.add('gone'); });
+    later(8300, () => step(0));
+  }
+  // 盲点在视线外侧约 15 度。屏幕的物理尺寸网页拿不到，只能按设备类型估一个该离多远
   function howFar() {
     const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 600;
     const ppi = coarse ? (small ? 155 : 132) : 100, w = $('tStage').getBoundingClientRect().width;
     const cm = ((FROM + TO) / 2 - CROSS) / 100 * w / ppi * 2.54, d = Math.max(8, Math.round(cm / Math.tan(15 * Math.PI / 180) / 5) * 5);
-    const like = d <= 15 ? '差不多一拃' : d <= 30 ? '差不多一本书的长度' : d <= 45 ? '比小臂长一点' : '差不多一臂远';
-    return `眼睛离屏幕大约 ${d} 厘米（${like}）。` + (coarse && small && innerWidth < innerHeight ? '把手机横过来会容易得多。' : '');
+    return [d, coarse && small && innerWidth < innerHeight];
+  }
+  // 换一句话：旧的退下，新的升上来；按钮等话站稳了再出来
+  function say(text, btn, hint, big) {
+    rise(tSay, false); rise(tBtns, false); rise(tHint, false);
+    later(tSay.textContent ? 450 : 0, () => { tSay.textContent = text; tSay.classList.toggle('big', !!big); rise(tSay, true); tHint.textContent = hint || ''; if (hint) later(500, () => rise(tHint, true));
+      if (btn) later(1200, () => { tGo.innerHTML = btn + '<kbd>空格</kbd>'; rise(tBtns, true); }); });
   }
   function line(on) {
     const half = (tx - CROSS) * 0.09;
-    $('tL1').hidden = $('tL2').hidden = !on; tDot.hidden = true; tZone.hidden = true;
     $('tL1').style.left = CROSS + 4 + '%'; $('tL1').style.width = tx - half - CROSS - 4 + '%'; $('tL2').style.left = tx + half + '%'; $('tL2').style.width = 98 - tx - half + '%';
+    rise($('tL1'), on); rise($('tL2'), on);
   }
-  tHint.textContent = '这个实验要你遮住一只眼，盯着一个十字，大约半分钟。';
-  let tState = 0, tx = FROM, tLast = 0, tRaf = 0;
-  function speak(text, big) { tSay.classList.add('swap'); setTimeout(() => { tSay.textContent = text; tSay.classList.toggle('big', !!big); tSay.classList.remove('swap'); }, still ? 0 : 260); }
-  function sweep(t) { if (tLast) tx += ((t - tLast) / 1000) * SPEED; tLast = t; tDot.style.left = tx + '%'; if (tx >= TO) return missed(); tRaf = requestAnimationFrame(sweep); }
-  function missed() { cancelAnimationFrame(tRaf); tState = 9; tDot.hidden = true; speak('没有消失？'); tHint.textContent = '把脸凑近一点，或者退远一点。确认左眼遮好了，并且一直看着十字。' + howFar(); tGo.textContent = '再来一次'; tGo.hidden = false; }
+  function sweep(t) { if (tLast) tx += ((t - tLast) / 1000) * SPEED; tLast = t; tDot.style.left = tx + '%'; if (tx >= TO) return step(9); tRaf = requestAnimationFrame(sweep); }
+  function step(n) {
+    tState = n; $('tAgain').hidden = n !== 7;
+    if (n === 0) say('现在，伸出左手，遮住左眼。', '遮好了');
+    if (n === 1) { const [d, turn] = howFar(); say(`离屏幕大约 ${d} 厘米。`, '好了', turn ? '把手机横过来会容易得多。' : '这个距离是按屏幕大小估的，差一点没关系。'); }
+    if (n === 2) { rise($('tCross'), true); say('用右眼盯住这个十字。', '开始', '接下来不管出现什么，眼睛都不要离开它。'); }
+    if (n === 3) { rise(tZone, false); rise($('tAfter'), false); line(false); tx = FROM; tLast = 0; tDot.style.left = tx + '%'; say('有一个点正在走过来。它消失的时候，按一下。', '消失了', '别去看那个点。');
+      later(1500, () => { rise(tDot, true); tRaf = requestAnimationFrame(sweep); }); }
+    if (n === 4) { cancelAnimationFrame(tRaf); tx = Math.max(FROM, tx - SPEED * LAG + 2); tDot.style.left = tx + '%'; say('消失了。', null, null, true); later(2400, () => step(5)); }
+    if (n === 5) { rise(tDot, false); line(true); say('这条线是连着的吗？', '看完了', '左眼仍然遮着，仍然看着十字。'); }
+    if (n === 6) { say('现在，两只眼都睁开。'); later(2800, () => step(7)); }
+    if (n === 7) { say('线是断的。那一段，是大脑补上的。', '再做一次'); later(1700, () => rise($('tAfter'), true)); }
+    if (n === 9) { cancelAnimationFrame(tRaf); rise(tDot, false); say('没有消失？', '再来一次', '把脸凑近一点，或者退远一点。确认左眼遮好了，并且一直看着十字。'); }
+  }
   function next() {
-    if (tState === 0) { tState = 1; speak('伸出你的左手，遮住你的左眼。'); tGo.textContent = '遮好了'; tHint.textContent = '用右眼看。' + howFar(); }
-    else if (tState === 1 || tState === 9) { tState = 2; tx = FROM; tLast = 0; tZone.hidden = true; $('tAfter').hidden = true; line(false); tDot.hidden = false; tDot.style.left = tx + '%'; speak('看着它。画面上的那个点……'); tGo.textContent = '不见了'; tHint.textContent = '一直看着十字，别去看那个点。它一不见，就按。'; tRaf = requestAnimationFrame(sweep); }
-    else if (tState === 2) { cancelAnimationFrame(tRaf); tState = 3; tx = Math.max(FROM, tx - SPEED * LAG + 2); tDot.style.left = tx + '%'; speak('消失了！', true); tGo.hidden = true; tHint.textContent = '';
-      setTimeout(() => { if (tState !== 3) return; tState = 4; line(true); speak('别动。这条线，是连着的吗？'); tGo.textContent = '看完了'; tGo.hidden = false; tHint.textContent = '左眼仍然遮着，仍然看着十字。'; }, still ? 600 : 2200); }
-    else if (tState === 4) { tState = 5; speak('现在，两只眼都睁开。'); tGo.hidden = true; tHint.textContent = '';
-      setTimeout(() => { if (tState !== 5) return; tState = 6; speak('线是断的。是你的大脑，把那一块补上了。'); tGo.textContent = '再来一次'; tGo.hidden = false; $('tAfter').hidden = false; }, still ? 600 : 2600); }
-    else if (tState === 6) { tState = 1; next(); }
+    if (!tBtns.classList.contains('in')) return;
+    if (tState === 7 || tState === 9) return step(3);
+    step(tState + 1);
   }
   tGo.addEventListener('click', next);
-  $('tStage').addEventListener('click', () => { if (tState === 2) next(); });
-  addEventListener('keydown', (e) => { if (e.code !== 'Space') return; const r = $('test').getBoundingClientRect(); if (r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4) { e.preventDefault(); next(); } });
+  $('tAgain').addEventListener('click', film);
+  $('tStage').addEventListener('click', () => { if (tState === 3) next(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && landed) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); next(); } });
+  addEventListener('pointermove', (e) => {
+    if (still || !landed) return;
+    const dx = (e.clientX / innerWidth - 0.5) * 2, dy = (e.clientY / innerHeight - 0.5) * 2;
+    for (const [id, k] of [['eIris', 26], ['ePupil', 30], ['eGlint', 22]]) $(id).setAttribute('transform', `translate(${(dx * k).toFixed(1)},${(dy * k * 0.6).toFixed(1)})`);
+  });
+  function onFall() {
+    const r = fall.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight)), st = fall.style;
+    st.setProperty('--dark', p * p); st.setProperty('--so', Math.sin(p * Math.PI) * 0.9); st.setProperty('--sy', -(p * p) * 9000 + 'px');
+    if (p >= 0.995 && !landed) { landed = true; if (!still) { pit.classList.add('hit'); setTimeout(() => pit.classList.remove('hit'), 450); } film(); }
+    if (p < 0.6 && landed) reset();
+  }
+  // 走到故事的尽头，页面自己往下掉，一口气到底。这段时间里滚轮和手指不管用
+  const manual = still || location.hash === '#manual';
+  let auto = false, armed = true, lastY = scrollY;
+  const glide = (a, b, dur, ease, then) => { const t0 = performance.now(); const f = (t) => { const k = clamp((t - t0) / dur); scrollTo(0, a + (b - a) * ease(k)); if (k < 1) requestAnimationFrame(f); else then(); }; requestAnimationFrame(f); };
+  function plunge() {
+    auto = true; armed = false;
+    const top = fall.getBoundingClientRect().top + scrollY, len = fall.offsetHeight - innerHeight;
+    glide(scrollY, top + len, 1150, (k) => 0.1 * k + 0.9 * k * k, () => setTimeout(() => { auto = false; }, 900));
+  }
+  const hold = (e) => { if (auto && e.cancelable) e.preventDefault(); };
+  addEventListener('wheel', hold, { passive: false }); addEventListener('touchmove', hold, { passive: false });
+  addEventListener('keydown', (e) => { if (auto && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.code)) e.preventDefault(); });
+  addEventListener('scroll', () => {
+    onFall();
+    const top = fall.getBoundingClientRect().top, down = scrollY > lastY; lastY = scrollY;
+    if (top > innerHeight) armed = true;
+    if (!manual && armed && !auto && down && top < innerHeight * 0.45 && top > 0) plunge();
+  }, { passive: true }); onFall();
 
   $('sheetX').addEventListener('click', () => $('sheet').close());
   $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('sheet').close(); });
