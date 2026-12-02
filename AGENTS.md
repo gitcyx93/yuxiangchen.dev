@@ -13,4 +13,4 @@ This is Chen Yuxiang's personal site. It is the public face of a private reposit
 
 Push to `main`. Cloudflare Pages builds through its Git integration (project `yuxiangchen-dev`). Commit messages must be plain ASCII. The GitHub Actions workflow in `.github/workflows/deploy.yml` has no secrets configured and fails on every push; it is not what deploys the site.
 
-As of 2026-12-02 the domain `yuxiangchen.dev` is still bound to a Worker named `voice-restoration-preview`, so pushes show up only at `yuxiangchen-dev.pages.dev` until the owner rebinds the domain.
+The domain `yuxiangchen.dev` is bound to this Pages project (rebound by the owner on 2026-12-02), so a push to `main` goes live there.
