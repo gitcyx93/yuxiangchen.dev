@@ -6,9 +6,7 @@ interface Props {
 }
 
 const t = ABOUT[Astro.props.lang];
-const n = t.niigata;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const first = n.seasons[0];
 ---
 
 <!doctype html>
@@ -22,223 +20,91 @@ const first = n.seasons[0];
     <meta property="og:type" content="website" />
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
+    <meta property="og:image" content={new URL(t.photo.src, Astro.site)} />
   </head>
   <body>
     <main class="page">
-      <header class="intro">
-        <h1>{t.name}<span class="local">{t.nameLocal}</span></h1>
-        <p class="lede">{t.lede}</p>
-      </header>
+      <div class="text">
+        <header>
+          <h1>{t.name}<span class="local">{t.nameLocal}</span></h1>
+          <p class="lede">{t.lede.map((l) => <span class="nb">{l}</span>)}</p>
+        </header>
 
-      <section class="niigata" aria-labelledby="niigata-label">
-        <div class="head">
-          <h2 class="label" id="niigata-label">{n.label}</h2>
-          <p class="hint">{n.hint}</p>
-        </div>
-
-        <div class="place">
-          <figure class="map">
-            <div class="map-frame">
-              {
-                n.seasons.map((s, i) => (
-                  <img
-                    class="map-img"
-                    data-id={s.id}
-                    src={s.map}
-                    alt={i === 0 ? n.map.imageAlt : ''}
-                    width="1140"
-                    height="1020"
-                    decoding="async"
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                  />
-                ))
-              }
-              {
-                n.seasons.map((s) => (
-                  <button
-                    class="pin"
-                    type="button"
-                    data-id={s.id}
-                    style={`left:${s.at[0]}%;top:${s.at[1]}%`}
-                    aria-label={`${s.season} · ${s.name}`}
-                    aria-pressed="false"
-                  >
-                    <span class="dot" aria-hidden="true"></span>
-                    <span class="pin-tag">{s.season}</span>
-                  </button>
-                ))
-              }
-            </div>
-            <figcaption class="row row-static">
-              <span class="row-name">{n.map.name}</span>
-              <span class="row-desc">{n.map.desc}</span>
-              <span class="row-meta">{n.map.meta}</span>
-            </figcaption>
-          </figure>
-
-          <figure class="stage" data-playing="false">
-            <div class="screen">
-              <img class="poster" src={first.thumb} alt="" width="360" height="640" decoding="async" />
-              <button class="play" type="button" aria-label={n.play}>
-                <span aria-hidden="true">▶</span>
-              </button>
-            </div>
-            <figcaption class="cap">
-              <span class="cap-tag">{first.season}</span>
-              <span class="cap-name">{first.name}</span>
-              <a class="cap-open" href={first.href}>{n.open}</a>
-            </figcaption>
-          </figure>
-        </div>
-
-      </section>
-
-      <section>
-        <h2 class="label">{t.labels.work}</h2>
-        <ul class="list">
-          {
-            t.work.map((p) =>
-              p.href ? (
+        <section>
+          <h2 class="label">{t.labels.work}</h2>
+          <ul class="work">
+            {
+              t.work.map((p) => (
                 <li>
-                  <a class="row" href={p.href}>
-                    <span class="row-name">{p.name}</span>
-                    <span class="row-desc">{p.desc}</span>
-                    <span class="row-meta">{p.meta}</span>
-                  </a>
-                </li>
-              ) : (
-                <li>
-                  <div class="row row-static">
-                    <span class="row-name">{p.name}</span>
-                    <span class="row-desc">{p.desc}</span>
-                    <span class="row-meta">{p.meta}</span>
+                  <div class="item-head">
+                    <span class="item-name">{p.name}</span>
+                    {p.meta && <span class="item-meta">{p.meta}</span>}
                   </div>
+                  <p class="item-desc">{p.desc}</p>
+                  {p.links && (
+                    <p class="item-links">
+                      {p.links.map((l) => (
+                        <a href={l.href}>{l.label}</a>
+                      ))}
+                    </p>
+                  )}
                 </li>
-              ),
-            )
-          }
-        </ul>
-      </section>
+              ))
+            }
+          </ul>
+        </section>
 
-      <section>
-        <h2 class="label">{t.labels.contact}</h2>
-        <dl class="links">
-          {
-            t.contact.map((l) => (
-              <div>
-                <dt>{l.label}</dt>
-                <dd>
-                  <a href={l.href}>{l.value}</a>
-                </dd>
-              </div>
-            ))
-          }
-        </dl>
-        <p class="note">{t.contactNote}</p>
-      </section>
+        <section>
+          <h2 class="label">{t.labels.contact}</h2>
+          <p class="contact">
+            {t.contact.map((l) => <a href={l.href}>{l.label}</a>)}
+          </p>
+          <p class="note">{t.contactNote}</p>
+        </section>
+      </div>
+
+      <figure class="photo">
+        <a href={t.photo.href}>
+          <img src={t.photo.src} alt={t.photo.alt} width="1086" height="1448" decoding="async" />
+          <figcaption>{t.photo.caption}</figcaption>
+        </a>
+      </figure>
 
       <footer class="foot">© {new Date().getFullYear()} {t.name}</footer>
     </main>
 
-    <script is:inline define:vars={{ seasons: n.seasons }}>
-      (function () {
-        var stage = document.querySelector('.stage');
-        var screen = stage.querySelector('.screen');
-        var poster = stage.querySelector('.poster');
-        var tag = stage.querySelector('.cap-tag');
-        var name = stage.querySelector('.cap-name');
-        var open = stage.querySelector('.cap-open');
-        var pins = Array.prototype.slice.call(document.querySelectorAll('.pin'));
-        var maps = Array.prototype.slice.call(document.querySelectorAll('.map-img'));
-        var current = null;
-
-        function byId(id) {
-          for (var i = 0; i < seasons.length; i++) if (seasons[i].id === id) return seasons[i];
-        }
-
-        // 按当前月份选这一季：12–2 冬，3–5 春，6–8 夏，9–11 秋
-        function seasonNow() {
-          var m = new Date().getMonth() + 1;
-          var best = seasons[seasons.length - 1];
-          var sorted = seasons.slice().sort(function (a, b) { return a.from - b.from; });
-          for (var i = 0; i < sorted.length; i++) if (m >= sorted[i].from) best = sorted[i];
-          if (m < sorted[0].from) best = sorted[sorted.length - 1];
-          return best;
-        }
-
-        function play() {
-          if (!current) return;
-          var old = screen.querySelector('iframe');
-          if (old) old.remove();
-          var f = document.createElement('iframe');
-          f.src = current.href;
-          f.title = current.name;
-          f.setAttribute('allow', 'autoplay; fullscreen');
-          screen.appendChild(f);
-          stage.dataset.playing = 'true';
-        }
-
-        function select(id, andPlay) {
-          var s = byId(id);
-          if (!s || (current && current.id === id && !andPlay)) return;
-          var wasPlaying = stage.dataset.playing === 'true';
-          current = s;
-          pins.forEach(function (p) {
-            p.classList.toggle('on', p.dataset.id === id);
-            p.setAttribute('aria-pressed', p.dataset.id === id ? 'true' : 'false');
-          });
-          maps.forEach(function (m) {
-            m.classList.toggle('on', m.dataset.id === id);
-          });
-          poster.src = s.thumb;
-          tag.textContent = s.season;
-          name.textContent = s.name;
-          open.href = s.href;
-          // 已经展开在播的时候，换一个点就直接播下一个
-          if (wasPlaying || andPlay) {
-            play();
-          } else {
-            var old = screen.querySelector('iframe');
-            if (old) old.remove();
-          }
-        }
-
-        pins.forEach(function (p) {
-          p.addEventListener('click', function () {
-            select(p.dataset.id, stage.dataset.playing === 'true');
-          });
-        });
-        stage.querySelector('.play').addEventListener('click', play);
-
-        select(seasonNow().id, false);
-      })();
-    </script>
-
     <style is:global>
-      /* 和 Takeweave 试听页共用一套色板：暖纸、石墨、铜色 */
+      /*
+       * 信息分级（依据 personal-design-language 的 editorial 方言）：
+       * - 层级靠字重和灰度，颜色只给能点的东西（铜色）。
+       * - 留白四档 12 / 24 / 40 / 64，相邻至少差 1.5 倍：组内、同类之间、不同类之间、模块之间。
+       * - 页尾弱化。
+       * 字只有五级：名字 > 一句介绍 > 项目名 > 说明和链接 > 标签和页尾。
+       */
       :root {
         --paper: #f7f6f3;
         --ink: #23262a;
         --ink-soft: #6b6963;
-        --ink-faint: #b6b3ac;
-        --line: rgba(35, 38, 42, 0.14);
-        --line-soft: rgba(35, 38, 42, 0.07);
+        --ink-faint: #77746d;
+        --line: rgba(35, 38, 42, 0.12);
         --copper: #a34a29;
         --copper-wash: rgba(163, 74, 41, 0.08);
-        --copper-pin: #a34a29;
         --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
           'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
         --mono: ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace;
         --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --gap-tight: 12px;
+        --gap-para: 24px;
+        --gap-group: 40px;
+        --gap-block: 64px;
       }
       @media (prefers-color-scheme: dark) {
         :root {
           --paper: #1a1b1d;
           --ink: #ecebe7;
-          --ink-soft: #94918a;
-          --ink-faint: #55575a;
-          --line: rgba(236, 235, 231, 0.15);
-          --line-soft: rgba(236, 235, 231, 0.07);
+          --ink-soft: #a29f98;
+          --ink-faint: #7a7873;
+          --line: rgba(236, 235, 231, 0.14);
           --copper: #e38f5c;
           --copper-wash: rgba(227, 143, 92, 0.12);
         }
@@ -251,344 +117,200 @@ const first = n.seasons[0];
         background: var(--paper);
         color: var(--ink);
         font-family: var(--sans);
-        font-size: 15px;
+        font-size: 16px;
         line-height: 1.7;
         -webkit-font-smoothing: antialiased;
       }
       a {
-        color: inherit;
+        color: var(--copper);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       ::selection {
         background: var(--copper-wash);
       }
-      .page {
-        max-width: 52rem;
-        margin: 0 auto;
-        padding: clamp(3.5rem, 14vh, 7rem) 1.25rem 2rem;
-      }
-      .label {
+      p,
+      ul,
+      h1,
+      h2,
+      figure {
         margin: 0;
-        font-family: var(--mono);
-        font-size: 0.68rem;
-        font-weight: 400;
-        letter-spacing: 0.13em;
-        text-transform: uppercase;
-        color: var(--ink-soft);
       }
+
+      /* 12 栏：文字 7 栏，照片 4 栏，中间空 1 栏 */
+      .page {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: 24px;
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: clamp(64px, 14vh, 128px) 20px 40px;
+      }
+      .text {
+        grid-column: 1 / span 7;
+      }
+      .photo {
+        grid-column: 9 / span 4;
+        grid-row: 1;
+        align-self: start;
+        position: sticky;
+        top: 40px;
+      }
+      .foot {
+        grid-column: 1 / -1;
+      }
+
+      /* 1 级：名字 */
       h1 {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
-        gap: 0.2rem 0.9rem;
-        margin: 0 0 0.9rem;
-        font-size: clamp(2rem, 6vw, 2.8rem);
-        font-weight: 600;
-        line-height: 1.12;
-        letter-spacing: -0.024em;
+        gap: 0 var(--gap-tight);
+        font-size: clamp(2.1rem, 5.5vw, 2.75rem);
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
       }
       .local {
-        font-size: 0.5em;
+        font-size: 1rem;
         font-weight: 400;
         letter-spacing: 0.04em;
         color: var(--ink-soft);
       }
-      .lede {
-        margin: 0;
-        max-width: 36rem;
-        color: var(--ink-soft);
-      }
-      section {
-        margin-top: clamp(3rem, 9vh, 4.5rem);
-      }
-      section > .label {
-        margin-bottom: 0.9rem;
-      }
-
-      /* 新潟：左边地图，右边竖屏舞台 */
-      .niigata .head {
-        display: flex;
-        align-items: baseline;
-        gap: 1rem;
-        padding-bottom: 0.7rem;
-        border-bottom: 1px solid var(--ink);
-      }
-      .hint {
-        margin: 0;
-        font-size: 0.8rem;
-        color: var(--ink-soft);
-      }
-      .place {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 17rem;
-        gap: 1.5rem;
-        align-items: start;
-        padding: 1.25rem 0 0;
-      }
-      figure {
-        margin: 0;
-      }
-      .map-frame {
-        position: relative;
-        aspect-ratio: 1140 / 1020;
-        overflow: hidden;
-        background: #0b4f9a;
-      }
-      .map-img {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        opacity: 0;
-        transition: opacity 0.7s var(--ease);
-      }
-      .map-img:first-child,
-      .map-img.on {
-        opacity: 1;
-      }
-      .map-img.on ~ .map-img:not(.on) {
-        opacity: 0;
-      }
-      .pin {
-        position: absolute;
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        transform: translate(-0.55rem, -50%);
-        padding: 0.35rem;
-        margin: -0.35rem;
-        border: 0;
-        background: none;
-        font: inherit;
-        cursor: pointer;
-      }
-      .pin .dot {
-        position: relative;
-        width: 0.8rem;
-        height: 0.8rem;
-        border-radius: 50%;
-        background: #fff;
-        border: 3px solid var(--copper-pin);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-        transition: background 0.2s var(--ease), transform 0.3s var(--ease);
-      }
-      .pin .dot::after {
-        content: '';
-        position: absolute;
-        inset: -0.55rem;
-        border-radius: 50%;
-        border: 2px solid #fff;
-        opacity: 0;
-        transform: scale(0.5);
-        transition: opacity 0.3s var(--ease), transform 0.45s var(--ease);
-      }
-      .pin-tag {
-        padding: 0.05rem 0.4rem;
-        border-radius: 0.25rem;
-        background: rgba(255, 255, 255, 0.86);
-        color: #23262a;
-        font-size: 0.78rem;
-        line-height: 1.4;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-        transition: background 0.2s var(--ease), color 0.2s var(--ease);
-      }
-      .pin:hover .dot,
-      .pin.on .dot {
-        background: var(--copper-pin);
-      }
-      .pin.on .dot {
-        transform: scale(1.15);
-      }
-      .pin.on .dot::after,
-      .pin:focus-visible .dot::after {
-        opacity: 1;
-        transform: scale(1);
-      }
-      .pin.on .pin-tag {
-        background: var(--copper-pin);
-        color: #fff;
-      }
-      .pin:focus-visible {
-        outline: none;
-      }
-      .map .row {
-        padding-bottom: 0;
-      }
-
-      .screen {
-        position: relative;
-        aspect-ratio: 9 / 16;
-        overflow: hidden;
-        background: #03040a;
-        outline: 1px solid var(--line-soft);
-      }
-      .poster,
-      .screen iframe {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        border: 0;
-      }
-      .poster {
-        object-fit: cover;
-      }
-      .play {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 3.6rem;
-        height: 3.6rem;
-        margin: -1.8rem 0 0 -1.8rem;
-        border: 1px solid rgba(255, 255, 255, 0.55);
-        border-radius: 50%;
-        background: rgba(0, 0, 0, 0.28);
-        color: #fff;
-        font-size: 1rem;
-        cursor: pointer;
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        transition: transform 0.25s var(--ease), background 0.2s var(--ease);
-      }
-      .play span {
+      .nb {
         display: inline-block;
-        transform: translateX(2px);
       }
-      .play:hover {
-        transform: scale(1.06);
-        background: rgba(0, 0, 0, 0.42);
+      /* 2 级：一句介绍 */
+      .lede {
+        margin-top: var(--gap-para);
+        font-size: 1.0625rem;
       }
-      .stage[data-playing='true'] .play,
-      .stage[data-playing='true'] .poster {
-        display: none;
+
+      section {
+        margin-top: var(--gap-block);
       }
-      .cap {
-        display: flex;
-        align-items: baseline;
-        gap: 0.45rem;
-        margin-top: 0.6rem;
-        font-size: 0.85rem;
-      }
-      .cap-tag {
+      /* 5 级：栏目标签 */
+      .label {
+        padding-bottom: var(--gap-tight);
+        border-bottom: 1px solid var(--line);
         font-family: var(--mono);
-        font-size: 0.7rem;
+        font-size: 0.75rem;
+        font-weight: 400;
+        letter-spacing: 0.12em;
         color: var(--ink-faint);
       }
-      .cap-open {
-        margin-left: auto;
-        font-family: var(--mono);
-        font-size: 0.72rem;
-        color: var(--ink-soft);
-        text-decoration: none;
-      }
-      .cap-open:hover {
-        color: var(--copper);
-      }
 
-      @media (max-width: 640px) {
-        .place {
-          grid-template-columns: 1fr;
-        }
-        .stage {
-          width: min(16rem, 72vw);
-          margin: 0 auto;
-        }
-        .niigata .head {
-          flex-direction: column;
-          gap: 0.2rem;
-        }
-      }
-
-      /* 项目列表：扁平分隔线，铜色只标记可点的动作 */
-      .list {
+      .work {
         list-style: none;
-        margin: 0;
         padding: 0;
-        border-top: 1px solid var(--ink);
       }
-      .list > li {
-        border-bottom: 1px solid var(--line-soft);
+      .work li {
+        padding: var(--gap-para) 0;
+        border-bottom: 1px solid var(--line);
       }
-      .row {
-        display: grid;
-        grid-template-columns: 9.5rem minmax(0, 1fr) auto;
-        gap: 0.4rem 1.25rem;
+      .item-head {
+        display: flex;
         align-items: baseline;
-        padding: 0.95rem 0;
-        text-decoration: none;
-        transition: padding-left 0.22s var(--ease);
+        justify-content: space-between;
+        gap: var(--gap-tight);
       }
-      a.row:hover {
-        padding-left: 0.35rem;
-      }
-      .row-name {
+      /* 3 级：项目名 */
+      .item-name {
         font-weight: 600;
       }
-      .row-desc {
-        font-size: 0.85rem;
-        color: var(--ink-soft);
-      }
-      .row-meta {
+      .item-meta {
         font-family: var(--mono);
-        font-size: 0.72rem;
-        color: var(--ink-soft);
-        white-space: nowrap;
-        transition: color 0.18s var(--ease);
-      }
-      .row-static .row-meta {
+        font-size: 0.75rem;
         color: var(--ink-faint);
+        white-space: nowrap;
       }
-      a.row:hover .row-meta,
-      a.row:hover .row-name {
-        color: var(--copper);
+      /* 4 级：说明和链接 */
+      .item-desc {
+        margin-top: 4px;
+        font-size: 0.875rem;
+        color: var(--ink-soft);
       }
-      @media (max-width: 600px) {
-        .row {
-          grid-template-columns: 1fr auto;
-        }
-        .row-desc {
-          grid-column: 1 / -1;
-          grid-row: 2;
-        }
+      .item-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px var(--gap-para);
+        margin-top: var(--gap-tight);
+        font-size: 0.875rem;
       }
 
-      .links {
-        margin: 0;
-        border-top: 1px solid var(--ink);
-      }
-      .links > div {
+      .contact {
         display: flex;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.65rem 0;
-        border-bottom: 1px solid var(--line-soft);
-      }
-      .links dt {
-        font-size: 0.85rem;
-        color: var(--ink-soft);
-      }
-      .links dd {
-        margin: 0;
-        font-family: var(--mono);
-        font-size: 0.85rem;
-      }
-      .links a {
-        text-decoration: none;
-      }
-      .links a:hover {
-        color: var(--copper);
+        flex-wrap: wrap;
+        gap: 4px var(--gap-para);
+        margin-top: var(--gap-para);
       }
       .note {
-        margin: 0.9rem 0 0;
-        font-size: 0.8rem;
+        margin-top: var(--gap-tight);
+        font-size: 0.875rem;
         color: var(--ink-soft);
       }
+
+      .photo a {
+        display: block;
+        color: var(--ink-soft);
+      }
+      .photo img {
+        display: block;
+        width: 100%;
+        height: auto;
+        transition: opacity 0.25s var(--ease);
+      }
+      .photo figcaption {
+        margin-top: var(--gap-tight);
+        font-size: 0.8125rem;
+        transition: color 0.2s var(--ease);
+      }
+      .photo a:hover {
+        text-decoration: none;
+      }
+      .photo a:hover img {
+        opacity: 0.92;
+      }
+      .photo a:hover figcaption {
+        color: var(--copper);
+      }
+
+      /* 页尾弱化 */
       .foot {
-        margin-top: clamp(4rem, 12vh, 6rem);
-        padding-top: 1.1rem;
-        border-top: 1px solid var(--line-soft);
-        font-size: 0.72rem;
+        margin-top: var(--gap-block);
+        padding-top: var(--gap-tight);
+        border-top: 1px solid var(--line);
+        font-size: 0.75rem;
         color: var(--ink-faint);
+      }
+
+      /* 窄屏：照片放在介绍下面，只占半栏 */
+      @media (max-width: 760px) {
+        .page {
+          display: flex;
+          flex-direction: column;
+        }
+        .text {
+          display: contents;
+        }
+        .text > header {
+          order: 1;
+        }
+        .photo {
+          order: 2;
+          position: static;
+          width: 50%;
+          margin-top: var(--gap-group);
+        }
+        .text > section {
+          order: 3;
+        }
+        .foot {
+          order: 4;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         * {
