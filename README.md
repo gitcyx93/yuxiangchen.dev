@@ -6,6 +6,8 @@
 | --- | --- |
 | `/` | About：`src/pages/index.astro` |
 | `/takeweave` | Takeweave 试听室：`src/pages/takeweave.astro` + `src/components/takeweave/` + `public/audio/takeweave/` |
+| `/photo-editing/` | 照片编辑简史：`public/photo-editing/index.html`（生成物） |
+| `/portrait-retouch/` | 肖像后期：`public/portrait-retouch/index.html`（生成物）+ `portrait.webp` |
 
 ```bash
 npm install
@@ -14,3 +16,5 @@ npm run build   # 输出到 dist/
 ```
 
 部署需要仓库 Secrets：`CLOUDFLARE_API_TOKEN`（Pages: Edit 权限）和 `CLOUDFLARE_ACCOUNT_ID`。commit message 用纯英文，Cloudflare Pages API 不收非 ASCII（错误 8000111）。
+
+`/photo-editing/` 和 `/portrait-retouch/` 的源文件在 `personal-design-language` 仓库的 `lab/` 里，由那边的 `lab/publish_site.py` 导出到这里。不要在这里手改；两页目前带 `noindex`，首页也没有链接，定稿后再放开。

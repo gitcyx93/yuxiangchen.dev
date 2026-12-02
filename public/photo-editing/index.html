@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>第一个修图的人</title>
+<meta name="description" content="从今天往回走，看人们是怎么修照片的。">
+<link rel="canonical" href="https://yuxiangchen.dev/photo-editing/">
+<meta name="robots" content="noindex">
+<style>html, body { margin: 0; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<!-- 生成物：源文件在 personal-design-language 仓库的 lab/2026-12-photo-editing-history/article-apple.html，由 lab/publish_site.py 导出，不要在这里改 -->
+<style>
+/* 布局：左边窄文字栏倒着走过各个年代，右边一块浅灰圆角舞台固定不动。
+   舞台上始终是同一幅画（画框、山脊线、地平线、太阳），每一站只让它变形，不换图。
+   取值照苹果产品页的实测：白与浅灰两种底、近黑的字、灰色正文、很少的字号、每行约 22 字。 */
+:root {
+  color-scheme: light;
+  --bg: #F8F4EB; --panel: #EFE9DD; --ink: #26241F; --mute: #6F6A5F; --faint: #C4BEB0; --line: #E4DED1;
+  --f2: #D8D2C5; --f3: #A8A193; --film: #1B1916; --film-ink: #F3EEE3;
+  /* 纸纹：两层分形噪点叠成，种子固定：横向的纤维和细颗粒 */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36  0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0.2 0'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.3' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.26  0 0 0 0.16 -0.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E");
+  --sans: "PingFang SC", "SF Pro Text", "Hiragino Sans", "Noto Sans SC", system-ui, sans-serif;
+  --mono: var(--sans);
+  --t-hero: clamp(2.125rem, 4.4vw, 3.5rem);
+  --t-step: clamp(1.75rem, 3.2vw, 2.5rem);
+  --t-title: clamp(1.75rem, 3.6vw, 2.5rem);
+  --t-reveal: 1.3125rem;
+  --t-body: 1.0625rem;
+  --t-label: 0.75rem;
+  --dur: 0.24s; --dur-slow: 0.32s; --dur-move: 0.7s; --ease: cubic-bezier(0.4, 0, 0.6, 1);
+  --gl: max(22px, env(safe-area-inset-left, 0px)); --gr: max(22px, env(safe-area-inset-right, 0px));
+  --bar-h: 2.75rem;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg) var(--grain); color: var(--mute); font: 400 var(--t-body)/1.47 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, p { margin: 0; }
+.label { font: 600 var(--t-label)/1.33 var(--sans); color: var(--mute); }
+a { color: var(--ink); text-underline-offset: 0.3em; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; height: var(--bar-h); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.nav-in { height: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-left: var(--gl); padding-right: var(--gr); }
+.nav-in .label:first-child { color: var(--ink); }
+.nav-line { height: 1px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); }
+
+.story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.text { padding-left: var(--gl); padding-right: clamp(22px, 4vw, 4rem); }
+.step { min-height: 74vh; padding-block: 16vh 4vh; max-width: 22em; margin-left: auto; opacity: 0.28; transition: opacity var(--dur-slow) var(--ease); }
+.step.on { opacity: 1; }
+.step h2 { font: 600 var(--t-step)/1.18 var(--sans); color: var(--ink); text-wrap: balance; margin-top: 0.5rem; }
+.step:first-child h2 { font-size: var(--t-hero); line-height: 1.13; }
+.q { margin-top: 1.25rem; }
+.step .acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+button { font: 400 var(--t-body)/1.2 var(--sans); padding: 0.7rem 1.4rem; border: 0; border-radius: 980px; background: var(--panel); color: var(--ink); cursor: pointer; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+button[aria-pressed="true"], button.main { background: var(--ink); color: var(--bg); }
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 1rem; align-items: baseline; margin-top: 1rem; cursor: pointer; }
+.ctl output { font: 600 var(--t-body)/1 var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+.ctl input { grid-column: 1 / -1; width: 100%; height: 2rem; accent-color: var(--ink); }
+.reveal { margin-top: 1.25rem; font: 600 var(--t-reveal)/1.38 var(--sans); color: var(--ink); text-wrap: pretty; }
+.step[data-kind="ask"] .reveal, .step[data-kind="do"] .reveal, .mod .reveal { opacity: 0; transition: opacity var(--dur-slow) var(--ease); }
+.step.done .reveal, .mod.done .reveal { opacity: 1; }
+.step[data-kind="do"] .q { color: var(--ink); }
+.step[data-kind="ask"]:not(.done) .reveal, .step[data-kind="do"]:not(.done) .reveal { pointer-events: none; }
+#frameBg, #ridge, #base, #sun { transition: fill var(--dur-move) var(--ease), stroke var(--dur-move) var(--ease); }
+.slot { margin-top: 1.25rem; padding: 0.7rem 1rem; border-radius: 12px; background: var(--panel); color: var(--faint); font: 600 var(--t-label)/1.33 var(--sans); }
+
+/* 舞台 */
+.stage { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--bar-h)); height: calc(100vh - var(--bar-h)); padding: 0 var(--gr) 22px 0; }
+.card { height: 100%; border-radius: 28px; background: var(--panel) var(--grain); display: grid; place-items: center; overflow: hidden; }
+#pic { width: min(86%, 36rem); height: auto; max-height: 82%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#pic * { vector-effect: non-scaling-stroke; }
+#pic .x { opacity: 0; transition: opacity var(--dur-move) var(--ease), transform var(--dur-move) var(--ease); transform-box: fill-box; }
+#pic .x.show { opacity: 1; }
+#pic .x .rb { opacity: 0; transition: opacity var(--dur-move) var(--ease); } #pic.r .x .rb { opacity: 1; }
+#pic .x.rb.show { opacity: 0; } #pic.r .x.rb.show { opacity: 1; }
+#pic .f1 { fill: var(--ink); stroke: none; } #pic .f2 { fill: var(--f2); stroke: none; } #pic .f3 { fill: var(--f3); stroke: none; }
+#pic .lite { fill: #FFFFFF; stroke: none; } #pic .dark { fill: #000000; stroke: none; } #pic .thin { stroke-width: 1.5; }
+#pic .ghost { fill: var(--panel); transform: translate(var(--dx), var(--dy)); transition: transform var(--dur-move) var(--ease); } #pic.r .ghost { transform: none; }
+#pic .tile { stroke: var(--mute); stroke-width: 1; transition: transform var(--dur-move) var(--ease), opacity var(--dur-move) var(--ease); transform-box: fill-box; opacity: 0; } #pic.r .tile { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+#pic .who { transition: opacity var(--dur-move) var(--ease); cursor: pointer; } #pic .who.gone { opacity: 0.08; }
+#pic { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pic.live { cursor: pointer; } #pic.drag { cursor: grab; touch-action: none; }
+#pic .hit { fill: transparent; stroke: none; }
+#pic .hat { transition: transform var(--dur-move) var(--ease); } #pic.r .hat { transform: translate(34px, -30px); }
+#pic .lift { transform: translateY(-22px); } #pic .drop { transform: translateY(22px); } #pic.r .lift, #pic.r .drop { transform: none; }
+#pic .out { stroke: var(--faint); stroke-width: 1.5; }
+#pic.framing #ridge, #pic.framing #base, #pic.framing #sun { clip-path: url(#fclip); }
+
+@media (max-width: 760px) {
+  .story { grid-template-columns: minmax(0, 1fr); }
+  .stage { order: -1; height: 44vh; z-index: 5; background: var(--bg); padding: 0 var(--gr) 12px var(--gl); }
+  .text { padding-right: var(--gr); }
+  .step { min-height: 54vh; padding-block: 3vh 3vh; margin-left: 0; max-width: none; }
+}
+
+.fall { height: 360vh; }
+.pit { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; place-items: center; background: var(--grain) color-mix(in srgb, var(--film) calc(var(--dark, 0) * 100%), var(--bg)); }
+.pit > * { grid-area: 1 / 1; }
+.pit.hit { animation: thud 0.42s var(--ease); }
+@keyframes thud { 0% { transform: translateY(0); } 18% { transform: translateY(22px); } 42% { transform: translateY(-9px); } 68% { transform: translateY(4px); } 100% { transform: none; } }
+/* 向上掠过的竖线：下坠时身边的东西 */
+.streaks { position: absolute; inset: 0; opacity: var(--so, 0);
+  background: repeating-linear-gradient(90deg, transparent 0 5.8%, rgba(38, 36, 31, 0.55) 5.8% 6%, transparent 6% 13.1%, rgba(38, 36, 31, 0.3) 13.1% 13.22%, transparent 13.22% 21%);
+  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 110px, transparent 110px 300px); mask-image: repeating-linear-gradient(180deg, #000 0 110px, transparent 110px 300px);
+  -webkit-mask-position: 0 var(--sy, 0px); mask-position: 0 var(--sy, 0px); }
+#bigEye { width: 100%; height: 100%; opacity: var(--eo, 0); transform: scale(var(--es, 24)); }
+#eyeAll { transform-box: fill-box; transform-origin: center; transition: transform 0.09s var(--ease); } #eyeAll.shut { transform: scaleY(0.04); }
+.e-white { fill: #F3EEE3; stroke: none; } .e-iris { fill: #6B5A3C; stroke: #26241F; stroke-width: 3; } .e-pupil { fill: #1B1916; stroke: none; } .e-glint { fill: #FFFDF8; stroke: none; opacity: var(--gl-o, 0.9); }
+.say { margin: 0; padding: 0 var(--gr) 0 var(--gl); align-self: end; margin-bottom: 8vh; font: 600 var(--t-hero)/1.25 var(--sans); color: var(--film-ink); text-align: center; text-wrap: balance; opacity: var(--l1, 0); transform: translateY(calc((1 - var(--l1, 0)) * 14px)); }
+.test { background: var(--film); color: var(--film-ink); min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 2rem; padding-block: 12vh 8vh; }
+.t-say { padding: 0 var(--gr) 0 var(--gl); font: 600 var(--t-hero)/1.25 var(--sans); text-align: center; text-wrap: balance; min-height: 2.6em; transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
+.t-say.swap { opacity: 0; transform: translateY(10px); }
+.t-say.big { font-size: clamp(3.5rem, 13vw, 8.5rem); line-height: 1; }
+.t-stage { position: relative; align-self: center; height: clamp(12rem, 36vh, 22rem); touch-action: manipulation; }
+.t-stage > * { position: absolute; top: 50%; }
+.t-cross { left: 10%; width: 1.6rem; height: 1.6rem; transform: translate(-50%, -50%); }
+.t-cross::before, .t-cross::after { content: ""; position: absolute; background: var(--film-ink); }
+.t-cross::before { left: 0; right: 0; top: calc(50% - 1px); height: 2px; } .t-cross::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
+.t-dot { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--film-ink); transform: translate(-50%, -50%); }
+.t-zone { height: 4.5rem; transform: translate(-50%, -50%); width: 5.5rem; border: 1px dashed rgba(243, 238, 227, 0.5); border-radius: 50%; }
+.t-foot { display: grid; justify-items: center; gap: 1rem; padding: 0 var(--gr) 0 var(--gl); }
+.test button { background: var(--film-ink); border-color: var(--film-ink); color: var(--film); box-shadow: none; min-width: 9rem; }
+.test .label { color: rgba(243, 238, 227, 0.5); text-align: center; }
+.dawn { height: 40vh; background: linear-gradient(var(--film), var(--bg)); }
+.still .fall { height: auto; } .still .pit { position: static; height: 70vh; --dark: 1; } .still #bigEye { opacity: 1; transform: none; } .still .say { opacity: 1; transform: none; }
+.brain-tag { max-width: 60rem; margin-inline: auto; padding: 2.5rem var(--gr) 0 var(--gl); }
+.mod { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 3rem; align-items: center; max-width: 72rem; margin-inline: auto; padding: clamp(3rem, 8vw, 6rem) var(--gr) 0 var(--gl); }
+.mod-text { max-width: 22em; margin-left: auto; width: 100%; }
+.mod h2 { font: 600 var(--t-step)/1.18 var(--sans); color: var(--ink); text-wrap: balance; margin-top: 0.5rem; }
+.mod .acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.mod-stage { position: relative; aspect-ratio: 4 / 3; border-radius: 28px; background: var(--panel); overflow: hidden; display: grid; place-items: center; }
+.mod-stage > * { grid-area: 1 / 1; }
+.halves { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; } .halves.bw i:first-child { background: #101010; } .halves.bw i:last-child { background: #F4F4F4; }
+.pair { width: 100%; display: grid; grid-template-columns: 1fr 16% 1fr 16% 1fr; align-items: center; } .pair b { grid-column: 2; aspect-ratio: 1; background: #808080; } .pair b:last-child { grid-column: 4; }
+.pair u { grid-column: 3; grid-row: 1; height: 0; background: #808080; transition: height var(--dur-slow) var(--ease); } .pair.linked u { height: 2.4rem; }
+.munker { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 8%; }
+.munker div { display: grid; } .munker i { display: grid; justify-items: center; transition: background-color var(--dur-slow) var(--ease); } .munker i > s { width: 56%; background: #E23B2E; }
+.munker.bare i { background: #D6D6D8 !important; }
+.chaser { background: #BEBEC2; } .chaser .dot { position: absolute; width: 13%; aspect-ratio: 1; border-radius: 50%; background: #E46FDE; filter: blur(7px); transform: translate(-50%, -50%); }
+.mod-stage.white { background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--line); }
+.proof { visibility: hidden; } .mod.done .proof { visibility: visible; }
+.plus { font: 400 1.75rem/1 var(--sans); color: var(--ink); }
+@media (max-width: 760px) { .mod { grid-template-columns: minmax(0, 1fr); } .mod-text { margin-left: 0; max-width: none; } }
+.end { max-width: 60rem; margin-inline: auto; padding-block: 2rem 5rem; padding-left: var(--gl); padding-right: var(--gr); display: grid; gap: 1rem; }
+
+/* 盲点测试（由 build.py 从 blind-spot.html 取入） */
+button, .brain button { font: 400 var(--t-body)/1.2 var(--sans); letter-spacing: 0; text-transform: none; padding: 0.75rem 1.5rem; min-width: 5.5rem; border: 1px solid var(--line); border-radius: 980px; background: var(--bg); color: var(--ink); cursor: pointer;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06), 0 3px 8px rgba(0, 0, 0, 0.07); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+button:hover { transform: translateY(-1px); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.06), 0 6px 14px rgba(0, 0, 0, 0.1); }
+button:active { transform: translateY(1px) scale(0.98); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+#land { fill: var(--f3); stroke: none; } #pic.cam #land { opacity: 0 !important; }
+#pic .who circle, #pic .who path { fill: var(--f3); } #pic .hat rect { fill: var(--ink); }
+#frameBg { fill: url(#sky); stroke: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.1)); }
+.cam-body { fill: #2B2925; stroke: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18)) drop-shadow(0 14px 22px rgba(0, 0, 0, 0.16)); }
+.cam-screen { fill: #0E0D0B; stroke: none; }
+.cam-key { fill: #C9462F; stroke: none; transition: transform var(--dur-quick, 0.1s) var(--ease); transform-box: fill-box; transform-origin: center; }
+.cam-key.down { transform: translateY(3px); }
+.cam-btn circle { fill: #F3EEE3; stroke: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); transition: transform 0.1s var(--ease); transform-box: fill-box; transform-origin: center; }
+.cam-btn path { stroke: #26241F; stroke-width: 2.5; }
+.cam-btn.down circle { transform: translateY(1.5px) scale(0.92); filter: none; }
+.cam-label { font: 600 11px var(--sans); fill: #B9B2A4; stroke: none; text-anchor: middle; }
+.cam-read { font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; fill: #F3EEE3; stroke: none; letter-spacing: 0.04em; }
+#pic.cam #frameBg { opacity: 0 !important; }
+#hint { fill: none; stroke: var(--ink); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+#hint.on { animation: hint 1.6s var(--ease) infinite; }
+@keyframes hint { 0% { opacity: 0.7; transform: scale(0.6); } 70% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1.5); } }
+.still #hint.on { animation: none; opacity: 0.5; }
+.still .step { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; } }
+
+/* 组合版（python3 build.py 同时生成 article-apple.html）：舞台铺满整屏，标题在画的上方，那句话在画的下方，
+   文字的显隐跟着滚动走。没有左右两栏，手机和桌面是同一种排法 */
+.apple .story { display: block; }
+.apple .stage { height: calc(100vh - var(--bar-h)); padding: 0; background: none; z-index: 1; }
+.apple .card { background: none; border-radius: 0; display: block; position: relative; }
+.apple { --r1: 27%; --r2: 50%; }
+@media (max-width: 760px) { .apple { --r1: 26%; --r2: 37%; } }
+.apple #pic { position: absolute; left: 50%; top: var(--r1); height: var(--r2); width: auto; max-width: 88%; max-height: none; transform: translateX(-50%); }
+.apple #pic .ghost { fill: var(--bg); }
+.apple .step[data-kind="slide"]:not(.done) .reveal { opacity: 0; pointer-events: none; }
+.apple .text { margin-top: calc(-1 * (100vh - var(--bar-h))); padding: 0; pointer-events: none; }
+.apple .sp { height: 110vh; }
+.apple .step { position: absolute; inset: 0; display: grid; grid-template-rows: var(--r1) var(--r2) 1fr; min-height: 0; max-width: none; margin: 0; padding: 0 var(--gr) 0 var(--gl);
+  text-align: center; opacity: var(--o, 0); transition: none; pointer-events: none; }
+.apple .top { grid-row: 1; align-self: end; padding-bottom: clamp(1rem, 3vh, 2rem); transform: translateY(calc(var(--p, 0) * -70px)); }
+.apple .bot { grid-row: 3; display: grid; justify-items: center; align-content: start; padding-top: clamp(1rem, 3vh, 2rem); transform: translateY(calc(var(--p, 0) * -110px)); }
+.apple .bot > * { grid-area: 1 / 1; max-width: 26em; }
+.apple .step h2 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.1; letter-spacing: -0.01em; margin-top: 0.6rem; }
+.apple .step:first-child h2 { font-size: clamp(2.25rem, 6vw, 4.75rem); }
+.apple .ask { transition: opacity var(--dur-slow) var(--ease); }
+.apple .q { margin-top: 0; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); color: var(--ink); }
+.apple .step .acts { justify-content: center; }
+.apple .reveal { margin-top: 0; text-wrap: balance; font-size: clamp(1.25rem, 2.1vw, 1.75rem); line-height: 1.32; transform: translateY(12px); transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
+.apple .step.done .reveal { transform: none; }
+.apple .step.done .ask { opacity: 0; pointer-events: none !important; }
+.apple .step.on button, .apple .step.on.done .reveal { pointer-events: auto; }
+.apple .slot, .apple .ctl { display: none; }
+#pic .lead { display: none; }
+/* 面上只留一句话；想细看的人点"细说"，正文在弹出的那张纸上 */
+.more { display: block; margin: 1.1rem auto 0; min-width: 0; padding: 0.5rem 1rem 0.5rem 0.8rem; font-size: 0.9375rem; }
+.more::before { content: "+"; display: inline-block; margin-right: 0.4rem; font-weight: 600; }
+.apple .step:not(.done) .more { pointer-events: none !important; }
+.apple .step[data-side] .more { margin-left: 0; }
+#sheet { border: 0; padding: 0; background: var(--bg) var(--grain); color: var(--mute); border-radius: 28px; width: min(34rem, calc(100vw - 2rem)); max-height: min(80vh, 44rem); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); }
+#sheet::backdrop { background: rgba(27, 25, 22, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#sheet .in { padding: 2rem clamp(1.25rem, 5vw, 2.5rem) 2.5rem; }
+#sheet h2 { font: 600 1.75rem/1.2 var(--sans); color: var(--ink); margin: 0.4rem 0 1.25rem; }
+#sheet .body { white-space: pre-line; }
+#sheet .x { position: sticky; top: 0.9rem; float: right; margin: 0.9rem 0.9rem 0 0; min-width: 0; width: 2.5rem; height: 2.5rem; padding: 0; font-size: 1.25rem; line-height: 1; }
+/* 位置跟着画走，不为了变化而左右交替（依据见 taste/refs/ref-002）。默认是居中叠放。
+   只有两处离开这个槽：遮光板从右下伸进画面，字就让到左边；林肯那两句话各指一个部位，就贴着部位放 */
+.apple #pic { transition: transform var(--dur-move) var(--ease); transform: translateX(-50%) scale(var(--pz, 1)); }
+@media (min-width: 1000px) {
+  .apple #pic { max-width: 46vw; transform: translateX(calc(-50% + var(--px, 0vw))) scale(var(--pz, 1)); }
+  .apple #pic .lead { display: inline; }
+  .apple .step[data-fig="lincoln"] .bot, .apple .step[data-fig="lincoln"] .reveal { transform: none; position: static; max-width: none; }
+  .apple .pin { position: absolute; transform: translateY(-50%); text-align: left; max-width: 9em; margin-left: 0.6rem; }
+  .apple .step[data-side] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto 1.15fr; text-align: left; column-gap: 4vw; }
+  .apple .step[data-side] .top, .apple .step[data-side] .bot { width: min(100%, 27rem); padding: 0; }
+  .apple .step[data-side] .top { grid-row: 2; align-self: auto; } .apple .step[data-side] .bot { grid-row: 3; justify-items: start; margin-top: 2rem; }
+  .apple .step[data-side="l"] > * { grid-column: 1; justify-self: end; } .apple .step[data-side="r"] > * { grid-column: 2; justify-self: start; }
+  .apple .step[data-side] h2 { font-size: clamp(2.25rem, 4.2vw, 3.75rem); }
+  .apple .step[data-side] .reveal { text-wrap: pretty; }
+}
+@media (max-width: 760px) { .apple .stage { order: 0; height: calc(100vh - var(--bar-h)); padding: 0; background: none; } .apple .step { min-height: 0; padding-block: 0; } }
+.still.apple .step { opacity: var(--o, 0); }
+</style>
+
+<nav class="nav" aria-label="页内位置">
+  <div class="nav-in"><span class="label">照片编辑简史</span><span class="label" id="when">2026</span></div>
+  <div class="nav-line" id="navLine"></div>
+</nav>
+
+<main>
+<div class="story">
+  <div class="text">
+    <section class="step" data-fig="now"  data-zoom="1.15" data-kind="open" data-year="2026">
+      <p class="label">2026</p>
+      <h2>AI 修过的照片，还有什么意义？</h2>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="phone"  data-kind="do" data-year="2010s">
+      <p class="label">2010s</p>
+      <h2>手机</h2>
+      <p class="q">按一下快门。</p>
+      <p class="reveal">每按一次快门，手机都会连拍多帧，对齐、合成、降噪、调色，再交给你一张。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="raw"  data-kind="do" data-year="2000s">
+      <p class="label">2000s</p>
+      <h2>数码相机</h2>
+      <p class="q">按一按相机上的键。</p>
+      <p class="reveal">RAW 记下的是传感器数据。曝光和白平衡，拍完再定。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="ps" data-side="l"  data-zoom="1.3" data-kind="do" data-year="1990">
+      <p class="label">1990</p>
+      <h2>Photoshop</h2>
+      <p class="q">在照片上拖几下，把一块地方擦亮。</p>
+      <p class="reveal">这叫减淡。它的图标画的是暗房里的遮光板：一百年前，人们用手和纸片挡光，做的是同一件事。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="pyramid"  data-zoom="1.25" data-kind="do" data-year="1982">
+      <p class="label">1982</p>
+      <h2>两座金字塔</h2>
+      <p class="q">封面是竖的，放不下。把右边那座拖进虚线框。</p>
+      <p class="reveal">你刚刚做的事，《国家地理》在 1982 年做过。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="erased"  data-zoom="1.1" data-kind="do" data-year="1930s">
+      <p class="label">1930s</p>
+      <h2>一张合影</h2>
+      <p class="q">点掉一个人。</p>
+      <p class="reveal">失势的人，会从官方照片里消失。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="lincoln"  data-kind="do" data-year="1860s">
+      <p class="label">1860s</p>
+      <h2>一张总统肖像</h2>
+      <p class="q">把他的头拿起来看看。</p>
+      <p class="reveal"><span class="pin" data-x="296" data-y="82">头是林肯的。</span><span class="pin" data-x="296" data-y="205">身体是另一位政治家的。</span></p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="tiles"  data-zoom="1.3" data-kind="ask" data-year="1857">
+      <p class="label">1857</p>
+      <h2>一张大照片</h2>
+      <p class="q">这是一次拍成的吗？</p>
+      <div class="acts"><button type="button" data-pick>一次</button><button type="button" data-pick>拼的</button></div>
+      <p class="reveal">雷兰德用了三十多张底片，拼成这一张。</p>
+      <p class="slot">正文待写</p>
+    </section>
+    <section class="step" data-fig="frame"  data-kind="slide" data-year="相机">
+      <p class="label">相机</p>
+      <h2>按下快门之前</h2>
+      <p class="q">拖一下画框，换个取景。</p>
+      <label class="ctl" for="k-frame"><span class="label">取景</span><output id="o-frame" for="k-frame"></output><input type="range" id="k-frame" min="0" max="100" step="1" value="50" data-unit=""></label>
+      <p class="reveal">往哪儿对，框进什么，曝光多久。取舍在按下快门之前就做完了。</p>
+      <p class="slot">正文待写</p>
+    </section>
+  </div>
+  <div class="stage" id="figStage">
+    <div class="card">
+      <svg id="pic" viewBox="0 0 400 300" role="img" aria-label="一幅随滚动变形的示意图">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9C2B3"/><stop offset="1" stop-color="#ECE6DA"/></linearGradient></defs>
+        <rect id="frameBg"/>
+        <polygon id="land" clip-path="url(#fclip)"/>
+        <!-- 垫在下面的面 -->
+        <g class="x" data-at="ps"><rect x="70" y="50" width="260" height="200" class="f2"/><polygon points="70,250 70,210 110,170 150,130 178,158 205,185 228,167 250,150 290,183 330,215 330,250" class="f3"/></g>
+        <g class="x" data-at="ps" id="dodged"></g>
+        <g class="x" data-at="raw" id="camera">
+          <rect class="cam-body" x="52" y="44" width="296" height="222" rx="20"/><rect class="cam-body" x="166" y="24" width="68" height="26" rx="6"/>
+          <rect class="cam-key" x="262" y="34" width="40" height="12" rx="5" id="shutter"/>
+          <rect class="cam-screen" x="76" y="74" width="184" height="142" rx="4"/>
+          <g transform="translate(26.15,43) scale(0.7077,0.71)"><rect x="70" y="50" width="260" height="200" class="f2"/><polygon points="70,250 70,210 110,170 150,130 178,158 205,185 228,167 250,150 290,183 330,215 330,250" class="f3"/>
+            <rect id="wbWarm" x="70" y="50" width="260" height="200" fill="#FF9A3C" fill-opacity="0" stroke="none"/><rect id="wbCool" x="70" y="50" width="260" height="200" fill="#3C8CFF" fill-opacity="0" stroke="none"/>
+            <rect class="lite" id="expUp" x="70" y="50" width="260" height="200" fill-opacity="0"/><rect class="dark" id="expDown" x="70" y="50" width="260" height="200" fill-opacity="0"/><rect class="lite" id="flash" x="70" y="50" width="260" height="200" fill-opacity="0"/></g>
+          <text class="cam-label" x="304" y="92">曝光</text><g class="cam-btn" data-k="ev" data-d="1" transform="translate(286,114)"><circle r="15"/><path d="M-6 0h12M0-6v12"/></g><g class="cam-btn" data-k="ev" data-d="-1" transform="translate(322,114)"><circle r="15"/><path d="M-6 0h12"/></g>
+          <text class="cam-label" x="304" y="160">白平衡</text><g class="cam-btn" data-k="wb" data-d="1" transform="translate(286,182)"><circle r="15"/><path d="M-6 0h12M0-6v12"/></g><g class="cam-btn" data-k="wb" data-d="-1" transform="translate(322,182)"><circle r="15"/><path d="M-6 0h12"/></g>
+          <text class="cam-read" x="76" y="244" id="camRead">EV 0.0   5500K</text>
+        </g>
+        <rect class="x dark" data-at="moon" id="night" x="60" y="50" width="280" height="200"/>
+        <g class="x" data-at="phone"><rect x="140" y="30" width="120" height="240" rx="16"/><circle cx="200" cy="232" r="12"/>
+          <rect class="ghost" x="158" y="70" width="84" height="110" style="--dx:-46px;--dy:-14px"/><rect class="ghost" x="158" y="70" width="84" height="110" style="--dx:-22px;--dy:10px"/>
+          <rect class="ghost" x="158" y="70" width="84" height="110" style="--dx:24px;--dy:-8px"/><rect class="ghost" x="158" y="70" width="84" height="110" style="--dx:48px;--dy:16px"/></g>
+        <g class="x drop" data-at="sea"><rect x="70" y="150" width="260" height="100"/></g>
+        <g class="x lift thin" data-at="sea"><path d="M100 104c10-14 30-14 38 0 8-10 26-10 32 0M196 92c8-12 26-12 34 0 8-8 22-8 28 0"/></g>
+
+        <!-- 始终在场的四样：画框、山脊线、地平线、太阳 -->
+        <rect id="frame"/>
+        <polyline id="ridge"/>
+        <polyline id="base"/>
+        <circle id="sun"/>
+
+        <!-- 各站加进来的东西 -->
+        <path class="x rb" data-at="now" d="M96 78l5 11 11 5-11 5-5 11-5-11-11-5 11-5z"/>
+        <g class="x" data-at="ps" id="paddle" style="pointer-events:none"><circle cx="0" cy="0" r="24"/><line x1="17" y1="17" x2="420" y2="420"/></g>
+        <rect class="x thin" data-at="pyramid" x="112" y="48" width="150" height="224" stroke-dasharray="4 6"/>
+        <g class="x" data-at="erased">
+          <g class="who"><circle cx="95" cy="118" r="19"/><path d="M67 235c0-56 11-90 28-90s28 34 28 90"/></g><g class="who"><circle cx="165" cy="108" r="19"/><path d="M137 235c0-62 11-100 28-100s28 38 28 100"/></g>
+          <g class="who"><circle cx="235" cy="116" r="19"/><path d="M207 235c0-58 11-92 28-92s28 34 28 92"/></g><g class="who"><circle cx="305" cy="112" r="19"/><path d="M277 235c0-60 11-96 28-96s28 36 28 96"/></g></g>
+        <path class="x thin" data-at="moon" d="M110 205v-14M106 197h8M150 205v-18M145 195h10M200 205v-12M196 198h8M250 205v-16M246 196h8"/>
+        <g class="x" data-at="lincoln"><g class="hat"><rect x="176" y="38" width="48" height="44"/><line x1="160" y1="82" x2="240" y2="82"/></g><line class="rb thin" x1="146" y1="142" x2="254" y2="142" stroke-dasharray="4 6"/><path class="rb thin lead" d="M264 82h32M254 205h42"/></g>
+        <g class="x show" id="tiles" data-keep></g>
+        <g class="x rb" data-at="drowned"><rect x="252" y="128" width="44" height="32"/><circle cx="274" cy="144" r="8"/><path d="M274 160l-16 78M274 160l16 78M274 160v78" class="thin"/></g>
+        <clipPath id="fclip"><rect id="fclipR"/></clipPath>
+        <!-- 取景：框外的景物画成淡的，框内的是同一份景物按画框裁出来的 -->
+        <g class="x out" data-at="frame"><polyline points="20,215 70,140 110,185 150,120 200,200 240,160 290,205 335,215 380,215"/><line x1="20" y1="215" x2="380" y2="215"/><circle cx="330" cy="80" r="14"/><path d="M300 215v-30h30v30M296 187l19-16 19 16"/><path d="M52 215v-22M44 200c0-12 16-12 16 0"/></g>
+        <g class="x" data-at="frame" clip-path="url(#fclip)"><path d="M300 215v-30h30v30M296 187l19-16 19 16"/><path d="M52 215v-22M44 200c0-12 16-12 16 0" class="thin"/></g>
+        <circle class="x" data-at="eye" id="iris" cx="200" cy="150" r="46"/>
+        <circle id="hint" r="22"/>
+        <rect class="hit" x="0" y="0" width="400" height="300"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<section class="fall" id="fall" aria-label="坠落">
+  <div class="pit" id="pit">
+    <div class="streaks"></div>
+    <svg id="bigEye" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <clipPath id="eyeClip"><path d="M40 150Q200 14 360 150Q200 286 40 150Z"/></clipPath>
+      <g id="eyeAll"><path d="M40 150Q200 14 360 150Q200 286 40 150Z" class="e-white"/><g clip-path="url(#eyeClip)"><circle id="eIris" cx="200" cy="150" r="62" class="e-iris"/><circle id="ePupil" cx="200" cy="150" r="26" class="e-pupil"/><circle id="eGlint" cx="186" cy="134" r="7" class="e-glint"/></g></g>
+    </svg>
+    <p class="say" id="say1">你觉得世界太可怕了，还能相信什么？</p>
+  </div>
+</section>
+
+<section class="test" id="test" aria-label="盲点">
+  <p class="t-say" id="tSay">那么请注意画面中的十字。</p>
+  <div class="t-stage" id="tStage"><div class="t-cross"></div><div class="t-dot" id="tDot" hidden></div><div class="t-zone" id="tZone" hidden></div></div>
+  <div class="t-foot"><button type="button" id="tGo">看到了</button><p class="label" id="tHint">眼睛离屏幕一臂远。电脑上可以按空格。</p></div>
+</section>
+<div class="dawn"></div>
+
+<dialog id="sheet" aria-labelledby="sheetT"><button type="button" class="x" id="sheetX" aria-label="关上">×</button><div class="in"><p class="label" id="sheetY"></p><h2 id="sheetT"></h2><p class="body" id="sheetB"></p></div></dialog>
+
+<div class="end">
+  <p class="slot">收束的一段，待写</p>
+  <p><a href="/portrait-retouch/">下一篇：肖像后期，接受多少你来定</a></p>
+  <p class="label">骨架稿。年份和史实来自记忆，发表前逐条核对。示意图是占位，不是史料。</p>
+</div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) document.documentElement.classList.add('still');
+  const pic = $('pic'), steps = [...document.querySelectorAll('.step')], NS = 'http://www.w3.org/2000/svg';
+  // 组合版：每一站的字搬进舞台，原来的位置只留一段空白用来滚动
+  const apple = 'apple' === 'apple', spacers = [];
+  if (apple) {
+    document.documentElement.classList.add('apple');
+    const card = document.querySelector('.card'), text = document.querySelector('.text');
+    document.querySelector('.story').prepend($('figStage'));
+    for (const s of steps) {
+      const top = document.createElement('div'), bot = document.createElement('div'), ask = document.createElement('div');
+      top.className = 'top'; bot.className = 'bot'; ask.className = 'ask';
+      top.append(...s.querySelectorAll(':scope > .label, :scope > h2')); ask.append(...s.querySelectorAll(':scope > .q, :scope > .acts'));
+      bot.append(ask, ...s.querySelectorAll(':scope > .reveal')); s.append(top, bot, ...s.querySelectorAll(':scope > .slot, :scope > .ctl'));
+      const slot = s.querySelector(':scope > .slot'), rv = s.querySelector('.reveal');
+      if (slot && rv) { const m = document.createElement('button'); m.type = 'button'; m.className = 'more'; m.textContent = '细说';
+        m.addEventListener('click', () => { $('sheetY').textContent = s.dataset.year; $('sheetT').textContent = s.querySelector('h2').textContent; $('sheetB').textContent = slot.textContent; $('sheet').showModal(); }); rv.append(m); }
+      const sp = document.createElement('div'); sp.className = 'sp'; sp.dataset.fig = s.dataset.fig; text.append(sp); spacers.push(sp);
+      card.append(s);
+    }
+  }
+
+  /* 同一幅画的各种姿态。每个姿态是 47 个数：画框 5、山脊线 18、地平线 18+1、太阳 5 */
+  const fit = (pts, from, to) => pts.map((v, i) => (i % 2 ? to[1] + (v - from[1]) / from[3] * to[3] : to[0] + (v - from[0]) / from[2] * to[2]));
+  const flat = (x0, x1, y) => Array.from({ length: 9 }, (_, i) => [x0 + (x1 - x0) * i / 8, y]).flat();
+  const shift = (pts, dy) => pts.map((v, i) => (i % 2 ? v + dy : v));
+  const REF = [70, 50, 260, 200];
+  const MOUNT = [70, 210, 110, 170, 150, 130, 178, 158, 205, 185, 228, 167, 250, 150, 290, 183, 330, 215];
+  const PYR = [60, 230, 90, 175, 120, 120, 150, 175, 180, 230, 230, 230, 290, 140, 320, 185, 350, 230];
+  const PYR2 = [60, 230, 90, 175, 120, 120, 150, 175, 180, 230, 166, 230, 226, 140, 256, 185, 286, 230];
+  const HILLS = [60, 170, 95, 160, 130, 150, 165, 158, 200, 165, 235, 156, 270, 148, 305, 158, 340, 168];
+  const SHOULDERS = [150, 262, 150, 215, 152, 186, 168, 162, 200, 152, 232, 162, 248, 186, 250, 215, 250, 262];
+  const WAVES = [90, 188, 117, 180, 144, 196, 171, 180, 198, 196, 225, 180, 252, 196, 279, 180, 306, 188];
+  const WAVES2 = [100, 220, 126, 212, 152, 228, 178, 212, 204, 228, 230, 212, 256, 228, 282, 212, 300, 220];
+  const CHAIR = [120, 240, 120, 150, 160, 150, 200, 150, 200, 196, 120, 196, 200, 196, 200, 240, 200, 240];
+  const BODY = [152, 138, 148, 150, 145, 162, 144, 174, 147, 184, 153, 192, 164, 182, 176, 174, 188, 182];
+  const WIDE = [20, 215, 70, 140, 110, 185, 150, 120, 200, 200, 240, 160, 290, 205, 335, 215, 380, 215];
+  const LID = [50, 150, 85, 112, 125, 86, 165, 73, 200, 70, 235, 73, 275, 86, 315, 112, 350, 150];
+  const LID2 = LID.map((v, i) => (i % 2 ? 300 - v : v));
+  const pose = (frame, fo, ridge, base, bo, sun) => [...frame, fo, ...ridge, ...base, bo, ...sun];
+  const PHONE = [158, 70, 84, 110], TILE = [70, 60, 260, 180], LCD = [75.7, 78.5, 184, 142];
+  const P = {
+    now: pose(REF, 1, MOUNT, flat(70, 330, 250), 0, [275, 95, 16, 0, 1]),
+    phone: pose(PHONE, 1, fit(MOUNT, REF, PHONE), fit(flat(70, 330, 250), REF, PHONE), 0, [244, 90, 7, 0, 1]),
+    raw: pose(LCD, 1, fit(MOUNT, REF, LCD), fit(flat(70, 330, 250), REF, LCD), 0, [220.8, 110.5, 11, 0, 1]),
+    ps: pose(REF, 1, MOUNT, flat(70, 330, 250), 0, [275, 95, 16, 0, 1]),
+    pyramid: pose([40, 70, 320, 180], 1, PYR, flat(40, 360, 230), 1, [310, 105, 11, 0, 1]),
+    'pyramid+': pose([40, 70, 320, 180], 1, PYR2, flat(40, 360, 230), 1, [310, 105, 11, 0, 1]),
+    erased: pose([50, 60, 300, 190], 1, flat(50, 350, 235), flat(50, 350, 235), 0, [320, 86, 9, 0, 0]),
+    moon: pose([60, 50, 280, 200], 1, HILLS, flat(60, 340, 205), 1, [235, 100, 11, 1, 1]),
+    lincoln: pose([120, 30, 160, 240], 1, SHOULDERS, flat(150, 250, 262), 0, [200, 112, 26, 0, 1]),
+    'lincoln+': pose([120, 30, 160, 240], 1, SHOULDERS, flat(150, 250, 262), 0, [234, 82, 26, 0, 1]),
+    tiles: pose(TILE, 1, fit(MOUNT, REF, TILE), fit(flat(70, 330, 250), REF, TILE), 0, [275, 100, 14, 0, 1]),
+    sea: pose([70, 28, 260, 100], 1, shift(WAVES, 22), shift(WAVES2, 22), 1, [292, 68, 10, 0, 1]),
+    'sea+': pose([70, 50, 260, 100], 1, WAVES, WAVES2, 1, [292, 90, 10, 0, 1]),
+    drowned: pose([80, 40, 240, 220], 1, CHAIR, BODY, 1, [158, 122, 16, 0, 1]),
+    frame: pose([125, 50, 150, 190], 1, WIDE, flat(20, 380, 215), 1, [330, 80, 14, 0, 1]),
+    eye: pose(REF, 0, LID, LID2, 1, [200, 150, 18, 1, 1]),
+  };
+
+  let cur = P.now.slice(), from = cur, to = cur, t0 = 0, anim = 0;
+  const frame = $('frame'), ridge = $('ridge'), base = $('base'), sun = $('sun');
+  const pts = (a) => { let s = ''; for (let i = 0; i < a.length; i += 2) s += a[i].toFixed(1) + ',' + a[i + 1].toFixed(1) + ' '; return s; };
+  function draw() {
+    const c = cur;
+    frame.setAttribute('x', c[0]); frame.setAttribute('y', c[1]); frame.setAttribute('width', c[2]); frame.setAttribute('height', c[3]); frame.style.opacity = c[4];
+    const fb = $('frameBg'); fb.setAttribute('x', c[0]); fb.setAttribute('y', c[1]); fb.setAttribute('width', c[2]); fb.setAttribute('height', c[3]); fb.style.opacity = c[4];
+    ridge.setAttribute('points', pts(c.slice(5, 23)));
+    $('land').setAttribute('points', pts(c.slice(5, 23)) + `${c[21].toFixed(1)},${c[1] + c[3]} ${c[5].toFixed(1)},${c[1] + c[3]}`); $('land').style.opacity = c[4];
+    base.setAttribute('points', pts(c.slice(23, 41))); base.style.opacity = c[41];
+    sun.setAttribute('cx', c[42]); sun.setAttribute('cy', c[43]); sun.setAttribute('r', c[44]); sun.style.fill = c[45] > 0.5 ? '#26241F' : '#FFFDF8'; sun.style.opacity = c[46];
+    const fc = $('fclipR'); fc.setAttribute('x', c[0]); fc.setAttribute('y', c[1]); fc.setAttribute('width', c[2]); fc.setAttribute('height', c[3]);
+  }
+  function frameStep(t) {
+    const k = clamp((t - t0) / 700), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    cur = from.map((v, i) => v + (to[i] - v) * e);
+    draw();
+    if (k < 1) anim = requestAnimationFrame(frameStep);
+  }
+  function go(target) {
+    cancelAnimationFrame(anim);
+    if (still) { cur = target.slice(); return draw(); }
+    from = cur.slice(); to = target; t0 = performance.now();
+    anim = requestAnimationFrame(frameStep);
+  }
+
+  // 三十二块：位置写死，不用随机数
+  for (let i = 0; i < 32; i++) {
+    const r = document.createElementNS(NS, 'rect'), c = i % 8, row = Math.floor(i / 8);
+    r.setAttribute('class', 'tile'); r.setAttribute('x', 70 + c * 32.5); r.setAttribute('y', 60 + row * 45); r.setAttribute('width', 32.5); r.setAttribute('height', 45);
+    r.style.setProperty('--dx', (((i * 37) % 9) - 4) + 'px'); r.style.setProperty('--dy', (((i * 53) % 9) - 4) + 'px'); r.style.setProperty('--rot', (((i * 29) % 7) - 3) + 'deg');
+    $('tiles').append(r);
+  }
+  $('tiles').dataset.at = 'tiles'; $('tiles').classList.remove('show');
+
+  const extras = [...pic.querySelectorAll('.x')], revealed = new Set();
+  let at = 'now';
+  const poseOf = (id) => (revealed.has(id) && P[id + '+']) || P[id];
+  function show(id) {
+    at = id;
+    extras.forEach((x) => x.classList.toggle('show', (x.dataset.at || '').split(' ').includes(id)));
+    pic.classList.toggle('r', revealed.has(id));
+    pic.classList.toggle('cam', id === 'raw'); pic.classList.toggle('framing', id === 'frame');
+    go(poseOf(id));
+  }
+  function reveal(id) { revealed.add(id); if (at === id) { pic.classList.add('r'); go(poseOf(id)); } }
+
+  for (const s of steps) {
+    const picks = [...s.querySelectorAll('[data-pick]')];
+    picks.forEach((b) => b.addEventListener('click', () => {
+      picks.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      s.classList.add('done'); reveal(s.dataset.fig);
+    }));
+  }
+
+  // 滑块直接改右边的画
+  const knob = (id, fn) => { const k = $('k-' + id), o = $('o-' + id); const run = () => { o.textContent = fn(+k.value); }; k.addEventListener('input', run); run(); };
+  // 相机：两组加减键和一个快门。曝光每档 0.3，白平衡每档 500K
+  const cam = { ev: 0, wb: 5500 };
+  function camShow() {
+    $('expUp').setAttribute('fill-opacity', Math.max(0, cam.ev) / 2 * 0.8); $('expDown').setAttribute('fill-opacity', Math.max(0, -cam.ev) / 2 * 0.85);
+    const k = (cam.wb - 5500) / 2500;   // 色温设得高，画面偏暖；设得低，画面偏冷
+    $('wbWarm').setAttribute('fill-opacity', Math.max(0, k) * 0.34); $('wbCool').setAttribute('fill-opacity', Math.max(0, -k) * 0.34);
+    $('camRead').textContent = `EV ${cam.ev > 0 ? '+' : ''}${cam.ev.toFixed(1)}   ${cam.wb}K`;
+  }
+  function camPress(p) {
+    for (const b of pic.querySelectorAll('.cam-btn')) {
+      const [, x, y] = b.getAttribute('transform').match(/translate\(([\d.]+),([\d.]+)\)/).map(Number);
+      if (Math.hypot(p.x - x, p.y - y) > 19) continue;
+      if (b.dataset.k === 'ev') cam.ev = clamp(Math.round((cam.ev + 0.3 * b.dataset.d) * 10) / 10, -2.1, 2.1); else cam.wb = clamp(cam.wb + 500 * b.dataset.d, 3000, 8000);
+      b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 140); camShow(); return true;
+    }
+    if (p.x > 256 && p.x < 308 && p.y > 22 && p.y < 56) { $('shutter').classList.add('down'); $('flash').setAttribute('fill-opacity', 0.9); setTimeout(() => { $('shutter').classList.remove('down'); $('flash').setAttribute('fill-opacity', 0); }, 130); return true; }
+    return false;
+  }
+  camShow();
+  knob('frame', (v) => { P.frame[0] = v / 100 * 250; if (at === 'frame') { cancelAnimationFrame(anim); cur[0] = P.frame[0]; draw(); } return ''; });
+
+  // 读者直接在画上动手
+  const stepOf = (id) => steps.find((x) => x.dataset.fig === id);
+  const HINT = { raw: [286, 114], phone: [200, 232], ps: [200, 150], pyramid: [290, 188], erased: [235, 180], lincoln: [200, 112], frame: [200, 145] };
+  const hint = (id) => { const h = HINT[id], on = !!h && !stepOf(id).classList.contains('done'); if (h) { $('hint').setAttribute('cx', h[0]); $('hint').setAttribute('cy', h[1]); } $('hint').classList.toggle('on', on); };
+  const done = (id) => { stepOf(id).classList.add('done'); reveal(id); hint(id); };
+  const DRAG = ['ps', 'pyramid', 'frame'], TAP = ['phone', 'erased', 'lincoln', 'raw'];
+  const toSvg = (e) => { const m = pic.getScreenCTM().inverse(); return { x: e.clientX * m.a + m.e, y: e.clientY * m.d + m.f }; };
+  let grab = null, rubbed = 0, lastP = null;
+  pic.addEventListener('dragstart', (e) => e.preventDefault());
+  pic.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); getSelection()?.removeAllRanges();
+    const p = toSvg(e);
+    if (at === 'raw') { if (camPress(p)) done('raw'); return; }
+    if (at === 'phone' || at === 'lincoln') return done(at);
+    if (at === 'erased') { const all = [...pic.querySelectorAll('.who')], who = all[clamp(Math.round((p.x - 95) / 70), 0, 3)]; all.forEach((w) => w.classList.toggle('gone', w === who)); done('erased'); return; }
+    if (!DRAG.includes(at)) return;
+    pic.setPointerCapture(e.pointerId); grab = { x: p.x, base: at === 'frame' ? cur[0] : 0 }; lastP = p; cancelAnimationFrame(anim);
+    if (at === 'ps') rub(p);
+  });
+  const burn = false;
+  function rub(p) {
+    const x = clamp(p.x, 70, 330), y = clamp(p.y, 50, 250);
+    $('paddle').setAttribute('transform', `translate(${x},${y})`);
+    if (lastP) rubbed += Math.hypot(p.x - lastP.x, p.y - lastP.y);
+    lastP = p;
+    if ($('dodged').childElementCount < 120) { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 24); c.setAttribute('class', burn ? 'dark' : 'lite'); c.setAttribute('opacity', burn ? 0.1 : 0.16); $('dodged').append(c); }
+    if (rubbed > 160) done('ps');
+  }
+  pic.addEventListener('pointermove', (e) => {
+    if (!grab) return;
+    const p = toSvg(e), dx = p.x - grab.x;
+    if (at === 'ps') return rub(p);
+    if (at === 'pyramid') { const d = clamp(dx, -96, 24); for (let i = 5; i < 9; i++) cur[5 + i * 2] = PYR[i * 2] + d; grab.d = d; draw(); }
+    if (at === 'frame') { P.frame[0] = cur[0] = clamp(grab.base + dx, 0, 250); $('k-frame').value = cur[0] / 2.5; draw(); $('hint').classList.remove('on'); if (Math.abs(dx) > 30) stepOf('frame').classList.add('done'); }
+  });
+  const drop = () => {
+    if (!grab) return;
+    if (at === 'pyramid') { if ((grab.d || 0) < -44) done('pyramid'); else go(poseOf('pyramid')); }
+    grab = null; lastP = null;
+  };
+  pic.addEventListener('pointerup', drop); pic.addEventListener('pointercancel', drop);
+  $('paddle').setAttribute('transform', 'translate(200,150)');
+
+  // 坠落：纸变黑，竖线向上掠过，触底一震；黑其实是瞳孔，镜头拉远才看出是一只眼睛
+  const fall = $('fall'), pit = $('pit'), eyeAll = $('eyeAll');
+  const seg = (p, a, b) => clamp((p - a) / (b - a));
+  let hitDone = false;
+  function film() {
+    const r = fall.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight)), st = fall.style;
+    const drop = seg(p, 0, 0.3);
+    st.setProperty('--dark', drop * drop); st.setProperty('--so', Math.sin(drop * Math.PI) * 0.9); st.setProperty('--sy', -(drop * drop) * 9000 + 'px');
+    st.setProperty('--eo', seg(p, 0.29, 0.31)); const z = seg(p, 0.34, 0.66), ez = 1 - Math.pow(1 - z, 3);
+    st.setProperty('--es', 24 - 23 * ez); st.setProperty('--gl-o', seg(p, 0.5, 0.62) * 0.9);
+    st.setProperty('--l1', Math.min(seg(p, 0.66, 0.76), 1 - seg(p, 0.93, 1)));
+    if (p >= 0.3 && !hitDone) { hitDone = true; if (!still) { pit.classList.add('hit'); setTimeout(() => pit.classList.remove('hit'), 450); } }
+    if (p < 0.2) hitDone = false;
+    return r.top < innerHeight && r.bottom > 0 && p > 0.6;
+  }
+  const blink = () => { eyeAll.classList.add('shut'); setTimeout(() => eyeAll.classList.remove('shut'), 130); };
+  setInterval(() => { if (!still && film()) blink(); }, 3700);
+  fall.addEventListener('click', blink);
+  addEventListener('pointermove', (e) => {
+    if (still) return; const r = fall.getBoundingClientRect(); if (r.top > innerHeight || r.bottom < 0) return;
+    const dx = (e.clientX / innerWidth - 0.5) * 2, dy = (e.clientY / innerHeight - 0.5) * 2;
+    for (const [id, k] of [['eIris', 26], ['ePupil', 32], ['eGlint', 30]]) $(id).setAttribute('transform', `translate(${(dx * k).toFixed(1)},${(dy * k * 0.6).toFixed(1)})`);
+  });
+  // 走到故事的尽头，页面自己往下掉：越掉越快，触底一震，停一下，镜头再自己拉远。这段时间里滚轮和手指不管用
+  const manual = still || location.hash === '#manual';
+  let auto = false, armed = true, lastY = scrollY;
+  const glide = (a, b, ms, ease, then) => { const t0 = performance.now(); const f = (t) => { const k = clamp((t - t0) / ms); scrollTo(0, a + (b - a) * ease(k)); if (k < 1) requestAnimationFrame(f); else then(); }; requestAnimationFrame(f); };
+  function plunge() {
+    auto = true; armed = false;
+    const top = fall.getBoundingClientRect().top + scrollY, len = fall.offsetHeight - innerHeight;
+    glide(scrollY, top + len * 0.302, 1050, (k) => 0.12 * k + 0.88 * k * k, () => setTimeout(() =>
+      glide(top + len * 0.302, top + len * 0.8, 3200, (k) => (1 - Math.cos(k * Math.PI)) / 2, () => { auto = false; }), 750));
+  }
+  const hold = (e) => { if (auto && e.cancelable) e.preventDefault(); };
+  addEventListener('wheel', hold, { passive: false }); addEventListener('touchmove', hold, { passive: false });
+  addEventListener('keydown', (e) => { if (auto && ['Space', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.code)) e.preventDefault(); });
+  addEventListener('scroll', () => {
+    film();
+    const top = fall.getBoundingClientRect().top, down = scrollY > lastY; lastY = scrollY;
+    if (top > innerHeight) armed = true;
+    if (!manual && armed && !auto && down && top < innerHeight * 0.45 && top > 0) plunge();
+  }, { passive: true }); film();
+
+  // 盲点：一句一句往下走，由读者自己按
+  const tSay = $('tSay'), tGo = $('tGo'), tDot = $('tDot'), tHint = $('tHint'), tZone = $('tZone');
+  const FROM = 22, TO = 97, SPEED = still ? 9 : 5.5, LAG = 0.28;
+  let tState = 0, tx = FROM, tLast = 0, tRaf = 0;
+  function speak(text, big) { tSay.classList.add('swap'); setTimeout(() => { tSay.textContent = text; tSay.classList.toggle('big', !!big); tSay.classList.remove('swap'); }, still ? 0 : 260); }
+  function sweep(t) { if (tLast) tx += ((t - tLast) / 1000) * SPEED; tLast = t; tDot.style.left = tx + '%'; if (tx >= TO) return missed(); tRaf = requestAnimationFrame(sweep); }
+  function missed() { cancelAnimationFrame(tRaf); tState = 9; tDot.hidden = true; speak('没有消失？'); tHint.textContent = '把脸凑近一点，或者退远一点。确认左眼遮好了，并且一直看着十字。'; tGo.textContent = '再来一次'; tGo.hidden = false; }
+  function next() {
+    if (tState === 0) { tState = 1; speak('伸出你的左手，遮住你的左眼。'); tGo.textContent = '遮好了'; tHint.textContent = '用右眼看。'; }
+    else if (tState === 1 || tState === 9) { tState = 2; tx = FROM; tLast = 0; tZone.hidden = true; tDot.hidden = false; tDot.style.left = tx + '%'; speak('看着它。画面上的那个点……'); tGo.textContent = '不见了'; tHint.textContent = '一直看着十字，别去看那个点。它一不见，就按。'; tRaf = requestAnimationFrame(sweep); }
+    else if (tState === 2) { cancelAnimationFrame(tRaf); tState = 3; tx = Math.max(FROM, tx - SPEED * LAG + 2); tDot.style.left = tx + '%'; speak('消失了！', true); tGo.hidden = true; tHint.textContent = '';
+      setTimeout(() => { if (tState !== 3) return; tState = 4; tZone.style.left = tx + '%'; tZone.hidden = false; speak('它还在那里。是你的大脑，把那一块补上了。'); tGo.textContent = '再来一次'; tGo.hidden = false; tHint.textContent = '两只眼都睁开，看虚线圈里。'; }, still ? 600 : 2200); }
+    else if (tState === 4) { tState = 1; next(); }
+  }
+  tGo.addEventListener('click', next);
+  $('tStage').addEventListener('click', () => { if (tState === 2) next(); });
+  addEventListener('keydown', (e) => { if (e.code !== 'Space') return; const r = $('test').getBoundingClientRect(); if (r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4) { e.preventDefault(); next(); } });
+
+  $('sheetX').addEventListener('click', () => $('sheet').close());
+  $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('sheet').close(); });
+  // 把贴着部位的字放到画上对应的位置（宽屏才这样做）
+  let pinT = 0;
+  function pins() {
+    if (!apple || !matchMedia('(min-width: 1000px)').matches) return document.querySelectorAll('.pin').forEach((el) => { el.style.left = el.style.top = ''; });
+    const m = pic.getScreenCTM(), box = document.querySelector('.card').getBoundingClientRect();
+    document.querySelectorAll('.pin').forEach((el) => { el.style.left = el.dataset.x * m.a + m.e - box.left + 'px'; el.style.top = el.dataset.y * m.d + m.f - box.top + 'px'; });
+  }
+  addEventListener('resize', () => { clearTimeout(pinT); pinT = setTimeout(pins, 100); });
+  let now = null, timer = 0, queued = false;
+  function tick() {
+    queued = false;
+    const vh = innerHeight, narrow = matchMedia('(max-width: 760px)').matches;
+    $('navLine').style.transform = `scaleX(${clamp(scrollY / (document.documentElement.scrollHeight - vh))})`;
+    const line = narrow && !apple ? $('figStage').getBoundingClientRect().bottom + vh * 0.12 : vh * 0.5;
+    let s = steps[0];
+    if (apple) spacers.forEach((sp, i) => {
+      const r = sp.getBoundingClientRect(); if (r.top < line) s = steps[i];
+      let p = (vh * 0.5 - r.top) / r.height - 0.5; if (i === 0 && p < 0) p = 0;   // 这一站走到哪了：-0.5 刚进，0 正中，0.5 要走
+      const k = clamp((Math.abs(p) - 0.27) / 0.18), o = still ? (Math.abs(p) <= 0.5 ? 1 : 0) : 1 - k * k * (3 - 2 * k);
+      steps[i].style.setProperty('--o', o.toFixed(3)); steps[i].style.setProperty('--p', still ? 0 : p.toFixed(3));
+    });
+    else for (const x of steps) if (x.getBoundingClientRect().top < line) s = x;
+    $('when').textContent = $('fall').getBoundingClientRect().top < vh * 0.6 ? '大脑' : s.dataset.year;
+    if (s === now) return;
+    now = s;
+    steps.forEach((x) => x.classList.toggle('on', x === s));
+    show(s.dataset.fig);
+    pic.style.setProperty('--px', s.dataset.side === 'l' ? '22vw' : s.dataset.side === 'r' ? '-22vw' : '0vw'); pic.style.setProperty('--pz', s.dataset.zoom || 1);
+    clearTimeout(pinT); pinT = setTimeout(pins, 760);
+    pic.classList.toggle('drag', DRAG.includes(s.dataset.fig)); pic.classList.toggle('live', TAP.includes(s.dataset.fig)); hint(s.dataset.fig);
+    clearTimeout(timer);
+    if (s.dataset.kind === 'auto' || s.dataset.fig === 'now') timer = setTimeout(() => reveal(s.dataset.fig), still ? 0 : 900);
+  }
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
+  addEventListener('scroll', ask, { passive: true });
+  addEventListener('resize', ask);
+  draw(); tick();
+})();
+</script>
+</body>
+</html>
