@@ -23,7 +23,6 @@ export type About = {
   name: string;
   lede: string;
   labels: { work: string; animations: string; why: string; contact: string };
-  takeweave: Project;
   animations: { desc: string; seasons: Season[] };
   more: Project[];
   why: { paragraphs: string[]; quote: string[] };
@@ -43,12 +42,6 @@ export const ABOUT: Record<Lang, About> = {
       animations: '新潟四季小动画',
       why: '关于我',
       contact: '联系',
-    },
-    takeweave: {
-      name: 'Takeweave',
-      href: '/takeweave',
-      desc: '完全离线运行在 Apple Silicon Mac 上的生成式人声修复。试听室里有真实的处理前后对比，也能用你自己的录音测一测。',
-      meta: '试听室 →',
     },
     animations: {
       desc: '每一季一段二十秒左右的竖屏短片，全部用网页代码画出来。点开就能播放。',
