@@ -1,5 +1,6 @@
 ---
 import { ABOUT, LANGS, type Lang } from '../i18n/about';
+import INK from '../data/ink.json';
 
 interface Props {
   lang: Lang;
@@ -7,6 +8,7 @@ interface Props {
 
 const t = ABOUT[Astro.props.lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] };
 ---
 
 <!doctype html>
@@ -25,9 +27,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="alternate" hreflang="x-default" href={new URL('/', Astro.site)} />
   </head>
   <body>
-    <main class="page">
+    <main class="page" data-lang={Astro.props.lang}>
       <div class="text">
-        <nav class="langs" aria-label={t.labels.langs}>
+        <nav class="langs" aria-label={t.labels.langs} data-anchor="langs">
           {
             LANGS.map((l) =>
               l === Astro.props.lang ? (
@@ -39,25 +41,25 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           }
         </nav>
         <header>
-          <h1>{t.name}{t.nameLocal && <span class="local">{t.nameLocal}</span>}</h1>
-          <p class="lede">{t.lede.map((l, i) => <Fragment>{i > 0 && t.htmlLang === 'en' ? ' ' : ''}<span class="nb">{l}</span></Fragment>)}</p>
+          <h1 data-anchor="name">{t.name}{t.nameLocal && <span class="local">{t.nameLocal}</span>}</h1>
+          <p class="lede" data-anchor="lede">{t.lede.map((l, i) => <Fragment>{i > 0 && t.htmlLang === 'en' ? ' ' : ''}<span class="nb" data-anchor={`lede-${i}`}>{l}</span></Fragment>)}</p>
         </header>
 
         <section>
-          <h2 class="label">{t.labels.work}</h2>
+          <h2 class="label" data-anchor="work-label">{t.labels.work}</h2>
           <ul class="work">
             {
-              t.work.map((p) => (
-                <li>
+              t.work.map((p, i) => (
+                <li data-anchor={`work-${i}`}>
                   <div class="item-head">
-                    <span class="item-name">{p.name}</span>
+                    <span class="item-name" data-anchor={`work-${i}-name`}>{p.name}</span>
                     {p.meta && <span class="item-meta">{p.meta}</span>}
                   </div>
-                  <p class="item-desc">{p.desc}</p>
+                  <p class="item-desc" data-anchor={`work-${i}-desc`}>{p.desc}</p>
                   {p.links && (
                     <p class="item-links">
-                      {p.links.map((l) => (
-                        <a href={l.href}>{l.label}</a>
+                      {p.links.map((l, j) => (
+                        <a href={l.href} data-anchor={`work-${i}-link-${j}`}>{l.label}</a>
                       ))}
                     </p>
                   )}
@@ -68,15 +70,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         </section>
 
         <section>
-          <h2 class="label">{t.labels.contact}</h2>
-          <p class="contact">
+          <h2 class="label" data-anchor="contact-label">{t.labels.contact}</h2>
+          <p class="contact" data-anchor="contact">
             {t.contact.map((l) => <a href={l.href}>{l.label}</a>)}
           </p>
-          <p class="note">{t.contactNote}</p>
+          <p class="note" data-anchor="contact-note">{t.contactNote}</p>
         </section>
       </div>
 
-      <figure class="photo">
+      <figure class="photo" data-anchor="photo">
         <a href={t.photo.href} class="photo-link">
           <img src={t.photo.src} alt={t.photo.alt} width="1086" height="1448" decoding="async" />
           <span class="glare" aria-hidden="true"></span>
@@ -87,9 +89,73 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         </a>
       </figure>
 
-      <footer class="foot">© {new Date().getFullYear()} {t.name}</footer>
+      <footer class="foot" data-anchor="foot">© {new Date().getFullYear()} {t.name}</footer>
+      <svg class="ink" aria-hidden="true"></svg>
     </main>
+    <script type="application/json" id="ink-data" set:html={JSON.stringify(ink).replace(/</g, '\\u003c')} />
     <div class="dim" aria-hidden="true"></div>
+
+    <script>
+      import { renderInk, type InkData } from '../scripts/ink';
+      const root = document.querySelector('.page') as HTMLElement;
+      const svg = root.querySelector('svg.ink') as SVGSVGElement;
+      const lang = root.dataset.lang || 'zh';
+      const data: InkData = JSON.parse(document.getElementById('ink-data')!.textContent || '{"strokes":[]}');
+      const inArtifact = typeof (window as any).claude?.use === 'function' || /claude(usercontent)?\.(ai|com)$|claudeusercontent/.test(location.hostname);
+      const drawing = new URLSearchParams(location.search).has('draw') || inArtifact || !!(window as any).__INK_DRAW__;
+
+      if (!drawing) {
+        const draw = () => renderInk(root, svg, data, true);
+        document.fonts.ready.then(draw);
+        let t = 0;
+        addEventListener('resize', () => {
+          clearTimeout(t);
+          t = window.setTimeout(() => renderInk(root, svg, data, false), 120);
+        });
+      } else {
+        import('../scripts/ink-draw').then(async ({ startDrawing }) => {
+          await document.fonts.ready;
+          // 在 claude.ai 里：存进这个 Artifact 的数据库，agent 读出来提交到仓库
+          const claude = (window as any).claude;
+          const db = claude?.use ? await Promise.race([claude.use('db'), new Promise((r) => setTimeout(() => r(null), 8000))]) : null;
+          let start = data;
+          if (db) {
+            try {
+              const snap = await (db as any).doc('ink/' + lang).get();
+              if (snap.exists) start = JSON.parse(snap.data().json);
+            } catch {}
+          }
+          startDrawing({
+            root,
+            svg,
+            data: start,
+            lang,
+            saver: db
+              ? {
+                  label: '保存',
+                  save: async (d) => {
+                    await (db as any).doc('ink/' + lang).set({ json: JSON.stringify(d), at: new Date().toISOString() });
+                    return '已保存，告诉 Claude 一声就行';
+                  },
+                }
+              : {
+                  label: '下载',
+                  save: async (d) => {
+                    const json = JSON.stringify({ [lang]: d });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+                    a.download = `ink-${lang}.json`;
+                    a.click();
+                    try {
+                      await navigator.clipboard.writeText(json);
+                    } catch {}
+                    return `已下载 ink-${lang}.json，把它发给 Claude`;
+                  },
+                },
+          });
+        });
+      }
+    </script>
 
     <script is:inline>
       // 点照片：先让字退场，再跳到肖像后期页。照片本身由跨页 View Transition 接到那边的位置。
@@ -227,8 +293,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         grid-column: 9 / span 4;
         grid-row: 1;
         align-self: start;
-        position: sticky;
-        top: 40px;
       }
       .foot {
         grid-column: 1 / -1;
@@ -468,6 +532,117 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       ::view-transition-group(portrait) {
         animation-duration: 0.9s;
         animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+      }
+
+      /* 手写批注 */
+      .page {
+        position: relative;
+      }
+      svg.ink {
+        position: absolute;
+        left: 0;
+        top: 0;
+        overflow: visible;
+        pointer-events: none;
+        z-index: 3;
+      }
+      .lit svg.ink {
+        opacity: 0.25;
+        transition: opacity 0.6s var(--ease);
+      }
+      .leaving svg.ink {
+        opacity: 0;
+        transition: opacity 0.3s var(--ease);
+      }
+      .ink-pad {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      .ink-pad[data-tool='scroll'] {
+        pointer-events: none;
+      }
+      .ink-pad[data-tool='eraser'] {
+        cursor: cell;
+      }
+      .ink-live {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+      .ink-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        z-index: 41;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        max-width: calc(100vw - 24px);
+        overflow-x: auto;
+        padding: 6px;
+        border-radius: 14px;
+        background: rgba(250, 248, 243, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 0 0 1px rgba(35, 38, 42, 0.1), 0 10px 30px rgba(35, 38, 42, 0.14);
+        font: 13px/1 var(--sans);
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .ink-bar button {
+        display: inline-grid;
+        place-items: center;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .ink-bar button:hover {
+        background: rgba(35, 38, 42, 0.06);
+      }
+      .ink-bar button[aria-pressed='true'] {
+        background: rgba(35, 38, 42, 0.12);
+      }
+      .ink-bar i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+      }
+      .ink-bar b {
+        display: block;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .ink-bar .ink-save {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .ink-bar .ink-save:hover {
+        background: #000;
+      }
+      .ink-sep {
+        width: 1px;
+        height: 20px;
+        margin: 0 4px;
+        background: rgba(35, 38, 42, 0.14);
+      }
+      .ink-layout,
+      .ink-status {
+        padding: 0 6px;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+      .ink-drawing .dim {
+        display: none;
       }
 
       .langs {

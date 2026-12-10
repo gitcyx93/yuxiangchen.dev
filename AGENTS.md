@@ -14,3 +14,11 @@ This is Chen Yuxiang's personal site. It is the public face of a private reposit
 Push to `main`. Cloudflare Pages builds through its Git integration (project `yuxiangchen-dev`). Commit messages must be plain ASCII. The GitHub Actions workflow in `.github/workflows/deploy.yml` has no secrets configured and fails on every push; it is not what deploys the site.
 
 As of 2026-12-02 the domain `yuxiangchen.dev` is still bound to a Worker named `voice-restoration-preview`, so pushes show up only at `yuxiangchen-dev.pages.dev` until the owner rebinds the domain.
+
+## Hand-drawn ink on the home page
+
+The owner draws arrows and circles on the home page himself. Strokes live in `src/data/ink.json` (one entry per language) and are drawn by `src/scripts/ink.ts`; each stroke is pinned to the nearest `data-anchor` element and shows only on the layout it was drawn on (wide or narrow, split at 760px).
+
+- Drawing page: the private Artifact https://claude.ai/artifact/D5ktrGVtsQqAXwC6QoJqHN (built by `tools/ink_artifact.py` from `dist/`). Its save button writes `ink/<lang>` into that Artifact's database as `{json, at}`. To publish his drawing: read it with `ArtifactData` (`get`, collection `ink`, doc `zh`), put the parsed object under that language in `src/data/ink.json`, build, commit.
+- Fallback: any page with `?draw` in the URL opens the same tools locally and downloads `ink-<lang>.json` on save.
+- After changing the page layout, rebuild the Artifact so the owner draws on the current layout.
