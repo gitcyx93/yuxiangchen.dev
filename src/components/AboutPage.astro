@@ -486,6 +486,17 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         opacity: 0.62;
       }
 
+      /* 触屏：文字链接只有一行字高（20 到 27px），点不准。上下各垫 10px 的点按区，用负外边距抵掉，版面不动 */
+      @media (hover: none) {
+        .item-links a,
+        .contact a,
+        .langs a {
+          display: inline-block;
+          padding-block: 10px;
+          margin-block: -10px;
+        }
+      }
+
       /* 触屏没有悬停：标题常显在照片上，不变暗 */
       @media (hover: none) {
         .photo figcaption {
