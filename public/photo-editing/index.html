@@ -221,7 +221,11 @@ button.main, .brain button.main, button[aria-pressed="true"], .brain button[aria
 .apple .step h2 { font-size: clamp(1.75rem, min(5vw, 8vh), 5.75rem); line-height: 1.1; letter-spacing: -0.01em; margin-top: 0.6rem; }
 .apple .step:first-child h2 { font-size: clamp(2rem, min(6vw, 9.5vh), 7rem); }
 .apple .ask { transition: opacity var(--dur-slow) var(--ease); }
-.apple .q { margin-top: 0; font-size: clamp(1rem, min(1.6vw, 2.7vh), 1.625rem); color: var(--ink); }
+/* 审查 2026-12-13（I-18）：金字塔一站的画放大了 1.25 倍，虚线框伸到画的下面，把这句提示划穿了。这一站的字往下让 */
+.apple .step[data-fig="pyramid"] .bot { padding-top: calc(clamp(1rem, 3vh, 2rem) + 8.5vh); }
+/* 审查 2026-12-13：结尾的几条链接在手机上只有 19px 高，点不准 */
+p.label a { display: inline-block; padding-block: 0.7em; }
+.apple .q { text-wrap: balance; margin-top: 0; font-size: clamp(1rem, min(1.6vw, 2.7vh), 1.625rem); color: var(--ink); }
 .apple .step .acts { justify-content: center; }
 .apple .reveal { margin-top: 0; text-wrap: balance; font-size: clamp(1.125rem, min(2.1vw, 3.5vh), 3rem); line-height: 1.32; transform: translateY(12px); transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
 .apple .step.done .reveal { transform: none; }
