@@ -1,0 +1,606 @@
+{
+  "schemaVersion": 1,
+  "file": "landuse100.png",
+  "year": 2021,
+  "width": 2160,
+  "height": 2280,
+  "rows": 2280,
+  "columns": 2160,
+  "west": 137.55,
+  "east": 140.25,
+  "north": 38.6,
+  "south": 36.7,
+  "cellLon": 0.00125,
+  "cellLat": 0.0008333333333333334,
+  "exactCellDegrees": {
+    "longitude": "1/800",
+    "latitude": "1/1200"
+  },
+  "crs": "EPSG:6668",
+  "datum": "JGD2011",
+  "coordinateOrder": "longitude, latitude",
+  "png": {
+    "mode": "L",
+    "bitDepth": 8,
+    "sha256": "409ca324256d944adfb2246af4b9de348d10978f2ecf018d79abd6ec49561b16"
+  },
+  "pixelSemantics": {
+    "extent": "outer pixel edges, not centers",
+    "origin": "northwest",
+    "columnDirection": "east",
+    "rowDirection": "south",
+    "centerFormula": "[west+(col+0.5)/800, north-(row+0.5)/1200]",
+    "resampling": "none; integer-aligned source mesh copy",
+    "nominalResolution": "100m; angular cells, not exact 100m x 100m"
+  },
+  "classes": {
+    "0": {
+      "name": "县外 / 海",
+      "sourceCodes": [
+        "1500"
+      ]
+    },
+    "1": {
+      "name": "田",
+      "sourceCodes": [
+        "0100"
+      ]
+    },
+    "2": {
+      "name": "其他农地",
+      "sourceCodes": [
+        "0200"
+      ]
+    },
+    "3": {
+      "name": "森林",
+      "sourceCodes": [
+        "0500"
+      ]
+    },
+    "4": {
+      "name": "荒地",
+      "sourceCodes": [
+        "0600"
+      ]
+    },
+    "5": {
+      "name": "建物用地",
+      "sourceCodes": [
+        "0700"
+      ]
+    },
+    "6": {
+      "name": "道路",
+      "sourceCodes": [
+        "0901"
+      ]
+    },
+    "7": {
+      "name": "铁路",
+      "sourceCodes": [
+        "0902"
+      ]
+    },
+    "8": {
+      "name": "其他用地",
+      "sourceCodes": [
+        "1000"
+      ]
+    },
+    "9": {
+      "name": "河川、湖沼",
+      "sourceCodes": [
+        "1100"
+      ]
+    },
+    "10": {
+      "name": "海滨",
+      "sourceCodes": [
+        "1400"
+      ]
+    },
+    "11": {
+      "name": "高尔夫球场",
+      "sourceCodes": [
+        "1600"
+      ]
+    }
+  },
+  "mask": {
+    "file": "outline.json",
+    "sha256": "aead1a27868985a7f3c2fdba347db1291b9090cbf5e9cd897d43e39a7bc5b49c",
+    "rule": "pixel center intersects make_valid polygon (including boundary)",
+    "limitations": "Existing simplified 2024 outline (~65m); not cadastral or exact coast. No reprojection of existing longitude/latitude outline.",
+    "regions": {
+      "main": {
+        "originalValidity": "Self-intersection[139.457052493558 38.3839134343894]",
+        "repair": "shapely.make_valid (linework)",
+        "bounds": [
+          137.63499,
+          36.73656,
+          139.8999,
+          38.55358
+        ],
+        "centerPixels": 1145764,
+        "classCounts": {
+          "0": 377,
+          "1": 178289,
+          "2": 23497,
+          "3": 796569,
+          "4": 17397,
+          "5": 73583,
+          "6": 3281,
+          "7": 2048,
+          "8": 15856,
+          "9": 31778,
+          "10": 875,
+          "11": 2214
+        },
+        "sourceCodeCounts": {
+          "100": 178289,
+          "200": 23497,
+          "500": 796569,
+          "600": 17397,
+          "700": 73583,
+          "901": 3281,
+          "902": 2048,
+          "1000": 15856,
+          "1100": 31778,
+          "1400": 875,
+          "1500": 377,
+          "1600": 2214
+        },
+        "missingOrUnclassified": 0
+      },
+      "sado": {
+        "originalValidity": "Self-intersection[138.480221367428 37.9093696038643]",
+        "repair": "shapely.make_valid (linework)",
+        "bounds": [
+          138.20377,
+          37.80239,
+          138.57456,
+          38.33222
+        ],
+        "centerPixels": 84269,
+        "classCounts": {
+          "0": 197,
+          "1": 10729,
+          "2": 2052,
+          "3": 65950,
+          "4": 615,
+          "5": 3071,
+          "6": 9,
+          "8": 500,
+          "9": 1010,
+          "10": 95,
+          "11": 41
+        },
+        "sourceCodeCounts": {
+          "100": 10729,
+          "200": 2052,
+          "500": 65950,
+          "600": 615,
+          "700": 3071,
+          "901": 9,
+          "1000": 500,
+          "1100": 1010,
+          "1400": 95,
+          "1500": 197,
+          "1600": 41
+        },
+        "missingOrUnclassified": 0
+      },
+      "awa": {
+        "originalValidity": "Valid Geometry",
+        "repair": "shapely.make_valid (linework)",
+        "bounds": [
+          139.21385,
+          38.43598,
+          139.26459,
+          38.49134
+        ],
+        "centerPixels": 968,
+        "classCounts": {
+          "0": 22,
+          "2": 27,
+          "3": 838,
+          "4": 57,
+          "5": 15,
+          "8": 3,
+          "10": 6
+        },
+        "sourceCodeCounts": {
+          "200": 27,
+          "500": 838,
+          "600": 57,
+          "700": 15,
+          "1000": 3,
+          "1400": 6,
+          "1500": 22
+        },
+        "missingOrUnclassified": 0
+      },
+      "aizu": {
+        "originalValidity": "Valid Geometry",
+        "repair": "shapely.make_valid (linework)",
+        "bounds": [
+          139.54604,
+          37.3,
+          140.0039,
+          37.74
+        ],
+        "centerPixels": 134131,
+        "classCounts": {
+          "1": 26125,
+          "2": 6695,
+          "3": 86645,
+          "4": 833,
+          "5": 8194,
+          "6": 344,
+          "7": 335,
+          "8": 967,
+          "9": 3963,
+          "11": 30
+        },
+        "sourceCodeCounts": {
+          "100": 26125,
+          "200": 6695,
+          "500": 86645,
+          "600": 833,
+          "700": 8194,
+          "901": 344,
+          "902": 335,
+          "1000": 967,
+          "1100": 3963,
+          "1600": 30
+        },
+        "missingOrUnclassified": 0
+      }
+    }
+  },
+  "audit": {
+    "classCounts": {
+      "0": 3560264,
+      "1": 215143,
+      "2": 32271,
+      "3": 950002,
+      "4": 18902,
+      "5": 84863,
+      "6": 3634,
+      "7": 2383,
+      "8": 17326,
+      "9": 36751,
+      "10": 976,
+      "11": 2285
+    },
+    "countyPixels": 1365132,
+    "outsidePixels": 3559668,
+    "countySea1500Pixels": 596,
+    "countyMissingTilePixels": 0,
+    "countyUnclassified0000Pixels": 0,
+    "outsideMissingTilePixels": 555200,
+    "outsideUnclassified0000Pixels": 1356000,
+    "outsideSea1500Pixels": 368536,
+    "outsideClassifiedNonSeaPixels": 1279932,
+    "unknownSourceCodes": [],
+    "missingPolicy": "fail on any county missing/0000 or any unknown code",
+    "old1kmPaddyPixels": 659,
+    "newPaddyPixels": 215143
+  },
+  "source": {
+    "title": "国土数値情報 土地利用細分メッシュ L03-b 2021",
+    "publisher": "国土交通省",
+    "page": "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html",
+    "tiles": [
+      {
+        "tile": "5537",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5537-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:06:48+00:00",
+        "bytes": 13400641,
+        "sha256": "a8613c1ffed0b4c3fd00bb133e0f91105580c6fee08dac3ad92314e444955179",
+        "lastModified": "Wed, 24 May 2023 00:51:14 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 260000,
+          "0100": 33879,
+          "0200": 3154,
+          "0500": 181972,
+          "0600": 6283,
+          "0700": 23008,
+          "0901": 1347,
+          "0902": 899,
+          "1000": 5149,
+          "1100": 6319,
+          "1400": 273,
+          "1500": 117309,
+          "1600": 408
+        },
+        "maxSampledGeometryErrorDegrees": 3.33422178755427e-10,
+        "dbfRecordsChecked": 380000,
+        "geometryBoundsSamplesChecked": 383,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5538",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5538-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:06:52+00:00",
+        "bytes": 21926179,
+        "sha256": "0d3601b09b8ce3bec395a874f44e6e7e4fac6189dad0c8774986f2c929771f0b",
+        "lastModified": "Fri, 02 Jun 2023 03:04:47 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 20000,
+          "0100": 68405,
+          "0200": 21968,
+          "0500": 427762,
+          "0600": 10884,
+          "0700": 28157,
+          "0901": 1328,
+          "0902": 889,
+          "1000": 8527,
+          "1100": 12971,
+          "1400": 157,
+          "1500": 37832,
+          "1600": 1120
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 620000,
+        "geometryBoundsSamplesChecked": 623,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5539",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5539-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T04:34:54+00:00",
+        "bytes": 22454658,
+        "sha256": "7acccdb977523bc04a38911d80301ef8d11ce786025d2570b4f2be2d59d18385",
+        "lastModified": "Fri, 02 Jun 2023 03:04:47 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0100": 27996,
+          "0200": 12466,
+          "0500": 557444,
+          "0600": 9177,
+          "0700": 13332,
+          "0901": 438,
+          "0902": 407,
+          "1000": 4367,
+          "1100": 12930,
+          "1600": 1443
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 640000,
+        "geometryBoundsSamplesChecked": 643,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5637",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5637-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:07:02+00:00",
+        "bytes": 2844698,
+        "sha256": "663a8bb4685634e24a704e986e8d75018b68deaf003ef10fa20c191d119127b7",
+        "lastModified": "Wed, 24 May 2023 00:51:14 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 560000,
+          "0100": 4370,
+          "0200": 2419,
+          "0500": 34220,
+          "0600": 278,
+          "0700": 1470,
+          "0901": 1,
+          "1000": 252,
+          "1100": 366,
+          "1400": 66,
+          "1500": 36558
+        },
+        "maxSampledGeometryErrorDegrees": 3.33422178755427e-10,
+        "dbfRecordsChecked": 80000,
+        "geometryBoundsSamplesChecked": 82,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5638",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5638-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:07:04+00:00",
+        "bytes": 10620571,
+        "sha256": "b37e8f96fafcf6e9fdf7fa95e9dee195514838b2039ac37b4e6ad40bb124773d",
+        "lastModified": "Fri, 02 Jun 2023 03:04:48 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 340000,
+          "0100": 55629,
+          "0200": 7315,
+          "0500": 78644,
+          "0600": 1213,
+          "0700": 23982,
+          "0901": 992,
+          "0902": 626,
+          "1000": 3783,
+          "1100": 6925,
+          "1400": 445,
+          "1500": 119978,
+          "1600": 468
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 300000,
+        "geometryBoundsSamplesChecked": 302,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5639",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5639-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T04:34:40+00:00",
+        "bytes": 22535937,
+        "sha256": "9a2596dcaf2f5cf4507333be1c8268a836091bc29c8444ee50fb37ba4ce424b3",
+        "lastModified": "Fri, 02 Jun 2023 03:04:48 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0100": 78407,
+          "0200": 14382,
+          "0500": 469673,
+          "0600": 9471,
+          "0700": 32965,
+          "0901": 1368,
+          "0902": 840,
+          "1000": 6203,
+          "1100": 16228,
+          "1400": 96,
+          "1500": 9595,
+          "1600": 772
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 640000,
+        "geometryBoundsSamplesChecked": 643,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5640",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5640-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T04:34:47+00:00",
+        "bytes": 22692169,
+        "sha256": "c2354af3fab24b9e9e6de8cffd9fbc3c08b34bcbd17001a790f8bca9499c7264",
+        "lastModified": "Thu, 29 Feb 2024 06:47:31 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0100": 71943,
+          "0200": 50702,
+          "0500": 424478,
+          "0600": 5387,
+          "0700": 36827,
+          "0901": 1987,
+          "0902": 1153,
+          "1000": 11988,
+          "1100": 22341,
+          "1400": 92,
+          "1500": 12419,
+          "1600": 683
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 640000,
+        "geometryBoundsSamplesChecked": 643,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5737",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5737-jgd2011_GML.zip",
+        "httpStatus": 404,
+        "checkedAt": "2026-11-13T05:07:17+00:00",
+        "listedOnOfficialPage": false,
+        "outlineIntersects": {
+          "main": false,
+          "sado": false,
+          "awa": false,
+          "aizu": false
+        }
+      },
+      {
+        "tile": "5738",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5738-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:07:18+00:00",
+        "bytes": 5260089,
+        "sha256": "d3f429be4d5a54cc247b83cb3a0f985605ca3b20788fa483cc637851bb51af2e",
+        "lastModified": "Fri, 02 Jun 2023 03:04:48 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 490000,
+          "0100": 7105,
+          "0200": 509,
+          "0500": 42325,
+          "0600": 420,
+          "0700": 2039,
+          "0901": 6,
+          "1000": 322,
+          "1100": 746,
+          "1400": 76,
+          "1500": 96446,
+          "1600": 6
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 150000,
+        "geometryBoundsSamplesChecked": 152,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      },
+      {
+        "tile": "5739",
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/data/L03-b/L03-b-21/L03-b-21_5739-jgd2011_GML.zip",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:07:21+00:00",
+        "bytes": 15059983,
+        "sha256": "12a1a55e38c9a60a2b64c07ad5b98152c443cd264c0e52dda72a2ff731dd242c",
+        "lastModified": "Fri, 02 Jun 2023 03:04:48 GMT",
+        "listedOnOfficialPage": true,
+        "sourceCodeCounts": {
+          "0000": 210000,
+          "0100": 22453,
+          "0200": 5374,
+          "0500": 303335,
+          "0600": 2530,
+          "0700": 6458,
+          "0901": 142,
+          "0902": 301,
+          "1000": 1733,
+          "1100": 5988,
+          "1400": 283,
+          "1500": 81098,
+          "1600": 305
+        },
+        "maxSampledGeometryErrorDegrees": 2.842170943040401e-14,
+        "dbfRecordsChecked": 430000,
+        "geometryBoundsSamplesChecked": 433,
+        "prj": "GEOGCS[\"GCS_JGD_2011\",DATUM[\"D_JGD_2011\",SPHEROID[\"GRS_1980\",6378137.0,298.257222101]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]",
+        "gmlSrsName": "JGD2011/(B,L)"
+      }
+    ],
+    "documents": {
+      "source": {
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b-2021.html",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:06:42+00:00",
+        "bytes": 2636625,
+        "sha256": "be663236b0ad16dd31ed34a7f12780e413e34133f06eb76e2045bacc1f131448",
+        "lastModified": null
+      },
+      "agreement": {
+        "url": "https://nlftp.mlit.go.jp/ksj/other/agreement.html",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:06:45+00:00",
+        "bytes": 27978,
+        "sha256": "624761688336bf1eb5cf25180f35b00cc03f2effab87714ab333252affa6a357",
+        "lastModified": null
+      },
+      "codes": {
+        "url": "https://nlftp.mlit.go.jp/ksj/gml/codelist/LandUseCd-09.html",
+        "httpStatus": 200,
+        "checkedAt": "2026-11-13T05:06:46+00:00",
+        "bytes": 3055,
+        "sha256": "80aef1e13a25fff28e8f738a31255d17ba0c6a220a74375b6d8c0cab1ca90e8e",
+        "lastModified": null
+      }
+    },
+    "license": "Dataset page: CC BY 4.0; site terms: PDL1.0 effective 2026-03-23",
+    "licenseUrls": [
+      "https://nlftp.mlit.go.jp/ksj/other/agreement.html",
+      "https://creativecommons.org/licenses/by/4.0/",
+      "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0"
+    ],
+    "processing": "本项目从官方数据裁切、分类映射、按现有县轮廓掩膜；非官方原始成果。"
+  }
+}

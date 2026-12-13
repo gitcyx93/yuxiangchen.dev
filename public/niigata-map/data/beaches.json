@@ -1,0 +1,173 @@
+[
+  {
+    "id": "sekiyahama",
+    "name": {
+      "zh": "关屋浜海水浴场",
+      "en": "Sekiyahama Beach",
+      "ja": "関屋浜海水浴場"
+    },
+    "at": [
+      139.005,
+      37.917
+    ],
+    "len": 0.7,
+    "info": {
+      "zh": "靠近新潟市中心、西海岸公园和水族馆，适合沿海散步。",
+      "en": "Close to central Niigata, Nishikaigan Park and the aquarium; also popular for seaside walks.",
+      "ja": "新潟市街地に近く、西海岸公園や水族館にも立ち寄りやすい浜です。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_5630.html"
+  },
+  {
+    "id": "kakudahama",
+    "name": {
+      "zh": "角田浜海水浴场",
+      "en": "Kakudahama Beach",
+      "ja": "角田浜海水浴場"
+    },
+    "at": [
+      138.832,
+      37.772
+    ],
+    "len": 0.35,
+    "info": {
+      "zh": "角田岬的白色灯塔和角田山，是这片海滩醒目的地标。",
+      "en": "The white lighthouse on Kakuda Cape and nearby Mt. Kakuda mark this beach.",
+      "ja": "角田岬の白い灯台と角田山が目印。夕日の眺めも楽しめます。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_7443.html"
+  },
+  {
+    "id": "teradomari-chuo",
+    "name": {
+      "zh": "寺泊中央海水浴场",
+      "en": "Teradomari Chuo Beach",
+      "ja": "寺泊中央海水浴場"
+    },
+    "at": [
+      138.77,
+      37.645
+    ],
+    "len": 0.45,
+    "info": {
+      "zh": "海水较浅，离寺泊鱼市场通很近，可结合海鲜市场游览。",
+      "en": "A gently sloping beach close to Teradomari's fish market street.",
+      "ja": "遠浅の砂浜。寺泊の魚の市場通りにも近く、買い物も楽しめます。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_5850.html"
+  },
+  {
+    "id": "kashiwazaki-chuo",
+    "name": {
+      "zh": "柏崎中央海水浴场",
+      "en": "Kashiwazaki Chuo Beach",
+      "ja": "柏崎中央海水浴場"
+    },
+    "at": [
+      138.553,
+      37.367
+    ],
+    "len": 0.45,
+    "info": {
+      "zh": "靠近柏崎市中心及港町海滨公园，交通相对方便。",
+      "en": "Close to central Kashiwazaki and Minatomachi Seaside Park.",
+      "ja": "柏崎市街地に近く、みなとまち海浜公園にも隣接する浜です。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_6068.html"
+  },
+  {
+    "id": "kujiranami",
+    "name": {
+      "zh": "鲸波海水浴场",
+      "en": "Kujiranami Beach",
+      "ja": "鯨波海水浴場"
+    },
+    "at": [
+      138.595,
+      37.345
+    ],
+    "len": 0.4,
+    "info": {
+      "zh": "入选“日本海滨百选”，拥有沙滩与岩礁景观；附近有鲸波站。",
+      "en": "A scenic sand-and-rock beach selected among Japan's top 100 shores, near Kujiranami Station.",
+      "ja": "「日本の渚百選」に選ばれた砂浜と岩場の海岸。鯨波駅の近くです。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_6066.html"
+  },
+  {
+    "id": "unohama",
+    "name": {
+      "zh": "鹈之滨海水浴场",
+      "en": "Unohama Beach",
+      "ja": "鵜の浜海水浴場"
+    },
+    "at": [
+      138.325,
+      37.225
+    ],
+    "len": 0.6,
+    "info": {
+      "zh": "附近是鹈之滨温泉乡，能欣赏日本海日落。",
+      "en": "Beside the Unohama hot-spring area, with sunset views over the Sea of Japan.",
+      "ja": "鵜の浜温泉に近く、日本海に沈む夕日が見られます。"
+    },
+    "source": "https://joetsukankonavi.jp/spot/detail.php?id=59"
+  },
+  {
+    "id": "tanihama",
+    "name": {
+      "zh": "谷滨海水浴场",
+      "en": "Tanihama Beach",
+      "ja": "たにはま海水浴場"
+    },
+    "at": [
+      138.165,
+      37.155
+    ],
+    "len": 0.4,
+    "info": {
+      "zh": "水质优良，靠近越后心动铁道谷滨站，适合铁路出游。",
+      "en": "Known for clear water, a short walk from Tanihama Station on the Nihonkai Hisui Line.",
+      "ja": "水質の良さで知られ、日本海ひすいライン谷浜駅から徒歩圏内です。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_8492.html"
+  },
+  {
+    "id": "senami-onsen",
+    "name": {
+      "zh": "濑波温泉海水浴场",
+      "en": "Senami Onsen Beach",
+      "ja": "瀬波温泉海水浴場"
+    },
+    "at": [
+      139.45,
+      38.23
+    ],
+    "len": 0.55,
+    "info": {
+      "zh": "海滩紧邻濑波温泉街，适合将海边散步和温泉安排在一起。",
+      "en": "A long beach immediately beside the Senami Onsen hot-spring district.",
+      "ja": "瀬波温泉街のすぐそばに広がる長い砂浜。夕景でも知られます。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_7191.html"
+  },
+  {
+    "id": "sawata",
+    "name": {
+      "zh": "佐和田海水浴场",
+      "en": "Sawata Beach",
+      "ja": "佐和田海水浴場"
+    },
+    "at": [
+      138.36,
+      38
+    ],
+    "len": 0.45,
+    "info": {
+      "zh": "位于佐渡真野湾，附近有商店街及“あめやの桟桥”。",
+      "en": "A gently sloping beach on Sado's Mano Bay, near Kawaharada shopping street and Ameya Pier.",
+      "ja": "佐渡・真野湾の遠浅の浜。河原田商店街や「あめやの桟橋」が近くにあります。"
+    },
+    "source": "https://niigata-kankou.or.jp/spot/detail_8850.html"
+  }
+]

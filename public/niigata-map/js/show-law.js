@@ -1,0 +1,167 @@
+// What is drawn, and in which form. One place, beside js/scale-law.js (how big). The reasons, the sources and the
+// rules that cannot be written as numbers are in docs/map-rules.md: look up the part you need.
+//
+// Three rules serve every kind of thing. Each is asked per thing, from where the camera stands, so a low view that
+// holds near ground and far ground at once draws each part in the form that suits it:
+//   1. Form follows the size on screen, in CSS pixels: a thing too small to read steps down a form.
+//   2. Each kind has one fixed order, the most spread-out first. What is shown from afar is always among what is
+//      shown closer, so the things you steer by stay put while you zoom.
+//   3. Where things are drawn over each other on screen, the later one in that order steps back.
+// A kind that needs something else gets its own line in the tables below, not a rule of its own elsewhere.
+import { smooth } from './scale-law.js';
+
+// ---------- what each drawn thing is ----------
+// One name for the kind of a thing, however and whenever it was built (instanced, merged, baked, one mesh or a group):
+// userData.kind, set with markKind on the object, or on its material where one material draws every thing of the kind.
+// Anything that treats a kind alike (an animation, a season effect, a check) asks kindOf / ofKind, never a name, a
+// material or the file that built it. What a kind shares is when and how (the timings and curves below); each form of
+// it still has its own drawing. A kind is added here when something first needs to ask for it.
+export const KINDS = Object.freeze(['tree', 'field', 'house', 'road']);
+export function markKind(target, kind) {
+  if (!KINDS.includes(kind)) throw new RangeError(`Unknown kind: ${kind}`);
+  target.userData.kind = kind; return target;
+}
+// The kind of a drawn object: its own, else its material's, else that of the group it is in.
+export function kindOf(object) {
+  for (let o = object; o; o = o.parent) {
+    const kind = o.userData?.kind ?? [o.material].flat().find(m => m?.userData?.kind)?.userData.kind;
+    if (kind) return kind;
+  }
+  return null;
+}
+// Every drawn mesh of a kind under root (a scene or a group).
+export function ofKind(root, kind) {
+  const found = []; root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine) && kindOf(o) === kind) found.push(o); });
+  return found;
+}
+
+// ---------- rule 1: form by size on screen ----------
+// focal: the screen's height in CSS pixels over 2·tan(half the field of view); depth: how far in front of the camera.
+export const pixelsOf = (size, depth, focal) => size * focal / Math.max(.01, depth);
+// [gone below, fully there above]. Measured minimums for screen maps (Ledermann 2022, TU Wien): a mark needs about
+// 0.5 mm to be seen as a mark (3 px) and 1.25 mm plus a quarter to be recognised for what it is (10 px). Detail inside
+// a thing needs each part to be a mark of its own; this map's trees and city details were already tuned to 15–25 px.
+export const PIXELS = Object.freeze({ mark: [2, 4], shape: [8, 12], detail: [16, 24] });
+export const formShown = (pixels, [gone, full]) => smooth(pixels, gone, full);
+// A house is about this wide. Below a mark's size houses are not drawn one by one: the town's ground colour stands for them.
+export const HOUSE_SIZE = .104;
+// That colour, where the houses are not drawn: the streets' own mixed with the roofs' (the mean of the four roof
+// colours in houses.js), three parts roofs to one of street, so a town from afar is one patch that stands out from the fields.
+export const TOWN_ROOFS = 0x85605c, TOWN_ROOF_SHARE = .75;
+// A mountain tree is about this tall. Below a mark's size trees are not drawn one by one: the ground's wood colour, lit
+// by the slope it lies on, stands for them. Between every tree and none, the woods are fewer, larger trees
+// (scale-law.js treeTypify): of the trees, one in treeTypify^TREE_THINNING is kept. At 2 the crowns would cover as much
+// ground as before, one mass of larger grains; at 4 the kept trees come to stand apart (about a tree's height and a
+// quarter between them at the largest), single trees on the wood colour, as woods are drawn on an illustrated map.
+export const TREE_SIZE = .11, TREE_THINNING = 6;
+export const treeKeptShare = typify => Math.pow(typify, -TREE_THINNING);
+// Which ones: each tree has a fixed lot (0..1, from its own tone), so those kept from afar are among those kept closer.
+export const TREE_LOT = 37.31;
+export const treeLot = tone => { const n = tone * TREE_LOT; return n - Math.floor(n); };
+// How much of the ground the drawn crowns still cover, of what all the trees covered.
+export const treeCover = typify => treeKeptShare(typify) * typify * typify;
+// What rides on a line is drawn once the line itself is wide enough to be a railway and not a line on a map.
+export const ridersShown = linePixels => formShown(linePixels, PIXELS.shape);
+
+// ---------- rule 2: one fixed order ----------
+// The order: the given first ones, then always the one farthest from all those before it, so any number of them is
+// spread over the map and empty parts fill first. Points are { x, z }; returns each point's rank.
+export function spreadRanks(points, first = []) {
+  const rank = new Array(points.length).fill(-1), nearest = points.map(() => Infinity); let n = 0;
+  const take = i => { rank[i] = n++; points.forEach((p, j) => { nearest[j] = Math.min(nearest[j], Math.hypot(p.x - points[i].x, p.z - points[i].z)); }); };
+  first.forEach(take);
+  while (n < points.length) { let best = -1; points.forEach((_, j) => { if (rank[j] < 0 && (best < 0 || nearest[j] > nearest[best])) best = j; }); take(best); }
+  return rank;
+}
+
+// ---------- rule 3: room on screen ----------
+// Each thing is { rank, x, y, radius (all on screen), crowded (last answer), pinned (the selected one), away (not in view) }.
+// Centres closer than `hide` of the two radii together are too close; a thing returns once there is `show` of it.
+export const CROWDING = Object.freeze({ hide: .45, show: .52 });
+export function crowdedOut(things) {
+  const rank = t => t.pinned ? -1 : t.rank;
+  const order = things.map((_, i) => i).filter(i => !things[i].away).sort((a, b) => rank(things[a]) - rank(things[b]) || a - b), kept = [], out = new Set();
+  for (const i of order) {
+    const t = things[i], room = t.crowded ? CROWDING.show : CROWDING.hide;
+    if (!t.pinned && kept.some(q => Math.hypot(t.x - q.x, t.y - q.y) < room * (t.radius + q.radius))) out.add(i); else kept.push(t);
+  }
+  return out;
+}
+// A place may still carry a reachable limit of its own in data/spots.json (showWithin).
+export const REACH = 85; // the farthest zoom level of the map (render-policy.js VIEW.maxDistance)
+// What a destination is known by is seen from everywhere. Every other sight comes in at WITHIN.sight, where the view
+// holds about one destination: from afar the map shows where to go, close up what is there.
+export function spotVisibleUntil(spot) {
+  if (spot.signature) return Infinity;
+  const requested = Number(spot.showWithin), own = Number.isFinite(requested) && requested > 0 && requested <= REACH ? requested : Infinity;
+  return Math.min(own, WITHIN.sight);
+}
+
+// The three Niigata city symbols change between their two arrangements (scale-law.js CITY_GROUP) in one step: grouped
+// once the fold weight passes foldAbove (zoom about 15 on the way out), apart again below unfoldBelow (about 12.5 on
+// the way in: early, well before the city fills the view; user 11-10).
+export const CITY_GROUP_SWITCH = Object.freeze({ foldAbove: .88, unfoldBelow: .75 });
+// ---------- room between places (displacement) ----------
+// Two places closer than their models are wide cannot both be drawn where they are. The lesser one is moved straight
+// away from the other, once, when the map is built, until both fit at the distance where sights are looked at; what a
+// destination is known by and what is fixed to the ground never move. A place keeps to the land and to its side of a
+// river, and moves no further than the room it needs: one that still does not fit steps back as before (rule 3).
+// room: the gap between two centres as a share of their two full radii together (docs/map-rules.md, section 5).
+export const PLACE_ROOM = .26;
+// ---------- a place's flag ----------
+// The flag stands in for the model while the model is too small to say what it is, and steps back as the model takes
+// over. Asked per place, from the model's height on screen (rule 1), so every distance and every tilt gets what suits
+// it and no bands of zoom are needed:
+//   flag  icon and name     the model is smaller than the flag's own icon would be: the icon tells what it is
+//   name  the name alone    the model is larger than the icon: a picture of it beside it says nothing more
+//   none  nothing           the model fills a good part of the view: it is what you are looking at, and it is tapped
+// [back to the earlier form below, on to the next form above], in CSS pixels, so a place at the edge does not flicker.
+export const FLAG_FORMS = Object.freeze({ name: [44, 54], none: [240, 280] }); // none: about a third of the view's height
+export function flagForm(pixels, previous = 'flag') {
+  if (pixels > FLAG_FORMS.none[previous === 'none' ? 0 : 1]) return 'none';
+  return pixels > FLAG_FORMS.name[previous === 'flag' ? 1 : 0] ? 'name' : 'flag';
+}
+// From beyond WITHIN.sight a destination's flag carries the destination's name: from afar the question is which part
+// of the prefecture to go to, close up which place.
+// A place's model is drawn larger than life from afar and stands over the houses around it then. Houses are built up
+// to the model's own size up close; whichever of them the model covers at this zoom level are not drawn. The model's
+// footprint is this share of its selection ring (the ring is spotRadius·.85, the footprint spotRadius·.5: world.js).
+export const PLACE_FOOTPRINT_OF_RING = .5 / .85, PLACE_HOLES = 40;
+
+// ---------- the kinds still shown by zoom level ----------
+// [starts to show, fully shown]; a single number is a plain limit. These move to rules 1 and 2 kind by kind.
+export const WITHIN = Object.freeze({
+  // lines on the ground
+  railTrunk: [70, 45], railBranch: [45, 28], hubStation: [45, 30], railBridgeTrunk: 60, railBridgeBranch: 40,
+  expressway: [72, 38], nationalRoad: [43, 23], localRoad: [16, 9], roadLegacy: [38, 24],
+  roadMarkings: [34, 19], roadFurniture: 34,
+  // things standing on the map
+  landmark: 70, sight: 26, lighthouse: 60, crane: 70, harbour: 60, fishingBoat: 60,
+  houses: 40, closeLayer: 8, beach: 22, houseShadow: 70, riverStones: 28, fieldTiles: 60,
+  // names
+  stationNameTrunk: 40, stationNameLocal: 13, placeInfo: 1, regionTag: [95, 28], cityName: 155, cityNameLean: 100,
+});
+// The same model in two forms, crossfading: the plain one from afar, the fuller one closer.
+export const MODEL_FORMS = Object.freeze({ plainBeyond: 26, fullWithin: 32 });
+// How many of the shore pines and groves stand (details.js, the 'woods' tier): all of them up close, a fifth from afar.
+export const woodsDetail = z => .2 + .8 * (1 - smooth(z, 30, 75));
+// The pale ridges between paddies melt into the paddies from afar.
+export const paddyRidgeMelt = z => .5 * smooth(z, 25, 70);
+// The rice in the wind (summer and autumn): where a gust bends the stalks over they show their paler side, so bands of
+// light travel downwind across the plain's rice colour (ground.js) and the paddies drawn on it (fields.js), as one
+// (season-blend.js windSway). light: how much lighter and darker, at a gale.
+export const RICE_WAVE = Object.freeze({ light: .18 });
+// Up close the rice stands up (the full-detail form of rule 1; fields.js): rows of plants with a height, seedlings in the
+// water in spring, full in summer, gold in autumn, gone under the snow; they lean with the same wind. within: the zoom
+// level they are drawn inside (as close as the houses' own details); tall: a full plant, in map units (a fifth of a
+// house); rows: plants to a map unit; layers: how many slices the height is drawn in; lean: how far the tips go over
+// in a gale, of the height.
+export const RICE_PLANTS = Object.freeze({ within: 9, tall: .03, rows: 62, layers: 8, lean: .9 });
+// Clouds clear away as you come down to the ground.
+export const cloudsShown = z => smooth(z, 9, 16);
+// Around a mountain attraction: its road, its facilities and its small things come in at these distances to the site.
+export const SITE_DETAIL = Object.freeze({ road: [14.2, 11], small: [11.5, 9], facilities: [13.2, 9.6] });
+export const siteDetailShown = (distance, stage = 'facilities') => { const [far, near] = SITE_DETAIL[stage] || SITE_DETAIL.facilities; return 1 - smooth(distance, near, far); };
+// A place with a close-up of its own unfolds between its near distance and this one, unless its pack says otherwise.
+export const AREA_FAR = 20;
+export const shown = (z, [far, near]) => 1 - smooth(z, near, far);

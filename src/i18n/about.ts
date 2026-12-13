@@ -59,7 +59,8 @@ export const ABOUT: Record<Lang, About> = {
     photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, caption: '这张照片是怎么修的' },
     labels: { work: '在做的', contact: '联系', langs: '语言' },
     work: [
-      { name: 'iOS / Mac 应用', desc: '【占位：应用名和一句话，等主人补】' },
+      // TODO（主人补）：应用名和一句话。没补之前这一行只显示名字
+      { name: 'iOS / Mac 应用', desc: '' },
       {
         name: '新潟四季小动画',
         desc: '每季一段竖屏短片，用网页代码画的。',
@@ -87,7 +88,7 @@ export const ABOUT: Record<Lang, About> = {
     photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, caption: 'How this photo was retouched' },
     labels: { work: 'Now', contact: 'Contact', langs: 'Language' },
     work: [
-      { name: 'iOS / Mac apps', desc: '[Placeholder: app name and one line, to be filled in]' },
+      { name: 'iOS / Mac apps', desc: '' },
       {
         name: 'Niigata in four seasons',
         desc: 'One short vertical film per season, drawn in web code.',
@@ -116,7 +117,7 @@ export const ABOUT: Record<Lang, About> = {
     photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, caption: 'この写真の仕上げ方' },
     labels: { work: 'いま作っているもの', contact: '連絡先', langs: '言語' },
     work: [
-      { name: 'iOS / Mac アプリ', desc: '【仮：アプリ名とひとこと。本人が記入】' },
+      { name: 'iOS / Mac アプリ', desc: '' },
       {
         name: '新潟 四季のミニアニメ',
         desc: '季節ごとに一本、縦型のショート。ウェブのコードで描いています。',

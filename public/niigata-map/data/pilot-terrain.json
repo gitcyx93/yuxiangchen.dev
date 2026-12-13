@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "bounds": [
+    138.95,
+    140.0,
+    37.8,
+    38.6
+  ],
+  "width": 2048,
+  "height": 2048,
+  "texelMetres": [
+    44.85,
+    43.48
+  ],
+  "origin": "north-west",
+  "texels": "cell-centred",
+  "source": "国土地理院 DEM10B 標高タイルを加工して作成",
+  "sourceUrl": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/{x}/{y}.png",
+  "sourceGridMetres": 10,
+  "sourceVerticalStdDevMetres": 5,
+  "zoom": 14,
+  "sourceTileCount": 2550,
+  "missingTileCount": 901,
+  "validPilotFraction": 0.632042,
+  "elevationRangeMetres": [
+    -5.0,
+    2120.5
+  ],
+  "normalChannels": [
+    "fine dH/east",
+    "fine dH/south",
+    "medium dH/east",
+    "medium dH/south"
+  ],
+  "normalDecode": "(channel * 255 - 128) / 127 * gradientScale",
+  "fineGradientScale": 0.55,
+  "mediumGradientScale": 0.9,
+  "featureChannels": [
+    "local D8 flow / concavity",
+    "ridge convexity",
+    "slope 27..53 degrees",
+    "horizon visibility"
+  ],
+  "filterMetres": [
+    35,
+    120,
+    650
+  ],
+  "geometry": "unchanged; shading only",
+  "outputs": {
+    "normal": {
+      "file": "pilot-terrain-normal.png",
+      "sha256": "b74bec1811c480065ddeb804465785d965fdf242b37f861a4bb2b29e850c743c",
+      "bytes": 5813062
+    },
+    "features": {
+      "file": "pilot-terrain-features.png",
+      "sha256": "5780e9319d9d2a569e61b3a8c0592ae200c28d1613c57e290d5f692d56a2486a",
+      "bytes": 4588349
+    }
+  },
+  "tileManifestSha256": "06449a4f7975f527c0706c13df2fac602c44fac42a15de9dd8034caf67fff351",
+  "terms": "https://maps.gsi.go.jp/development/ichiran.html#dem",
+  "build": "python3 tools/build_pilot_terrain.py --offline --size 2048"
+}

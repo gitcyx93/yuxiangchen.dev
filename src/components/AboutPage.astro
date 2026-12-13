@@ -55,7 +55,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
                     <span class="item-name" data-anchor={`work-${i}-name`}>{p.name}</span>
                     {p.meta && <span class="item-meta">{p.meta}</span>}
                   </div>
-                  <p class="item-desc" data-anchor={`work-${i}-desc`}>{p.desc}</p>
+                  {p.desc && <p class="item-desc" data-anchor={`work-${i}-desc`}>{p.desc}</p>}
                   {p.links && (
                     <p class="item-links">
                       {p.links.map((l, j) => (

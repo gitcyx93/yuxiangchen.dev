@@ -1,0 +1,450 @@
+[
+  {
+    "file": "village_minka_a_lod0.glb",
+    "asset": "village_minka_a",
+    "label": "村落 A",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "village_minka_a_lod1.glb",
+    "asset": "village_minka_a",
+    "label": "村落 A",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "village_minka_b_lod0.glb",
+    "asset": "village_minka_b",
+    "label": "村落 B",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "village_minka_b_lod1.glb",
+    "asset": "village_minka_b",
+    "label": "村落 B",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "village_minka_c_lod0.glb",
+    "asset": "village_minka_c",
+    "label": "村落 C",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "village_minka_c_lod1.glb",
+    "asset": "village_minka_c",
+    "label": "村落 C",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "block_machiya_a_lod0.glb",
+    "asset": "block_machiya_a",
+    "label": "街区 A",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "block_machiya_a_lod1.glb",
+    "asset": "block_machiya_a",
+    "label": "街区 A",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "block_machiya_b_lod0.glb",
+    "asset": "block_machiya_b",
+    "label": "街区 B",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "block_machiya_b_lod1.glb",
+    "asset": "block_machiya_b",
+    "label": "街区 B",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "house_minka_a_lod0.glb",
+    "asset": "house_minka_a",
+    "label": "农家",
+    "lod": 0,
+    "cap": 300
+  },
+  {
+    "file": "house_minka_a_lod1.glb",
+    "asset": "house_minka_a",
+    "label": "农家",
+    "lod": 1,
+    "cap": 300
+  },
+  {
+    "file": "house_home_a_lod0.glb",
+    "asset": "house_home_a",
+    "label": "民宅",
+    "lod": 0,
+    "cap": 300
+  },
+  {
+    "file": "house_home_a_lod1.glb",
+    "asset": "house_home_a",
+    "label": "民宅",
+    "lod": 1,
+    "cap": 300
+  },
+  {
+    "file": "house_machiya_a_lod0.glb",
+    "asset": "house_machiya_a",
+    "label": "町家",
+    "lod": 0,
+    "cap": 300
+  },
+  {
+    "file": "house_machiya_a_lod1.glb",
+    "asset": "house_machiya_a",
+    "label": "町家",
+    "lod": 1,
+    "cap": 300
+  },
+  {
+    "file": "house_shed_a_lod0.glb",
+    "asset": "house_shed_a",
+    "label": "铁皮小屋",
+    "lod": 0,
+    "cap": 300
+  },
+  {
+    "file": "house_shed_a_lod1.glb",
+    "asset": "house_shed_a",
+    "label": "铁皮小屋",
+    "lod": 1,
+    "cap": 300
+  },
+  {
+    "file": "tree_cedar_a_lod0.glb",
+    "asset": "tree_cedar_a",
+    "label": "杉 A",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cedar_a_lod1.glb",
+    "asset": "tree_cedar_a",
+    "label": "杉 A",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_cedar_b_lod0.glb",
+    "asset": "tree_cedar_b",
+    "label": "杉 B",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cedar_b_lod1.glb",
+    "asset": "tree_cedar_b",
+    "label": "杉 B",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_cedar_c_lod0.glb",
+    "asset": "tree_cedar_c",
+    "label": "杉 C",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cedar_c_lod1.glb",
+    "asset": "tree_cedar_c",
+    "label": "杉 C",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_a_lod0.glb",
+    "asset": "tree_beech_a",
+    "label": "阔叶 A",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_a_lod1.glb",
+    "asset": "tree_beech_a",
+    "label": "阔叶 A",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_b_lod0.glb",
+    "asset": "tree_beech_b",
+    "label": "阔叶 B",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_b_lod1.glb",
+    "asset": "tree_beech_b",
+    "label": "阔叶 B",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_c_lod0.glb",
+    "asset": "tree_beech_c",
+    "label": "阔叶 C",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_beech_c_lod1.glb",
+    "asset": "tree_beech_c",
+    "label": "阔叶 C",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_a_lod0.glb",
+    "asset": "tree_pine_a",
+    "label": "黑松 A",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_a_lod1.glb",
+    "asset": "tree_pine_a",
+    "label": "黑松 A",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_b_lod0.glb",
+    "asset": "tree_pine_b",
+    "label": "黑松 B",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_b_lod1.glb",
+    "asset": "tree_pine_b",
+    "label": "黑松 B",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_c_lod0.glb",
+    "asset": "tree_pine_c",
+    "label": "黑松 C",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_pine_c_lod1.glb",
+    "asset": "tree_pine_c",
+    "label": "黑松 C",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_a_lod0.glb",
+    "asset": "tree_bamboo_a",
+    "label": "竹丛 A",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_a_lod1.glb",
+    "asset": "tree_bamboo_a",
+    "label": "竹丛 A",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_b_lod0.glb",
+    "asset": "tree_bamboo_b",
+    "label": "竹丛 B",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_b_lod1.glb",
+    "asset": "tree_bamboo_b",
+    "label": "竹丛 B",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_c_lod0.glb",
+    "asset": "tree_bamboo_c",
+    "label": "竹丛 C",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_bamboo_c_lod1.glb",
+    "asset": "tree_bamboo_c",
+    "label": "竹丛 C",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_a_lod0.glb",
+    "asset": "tree_cherry_a",
+    "label": "樱 A",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_a_lod1.glb",
+    "asset": "tree_cherry_a",
+    "label": "樱 A",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_b_lod0.glb",
+    "asset": "tree_cherry_b",
+    "label": "樱 B",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_b_lod1.glb",
+    "asset": "tree_cherry_b",
+    "label": "樱 B",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_c_lod0.glb",
+    "asset": "tree_cherry_c",
+    "label": "樱 C",
+    "lod": 0,
+    "cap": 150
+  },
+  {
+    "file": "tree_cherry_c_lod1.glb",
+    "asset": "tree_cherry_c",
+    "label": "樱 C",
+    "lod": 1,
+    "cap": 150
+  },
+  {
+    "file": "scene_hasa_a_lod0.glb",
+    "asset": "scene_hasa_a",
+    "label": "稻架树",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "scene_hasa_a_lod1.glb",
+    "asset": "scene_hasa_a",
+    "label": "稻架树",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "scene_shrine_a_lod0.glb",
+    "asset": "scene_shrine_a",
+    "label": "神社鸟居林",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "scene_shrine_a_lod1.glb",
+    "asset": "scene_shrine_a",
+    "label": "神社鸟居林",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "scene_harbor_a_lod0.glb",
+    "asset": "scene_harbor_a",
+    "label": "小渔港",
+    "lod": 0,
+    "cap": 1500
+  },
+  {
+    "file": "scene_harbor_a_lod1.glb",
+    "asset": "scene_harbor_a",
+    "label": "小渔港",
+    "lod": 1,
+    "cap": 1500
+  },
+  {
+    "file": "landmark_yahiko_a_lod0.glb",
+    "asset": "landmark_yahiko_a",
+    "label": "弥彦神社",
+    "lod": 0,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_yahiko_a_lod1.glb",
+    "asset": "landmark_yahiko_a",
+    "label": "弥彦神社",
+    "lod": 1,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_sado_a_lod0.glb",
+    "asset": "landmark_sado_a",
+    "label": "佐渡金山",
+    "lod": 0,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_sado_a_lod1.glb",
+    "asset": "landmark_sado_a",
+    "label": "佐渡金山",
+    "lod": 1,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_kiyotsu_a_lod0.glb",
+    "asset": "landmark_kiyotsu_a",
+    "label": "清津峡隧道",
+    "lod": 0,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_kiyotsu_a_lod1.glb",
+    "asset": "landmark_kiyotsu_a",
+    "label": "清津峡隧道",
+    "lod": 1,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_naeba_a_lod0.glb",
+    "asset": "landmark_naeba_a",
+    "label": "苗场",
+    "lod": 0,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_naeba_a_lod1.glb",
+    "asset": "landmark_naeba_a",
+    "label": "苗场",
+    "lod": 1,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_gala_a_lod0.glb",
+    "asset": "landmark_gala_a",
+    "label": "GALA 汤泽",
+    "lod": 0,
+    "cap": 5000
+  },
+  {
+    "file": "landmark_gala_a_lod1.glb",
+    "asset": "landmark_gala_a",
+    "label": "GALA 汤泽",
+    "lod": 1,
+    "cap": 5000
+  }
+]

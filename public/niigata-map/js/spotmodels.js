@@ -1,0 +1,926 @@
+// Every flag stands on a little model of the place itself — terraces for Hoshitoge, a castle for Takada —
+// sized for emphasis, not to scale. Each model's parts are merged by material so 30 models stay cheap to draw;
+// only the moving bits (steam, boats, swans, gondolas, a dolphin) stay separate.
+import * as THREE from 'three';
+import { TREE, natureTreeMaterial } from './trees.js';
+import { PLACE_ROOM, spotVisibleUntil, crowdedOut, spreadRanks, PLACE_FOOTPRINT_OF_RING, PLACE_HOLES } from './show-law.js';
+import { CITY_VIEW_UNIFORMS } from './city-view.js';
+import { seasonPalette, SEASON_KEYS } from './season-blend.js';
+import { extraModels } from './spotmodels-extra.js';
+import { sightModels } from './sight-models.js';
+import { createSightNear, sightNearWeight, sightFormFades, SIGHT_NEAR } from './sight-near.js';
+import { buildScenicLandscape } from './landscape-models.js';
+import { buildArrivalSite } from './arrival-models.js';
+import { placeViewState } from './place-view.js';
+import { areaLandmarkScale } from './areas/visibility.js';
+import { siteDetailFade } from './terrain-sites.js';
+import { spotGrow, sightGrow, SPOT_GROW_MIN, SPOT_GROW_MAX, siteEmphasis, overviewWeight } from './scale-law.js';
+import { addSiteContext } from './site-context.js';
+import { CELL, W100, WATER100_GLSL, runningWaterAt, across } from './water-map.js';
+import { takeGround, restoreGround, groundOnMap, realWaterShare, writeSiteWater, layPatches, partSD, partBounds, SITE_GROUND, SITE_GROUND_ENABLED } from './site-ground.js';
+import { eventOn } from './place-form.js';
+import { pilotScale } from './mountain.js';
+import { kitParts, KIT, KIT_LANDMARK } from './kit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { scene, camera, P, K, KX, C0, SURF, rnd, tmat, lonOf, latOf } from './scene.js';
+import { SPOTS, anchorOf } from './data.js';
+import { S } from './state.js';
+import { heightAt, heightAtXZ } from './relief.js';
+import { setFade, riseFromGround } from './fade.js';
+import { FADE, toward, stagedEntry, stageStep, riseHeight, riseVeil } from './motion-law.js';
+import { CITY_ENABLED, citySpotGrow, fittedScale } from './city-layout.js';
+import { CITY_VIEW, cityProportionWeight } from './city-view.js';
+import { CITY_LANDMARK, cityLandmarkOrigin } from './city-landmark.js';
+import { topMat, riverMat, modelRiverMat, coveMat, poolMat, mtnMat, treeMats, padMats, sakuraMat, TIER_SCALE, spotRadius, onLand, nearRiver, railDistance } from './world.js';
+import { getRoadPaths, getLanePaths } from './roads.js';
+import { onTransport } from './transport.js';
+
+export const swans = new THREE.Group();
+const anims = []; // {o, kind, ...}
+
+// ---------- materials ----------
+const mats = {};
+const M = (c, o = {}) => mats[c + JSON.stringify(o)] || (mats[c + JSON.stringify(o)] = new THREE.MeshStandardMaterial({ color: c, roughness: .8, flatShading: true, ...o }));
+const WOOD = 0x8a5a3b, DARK = 0x5b3e2b, TILE = 0x46525e, WHITE = 0xf6f1e7, RED = 0xe0383b, ROCK = 0x9a8a78, CONC = 0xd8d4cb, SAND = 0xf0dcae;
+// ski runs and snow-country roofs follow the season: white in winter
+const pisteMat = tmat(0x9fd07a, { flatShading: true }), snowRoof = tmat(TILE, { flatShading: true });
+const PISTE = { spring: 0xd9f0c4, summer: 0xc4e6a4, autumn: 0xeedfae, winter: 0xffffff }, ROOF = { winter: 0xf4f7fa };
+seasonPalette(pisteMat, SEASON_KEYS.map(k => PISTE[k]));
+seasonPalette(snowRoof, SEASON_KEYS.map(k => ROOF[k] || TILE));
+const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false });
+const glow = c => new THREE.MeshBasicMaterial({ color: c });
+
+// the close-up form of every model (sight-near.js): relief on what the builders make, a far and a near form of what they mark
+const NEARKIT = createSightNear({ lawnColour: topMat.color });
+
+// ---------- building blocks (y = 0 is the ground; sizes in map units) ----------
+function add(g, geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
+const box = (g, w, h, d, mat, x = 0, y = 0, z = 0) => add(g, new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z);
+const cyl = (g, rt, rb, h, mat, x = 0, y = 0, z = 0, seg = 10) => add(g, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y + h / 2, z);
+const cone = (g, r, h, mat, x = 0, y = 0, z = 0, seg = 6) => add(g, new THREE.ConeGeometry(r, h, seg), mat, x, y + h / 2, z);
+const ball = (g, r, mat, x = 0, y = 0, z = 0, seg = 10) => add(g, new THREE.SphereGeometry(r, seg, Math.max(6, seg * .7 | 0)), mat, x, y, z);
+const disc = (g, r, mat, x = 0, y = .05, z = 0, sx = 1, sz = 1) => { const m = add(g, new THREE.CircleGeometry(r, 32), mat, x, y, z); m.rotation.x = -Math.PI / 2; m.scale.set(sx, sz, 1); return m; };
+function prism(pts, depth) { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2); g.userData.profile = pts; return g; } // (profile: sight-near.js reads a pitched one as a roof)
+// a house with a pitched roof; ry turns it
+function house(g, { w = .5, d = .4, h = .32, wall = WHITE, roof = TILE, rh = .22, x = 0, z = 0, ry = 0, y = 0 } = {}) {
+  const hs = new THREE.Group(); hs.position.set(x, y, z); hs.rotation.y = ry; g.add(hs);
+  box(hs, w, h, d, typeof wall === 'number' ? M(wall) : wall);
+  const e = Math.min(.06, w * .14), r = new THREE.Mesh(prism([[-w / 2 - e, 0], [w / 2 + e, 0], [0, rh]], d + e * 2), typeof roof === 'number' ? M(roof) : roof); r.position.y = h; hs.add(r);
+  return hs;
+}
+// stacked hipped roofs, like a castle keep or pagoda
+function hipRoof(g, w, d, h, mat, y) { const r = add(g, new THREE.ConeGeometry(.72, h, 4), mat, 0, y + h / 2, 0); r.rotation.y = Math.PI / 4; r.scale.set(w, 1, d); return r; }
+function tree(g, x, z, s = 1, mat = treeMats[(rnd() * 2) | 0]) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.cedar,NEARKIT.far(leaf));NEARKIT.conifer(g,.2*s,.72*s,0,x,0,z,leaf);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
+function roundTree(g, x, z, s = 1, mat = treeMats[0], trunk = WOOD) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.broad,NEARKIT.far(leaf));NEARKIT.tree(g,x,z,s*1.3,0,leaf);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
+function person(g, x, z, c = 0x2b8fd6, y = 0) { const p = new THREE.Group(); p.position.set(x, y, z); g.add(p); cyl(p, .05, .07, .16, M(c), 0, 0, 0, 6); ball(p, .05, M(0xf2d0b4), 0, .21, 0, 6); return p; }
+function steam(g, x, y, z, n = 3) {
+  for (let i = 0; i < n; i++) { const m = add(g, new THREE.SphereGeometry(.12, 7, 5), steamMat.clone(), x, y, z); m.userData.anim = true; anims.push({ o: m, kind: 'steam', y, ph: i / n }); }
+}
+function crab(g, x, y, z, s = 1) {
+  const c = new THREE.Group(); c.position.set(x, y, z); c.scale.setScalar(s); g.add(c); const red = M(0xd8402f);
+  ball(c, .25, red, 0, .12, 0).scale.set(1.3, .45, 1);
+  [-1, 1].forEach(sd => {
+    for (let i = 0; i < 3; i++) { const l = add(c, new THREE.CylinderGeometry(.025, .02, .34, 5), red, sd * .3, .06, (i - 1) * .14); l.rotation.z = sd * 1.1; }
+    ball(c, .08, red, sd * .2, .2, .28, 7); cone(c, .05, .12, red, sd * .22, .26, .36, 5).rotation.x = Math.PI / 2;
+    ball(c, .035, M(0x222222), sd * .08, .26, .2, 5);
+  });
+}
+function stall(g, x, z, c1, c2) { box(g, .42, .22, .32, M(WOOD), x, 0, z); [c1, c2, c1].forEach((c, i) => { const a = box(g, .14, .03, .4, M(c), x - .14 + i * .14, .38, z + .05); a.rotation.x = -.35; }); cyl(g, .015, .015, .38, M(DARK), x - .19, 0, z + .2, 4); cyl(g, .015, .015, .38, M(DARK), x + .19, 0, z + .2, 4); }
+// ---------- the models ----------
+const BUILD = {
+  yahiko(g) { // Yahiko shrine, kept low so it sits at the foot of the mountain instead of towering over it: a broad
+    // worship hall with a green copper roof and the main hall behind it, and in front a vermilion torii about as tall
+    // as the hall, on a stone approach between two lanterns, cedars either side (models-v2, 11-05)
+    const STONE = 0xb9b2a6, CEDAR = 0x2f5d3a;
+    box(g, 1.25, .05, 1.25, M(0xd9d2c3), 0, 0, -.05);                                             // the gravel court
+    box(g, .2, .02, .6, M(STONE), 0, .05, .35);                                                    // the stone approach
+    house(g, { w: .62, d: .36, h: .2, wall: 0x9a6a45, roof: 0x5f9c8a, z: -.62, y: .05, rh: .2 });    // main hall behind
+    house(g, { w: 1, d: .52, h: .24, wall: 0x9a6a45, roof: 0x5f9c8a, z: -.22, y: .05, rh: .3 });     // the worship hall
+    box(g, .5, .16, .04, M(0xf2ede4), 0, .07, .05);                                                // its open white front
+    const t = new THREE.Group(); t.position.set(0, .05, .5); g.add(t);                             // the torii
+    [-.25, .25].forEach(x => cyl(t, .035, .04, .58, M(RED), x, 0, 0, 8));
+    box(t, .74, .06, .09, M(RED), 0, .56, 0); box(t, .6, .04, .06, M(RED), 0, .44, 0); box(t, .82, .03, .11, M(0x2b2b2b), 0, .62, 0);
+    [-.2, .2].forEach(x => { cyl(g, .03, .04, .12, M(STONE), x, .05, .2, 6); box(g, .08, .05, .08, M(STONE), x, .17, .2); });
+    [[-.62, -.5], [.62, -.45], [-.55, .1], [.6, .15]].forEach(([x, z], i) => { cone(g, .13, .55 + (i % 2) * .1, NEARKIT.far(M(CEDAR)), x, .05, z, 7); NEARKIT.conifer(g, .15, .55 + (i % 2) * .1, CEDAR, x, .05, z); });
+    NEARKIT.add(t, K => { // the torii up close: black feet, wedges, the tablet, the cap's lifted ends
+      for (const x of [-.25, .25]) { K.cyl(.044, .05, .07, x, 0, 0, 0x2b2b2b, 8); K.box(.024, .055, .1, x, .425, 0, 0xa82f24); }
+      for (const sx of [-1, 1]) K.box(.1, .03, .11, sx * .45, .632, 0, 0x2b2b2b, 0, 0, sx * .26);
+      K.box(.085, .11, .024, 0, .455, .04, 0x3b3632); K.box(.06, .085, .028, 0, .4675, .04, 0xc69a55);
+    });
+    NEARKIT.add(g, K => { for (const x of [-.2, .2]) { K.box(.1, .02, .1, x, .05, .2, 0x8d877b); K.cyl(.005, .075, .05, x, .22, .2, 0x8d877b, 4); } });
+    return .75;
+  },
+  gala(g) {
+    box(g, 2.2, .05, .45, M(0xc4bfb5), 0, 0, .75);                                                    // platform
+    const tr = add(g, new THREE.CapsuleGeometry(.09, 1.7, 4, 10), M(0xf4f1e6, { roughness: .4 }), 0, .15, .62); tr.rotation.z = Math.PI / 2; // the train
+    box(g, 1.8, .03, .19, M(0x4f9fd8), 0, .21, .62); box(g, 1.8, .015, .191, M(0xb06a3a), 0, .18, .62);
+    box(g, 1.9, .5, .55, M(0xf4f6f7), 0, 0, .05); box(g, 1.91, .14, .56, M(0x5f7d96, { roughness: .3 }), 0, .26, .05); // the hall
+    add(g, new THREE.CylinderGeometry(.4, .4, 1.95, 16, 1, false, 0, Math.PI), M(0x3f8ccf), 0, .5, .05).rotation.z = Math.PI / 2; // its barrel roof
+    return 1.4;
+  },
+  naeba(g) {
+    [[-.35, -.1, 1.35, .55], [.3, -.15, 1.05, .45], [-.95, .1, .85, .4], [.05, .45, .6, .7]].forEach(([x, z, h, w]) => {
+      box(g, w, h, .34, M(0xf6f3ec), x, 0, z); for (let k = 1; k < h / .12; k++) box(g, w + .01, .02, .35, M(0x8fa3b4), x, k * .12, z);
+      box(g, w + .02, .04, .36, M(0x5f6b78), x, h, z);
+    });
+    return 1.6;
+  },
+  murakami(g) { // Murakami, the salmon town: dark machiya with black lattice fronts and rows of salted salmon under the
+    // eaves, and on the Miomote river beside them the old weir that steers the salmon into the traps (11-06)
+    [-.7, -.05, .6].forEach((x, i) => {
+      house(g, { w: .58, d: .5, h: .42, wall: 0x5b3e2b, roof: 0x3d4650, x, z: -.25, ry: (i - 1) * .04 });
+      for (let k = 0; k < 6; k++) box(g, .012, .3, .01, M(0x2b2b2b), x - .2 + k * .08, .06, .01);           // the lattice
+      box(g, .5, .02, .08, M(DARK), x, .36, .05);                                                            // the pole under the eaves
+      for (let k = 0; k < 5; k++) { const f = add(g, new THREE.CapsuleGeometry(.022, .14, 3, 6), M(0xe2694b), x - .2 + k * .1, .26, .06); f.rotation.z = (k % 2 - .5) * .1; } // salmon
+    });
+    add(g, new THREE.PlaneGeometry(2.4, .55), modelRiverMat, 0, .03, .75).rotation.x = -Math.PI / 2;     // the river
+    for (let i = 0; i < 14; i++) cyl(g, .015, .015, .16, M(0x8a6a48), -1.05 + i * .16, 0, .7 + (i % 2) * .03, 4); // the weir's stakes
+    box(g, 2.2, .02, .03, M(0x8a6a48), 0, .13, .72);
+    return 1;
+  },
+  tsukioka(g) { // the famous emerald-green hot spring, with a ryokan and steam
+    cyl(g, .62, .66, .08, M(0x9a948a), 0, 0, .25, 18); disc(g, .55, M(0x2fd6a8, { roughness: .15, emissive: 0x0a6b55, flatShading: false }), 0, .09, .25);
+    house(g, { w: 1.2, d: .5, h: .55, wall: 0xf0e6d2, roof: 0x4a3f3a, z: -.55, rh: .25 }); box(g, 1.2, .03, .52, M(DARK), 0, .27, -.55);
+    steam(g, -.1, .2, .25); steam(g, .2, .2, .2, 2);
+    // a second inn across the lane, and paper lanterns along the way to the spring (11-06)
+    house(g, { w: .6, d: .45, h: .48, wall: 0xe9dcc4, roof: 0x4a3f3a, x: .85, z: .2, rh: .24, ry: -.4 });
+    for (let i = 0; i < 4; i++) { cyl(g, .012, .012, .3, M(DARK), -.9 + i * .1, 0, .65 - i * .22, 4); const l = ball(g, .045, M(0xfff1c4, { emissive: 0xffc96a, emissiveIntensity: .6 }), -.9 + i * .1, .32, .65 - i * .22, 6); l.scale.y = 1.4; }
+    return 1.1;
+  },
+  tera(g) { // Teradomari's fish street: a row of seafood shops under striped awnings with their catch laid out on ice,
+    // shoppers in front, a giant crab sign on the market roof and fishing boats tied up behind (11-06)
+    house(g, { w: 1.9, d: .5, h: .42, wall: 0xf3ead8, roof: 0x5a6672, z: -.3, rh: .18 }); crab(g, 0, .6, -.3, .7);
+    const AWN = [[RED, WHITE], [0x2b8fd6, WHITE], [RED, WHITE], [0x2fa84f, WHITE]];
+    AWN.forEach(([a, b], i) => {
+      const x = -.72 + i * .48; stall(g, x, .2, a, b);
+      box(g, .36, .04, .2, M(0xdff3f8, { roughness: .2 }), x, .22, .3);                                    // ice
+      for (let k = 0; k < 4; k++) { const f = add(g, new THREE.CapsuleGeometry(.02, .09, 3, 6), M([0x9aa6b2, 0xe2694b, 0xd8402f, 0x9aa6b2][k]), x - .12 + k * .08, .27, .3); f.rotation.x = Math.PI / 2; }
+    });
+    for (let i = 0; i < 5; i++) person(g, -.8 + i * .4 + (rnd() - .5) * .1, .62 + (i % 2) * .1, [0xff5a5f, 0x2b8fd6, 0xffd23f, 0x3c9a5a, 0x8b5cf6][i]);
+    [[-.6, -.95], [.4, -.95]].forEach(([x, z], i) => { box(g, .2, .1, .5, M(0xf6f6f3), x, 0, z); box(g, .15, .12, .16, M(i ? RED : 0x2b8fd6), x, .1, z - .08); });
+    return 1.15;
+  },
+  nagaoka(g) { // The launch site uses the map's continuous Shinano, not a second rectangular river.
+    // Keep the fireworks landmark; remove the water box that cut across land and the railway.
+    for (let i = 0; i < 5; i++) cyl(g, .04, .05, .18, NEARKIT.far(M(0x444444)), -.6 + i * .3, 0, -.45, 6);
+    // Up close the launch tubes are what they are: a rack of banded steel mortars in a timber frame on a bed of
+    // gravel, sandbags at its feet. (As five bare dark cylinders they read as the piers of a missing bridge.)
+    NEARKIT.add(g, K => {
+      K = K.at(0, 0, 0, 0, .72); const steel = new THREE.Color(0x8792a0), timber = 0x8a6a48;
+      K.box(.86, .012, .26, 0, 0, 0, 0xcfc8b6); for (const z of [-.07, .07]) for (const y of [.028, .085]) K.box(.8, .016, .016, 0, y, z, timber);
+      for (let i = 0; i <= 5; i++) for (const z of [-.07, .07]) K.box(.018, .105, .018, -.39 + i * .156, 0, z, timber);
+      for (let i = 0; i < 5; i++) { const x = -.312 + i * .156, lean = (i - 2) * .06;
+        K.cyl(.03, .034, .13, x, .012, 0, steel.clone().multiplyScalar(.92 + K.rnd() * .14), 10, 0, -lean);
+        for (const y of [.045, .1]) K.cyl(.037, .037, .01, x + lean * (y - .077), y, 0, 0x5d6670, 10, 0, -lean);
+        K.cyl(.025, .025, .004, x + lean * .07, .142, 0, 0x2a2e33, 10, 0, -lean); }
+      for (const [x, z, a] of [[-.42, .11, .3], [-.25, .12, -.2], [.1, .115, .1], [.36, .11, -.3], [.43, -.1, .4], [-.1, -.12, 0]]) K.blob(.036, x, .016, z, 0xc9b78f, .45, a, 1.5);
+    }, 0, 0, -.45);
+    const b = new THREE.Group(); b.position.set(0, 2.1, -.2); b.userData.anim = true; g.add(b); anims.push({ o: b, kind: 'burst', of: 'nagaoka' });
+    const C = [0xffd23f, 0xff5a5f, 0x8b5cf6, 0x38bdf8, 0xff9f1c];
+    for (let i = 0; i < 16; i++) {
+      const dir = new THREE.Vector3(Math.cos(i * 2.4) * Math.sin(i * .7 + 1), Math.cos(i * .7 + 1) * .8, Math.sin(i * 2.4) * Math.sin(i * .7 + 1)).normalize();
+      const r = add(b, new THREE.CylinderGeometry(.015, .015, .45, 4), glow(C[i % 5])); r.position.copy(dir).multiplyScalar(.3); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      ball(b, .05, glow(C[i % 5]), dir.x * .55, dir.y * .55, dir.z * .55, 5);
+    }
+    ball(b, .08, glow(0xffffff), 0, 0, 0, 6);
+    return 2.7;
+  },
+  // Echigo-Yuzawa Station (user 11-14, where the guest trip begins): the Shinkansen on its viaduct under a long platform
+  // roof, an E7 at each side of it; the station hall at the foot of the viaduct with its glass front and the plaza where
+  // the guests are met; the Joetsu Line's little train at ground level; behind, the snowy ski slope and the hot-spring
+  // inns with their steam.
+  yuzawa(g) {
+    const viaduct = M(CONC), roof = M(0x8f9ca8, { roughness: .5 }), glass = M(0x9fd2ea, { roughness: .15, metalness: .2 });
+    for (let x = -.8; x <= .81; x += .4) box(g, .07, .3, .4, viaduct, x, 0, .3);                 // the piers
+    box(g, 1.85, .07, .5, viaduct, 0, .3, .3);                                                   // the deck
+    const shell = add(g, new THREE.CylinderGeometry(.55, .55, 1.15, 16, 1, true, Math.PI / 2 - .62, 1.24), roof, 0, .08, .3);
+    shell.rotation.z = Math.PI / 2; shell.material.side = THREE.DoubleSide;                      // a shallow arched canopy, the trains' noses out
+    [.14, .46].forEach((z, i) => {                                                                // an E7 each side
+      const t = add(g, new THREE.CapsuleGeometry(.075, 1.05, 4, 8), M(0xf4f1e6, { roughness: .4 }), i ? .12 : -.1, .45, z); t.rotation.z = Math.PI / 2;
+      box(g, 1.05, .035, .155, M(0x4f9fd8), i ? .12 : -.1, .48, z); box(g, 1.05, .012, .156, M(0xb06a3a), i ? .12 : -.1, .455, z);
+    });
+    box(g, .9, .26, .32, M(0xeef0f0), .1, 0, -.12); box(g, .6, .16, .02, glass, .1, .05, -.285);  // the hall and its glass front
+    box(g, .94, .03, .36, M(0x5d6a76), .1, .26, -.12);
+    box(g, .22, .06, .02, M(0x2d6fb5), .1, .2, -.29);                                             // the station's blue sign
+    box(g, 1.2, .012, .32, M(0xc9c4ba), .1, 0, -.48);                                             // the plaza
+    const bus = box(g, .26, .09, .09, M(0x2fa36b), -.25, .012, -.5); box(g, .26, .025, .092, M(0xffffff), -.25, .06, -.5); void bus;
+    box(g, .11, .055, .06, M(0x2c2c2c), .42, .012, -.52); person(g, .2, -.44, 0xff9f1c, .012); person(g, .27, -.42, 0x3b82f6, .012);
+    box(g, 1.9, .01, .05, M(0x6b6158), 0, 0, .72);                                                // the Joetsu Line at ground level
+    const ltd = add(g, new THREE.CapsuleGeometry(.05, .34, 3, 6), M(0xf2f2ec), .45, .07, .72); ltd.rotation.z = Math.PI / 2;
+    box(g, .34, .02, .102, M(0x2f8f4e), .45, .07, .72);                                           // its green band
+    const slope = add(g, new THREE.ConeGeometry(.9, .75, 5), M(0xf4f6f8, { flatShading: true }), -.55, 0, -1.15); slope.position.y = .37;
+    box(g, .02, .5, .02, M(0x5b3e2b), -.35, .1, -.95).rotation.z = .55;                          // a ski lift's line
+    house(g, { w: .4, d: .32, h: .3, roof: snowRoof, x: .55, z: -.95, rh: .26 }); house(g, { w: .44, d: .34, h: .36, wall: 0xe9dcc4, roof: snowRoof, x: .95, z: -.75, rh: .26, ry: .2 });
+    steam(g, .75, .45, -.95, 2);
+    return 1;
+  },
+  takada(g) { // the three-tier castle keep with its moat ringed by cherry trees — one of Japan's big three night-time cherry blossom spots
+    add(g, new THREE.RingGeometry(1, 1.25, 36), riverMat, 0, .05, 0).rotation.x = -Math.PI / 2;
+    box(g, .8, .18, .7, M(0x9a9488), 0, 0, 0);
+    let y = .18; [[.66, .58, .3], [.48, .42, .26], [.34, .3, .22]].forEach(([w, d, h]) => { box(g, w, h, d, M(WHITE), 0, y, 0); y += h; hipRoof(g, w * 1.3, d * 1.3, .16, M(0x3d4650), y); y += .1; });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .2; roundTree(g, Math.cos(a) * 1.45, Math.sin(a) * 1.45, .95, sakuraMat); }
+    // the red Gokuraku bridge over the moat, and paper lanterns round it for the night-time cherry blossom (11-06)
+    box(g, .22, .04, .5, M(0xd8402f), 0, .1, 1.12); [-.12, .12].forEach(x => box(g, .02, .06, .5, M(0xd8402f), x, .14, 1.12));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + .45; const l = ball(g, .045, M(0xfff1c4, { emissive: 0xffc96a, emissiveIntensity: .6 }), Math.cos(a) * 1.75, .32, Math.sin(a) * 1.75, 6); l.scale.y = 1.3; }
+    return 1.35;
+  },
+  itoi(g) { // a pebble beach where kids hunt for green jade
+    box(g, 2.6, .07, 1.2, M(SAND), 0, 0, 0);
+    for (let i = 0; i < 4; i++) { const w = add(g, new THREE.TorusGeometry(.4 + i * .12, .025, 4, 18, Math.PI * .7), M(0xffffff)); w.rotation.x = -Math.PI / 2; w.rotation.z = Math.PI * .65; w.position.set(-.3 + i * .35, .09, .75); }
+    for (let i = 0; i < 18; i++) add(g, new THREE.DodecahedronGeometry(.05 + rnd() * .04, 0), M(i % 3 ? 0xb9b2a6 : 0x2fa36b, { roughness: i % 3 ? .9 : .3 }), (rnd() - .5) * 2.2, .1, (rnd() - .5) * .9);
+    person(g, .2, -.2, 0xff9f1c, .07); person(g, -.35, .05, 0xff5a5f, .07);
+    return .65;
+  },
+  kinzan(g) { // Doyu-no-Warito, the mountain split in two by mining, with a mine mouth and a cart of gold
+    // the split mountain is faceted like the relief around it: a ridge cut down the middle by a deep V, bare rock on the
+    // steep faces and the cleft, the season's green on the gentler slopes and the shoulders
+    const warito = part(g, 'warito'), portal = part(g, 'portal', 0, .7), cart = part(g, 'cart', 0, 1.3);
+    const NX = 26, NZ = 10, W = 1.3, D = .6, ys = [];
+    const height = (x, z) => { const u = Math.abs(x), cut = THREE.MathUtils.smoothstep(u, .08, .3), fall = Math.max(0, 1 - ((u - .3) / (W - .3)) ** 1.6);
+      return 1.5 * cut * (u < .3 ? 1 : fall) * Math.pow(Math.max(0, 1 - (z / D) ** 2), .55); };
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const x = -W + 2 * W * i / NX, z = -D + 2 * D * j / NZ, h = height(x, z); ys.push([x, h > .05 ? h * (.92 + rnd() * .16) : 0, z]); }
+    const rockPos = [], greenPos = [], V = (i, j) => ys[j * (NX + 1) + i];
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) [[V(i, j), V(i, j + 1), V(i + 1, j)], [V(i + 1, j), V(i, j + 1), V(i + 1, j + 1)]].forEach(t => {
+      if (t.every(p => p[1] === 0)) return;
+      const n = new THREE.Vector3().crossVectors(new THREE.Vector3(...t[1]).sub(new THREE.Vector3(...t[0])), new THREE.Vector3(...t[2]).sub(new THREE.Vector3(...t[0]))).normalize();
+      (n.y < .62 || t.some(p => Math.abs(p[0]) < .32) ? rockPos : greenPos).push(...t.flat());
+    });
+    [[rockPos, M(0xb7814f)], [greenPos, mtnMat[0]]].forEach(([p, mat]) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.computeVertexNormals(); warito.add(new THREE.Mesh(geo, mat)); });
+    box(portal, .9, .5, .4, M(0x8d7a64), 0, 0, 0); add(portal, new THREE.CircleGeometry(.17, 12, 0, Math.PI), M(0x1d1f24), 0, .02, .21);
+    box(cart, .05, .02, 1, M(0x555555), -.07, 0, -.05); box(cart, .05, .02, 1, M(0x555555), .07, 0, -.05);
+    box(cart, .26, .16, .32, M(0x6b4a32), 0, .05, .05); for (let i = 0; i < 4; i++) ball(cart, .06, M(0xffd23f, { metalness: .6, roughness: .3, emissive: 0x6b4a00 }), -.06 + (i % 2) * .12, .24, i >> 1 ? .11 : -.01, 6);
+    return 1.7;
+  },
+  ogi(g) { // tub boats in the cove, each with a boatwoman in a straw hat working a long oar (after GPT's model)
+    const cove = part(g, 'cove'), boats = part(g, 'boats'), k = .76;
+    const water = coveMat, wood = M(0xb58a55), rim = M(0x665b43), pale = M(0xe3ccb0), dark = M(0x343c35);
+    disc(cove, 1.65 * k, water, 0, .02, 0, 1, .85);
+    // a little boarding pier: planks and mooring posts
+    for (let i = 0; i < 14; i++) box(cove, .11 * k, .08 * k, .64 * k, i % 2 ? wood : pale, (-.95 + i * .115) * k, .07 * k, -.95 * k);
+    for (const x of [-.94, .52]) for (const z of [-1.18, -.71]) cyl(cove, .035 * k, .035 * k, .34 * k, rim, x * k, 0, z * k, 8);
+    [[-.48, .2, 1], [.65, -.15, .82]].forEach(([x, z, s], i) => {
+      const t = new THREE.Group(); t.position.set(x * k, .05, z * k); t.scale.setScalar(s * k); boats.add(t);
+      // the tub: a turned wooden hull, staves, two hoops and a seat board
+      const profile = [[0, .015], [.35, .015], [.45, .22], [.45, .29], [.41, .3], [.4, .25], [.32, .06], [0, .06]].map(p => new THREE.Vector2(...p));
+      add(t, new THREE.LatheGeometry(profile, 24), wood).scale.z = .82;
+      for (let j = 0; j < 20; j++) { const a = j / 20 * Math.PI * 2; add(t, new THREE.BoxGeometry(.012, .18, .018), pale, Math.cos(a) * .423, .18, Math.sin(a) * .347).rotation.y = -a; }
+      for (const [y, r] of [[.075, .375], [.255, .443]]) { const b = add(t, new THREE.TorusGeometry(r, .012, 6, 48), rim, 0, y, 0); b.rotation.x = Math.PI / 2; b.scale.y = .82; }
+      add(t, new THREE.BoxGeometry(.65, .045, .105), pale, 0, .18, -.08);
+      // the boatwoman: red skirt, navy top, apron, straw hat
+      for (const lx of [-.065, .065]) cyl(t, .025, .025, .25, dark, lx, .07, .15, 6);
+      add(t, new THREE.CylinderGeometry(.1, .15, .2, 12), M(0xdf5144), 0, .35, .15);
+      add(t, new THREE.CylinderGeometry(.085, .1, .23, 12), M(0x315e91), 0, .54, .15);
+      add(t, new THREE.BoxGeometry(.16, .2, .015), pale, 0, .48, .245);
+      ball(t, .07, M(0xe1b28b), 0, .72, .15, 8);
+      add(t, new THREE.ConeGeometry(.17, .12, 24), pale, 0, .81, .15).rotation.z = .12;
+      // the oar swings on its own (animateSpots 'paddle'); the tub bobs
+      const oar = new THREE.Group(); oar.position.set(.27, .52, .29); oar.userData.anim = true; t.add(oar); anims.push({ o: oar, kind: 'paddle', ph: i });
+      add(oar, new THREE.CylinderGeometry(.018, .018, .81, 6), wood, .05, -.265, .11).quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(.1, -.77, .22).normalize());
+      add(oar, new THREE.BoxGeometry(.1, .26, .035), pale, .1, -.65, .22).rotation.x = -.3;
+      for (let j = 0; j < 3; j++) { const w = add(cove, new THREE.TorusGeometry(.56 + j * .14, .009, 4, 40, Math.PI * .8), pale, x * k, .04, z * k); w.rotation.set(-Math.PI / 2, 0, i + .4); w.scale.set(s * k, s * k * .75, 1); }
+      bake(t); t.userData.anim = true; anims.push({ o: t, kind: 'bob', ph: i * 2 }); // merged while still, then set bobbing
+    });
+    return .85;
+  },
+  marinepia(g) { // the aquarium's glass dome with a dolphin leaping out of the pool
+    box(g, 1.3, .3, .8, M(0xf4f6f7), -.2, 0, -.35);
+    const d = add(g, new THREE.SphereGeometry(.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xbfe3f2, { roughness: .2, metalness: .1 }), -.2, .3, -.35);
+    disc(g, .7, poolMat, .35, .06, .55, 1, .6); cyl(g, .72, .74, .05, M(CONC), .35, 0, .55, 20).scale.z = .6;
+    const dol = new THREE.Group(); dol.userData.anim = true; dol.position.set(.35, 0, .55); g.add(dol); anims.push({ o: dol, kind: 'leap' });
+    const body = add(dol, new THREE.CapsuleGeometry(.08, .3, 4, 8), M(0x8aa1b3)); body.rotation.z = Math.PI / 2; cone(dol, .05, .1, M(0x8aa1b3), 0, .06, 0, 4);
+    return 1.1;
+  },
+  piabandai(g) { // the market hall with a giant seafood bowl on the roof
+    house(g, { w: 1.6, d: .7, h: .4, wall: 0xf3efe6, roof: 0x5a6672, rh: .14 });
+    const bowl = new THREE.Group(); bowl.position.y = .58; g.add(bowl);
+    const b = add(bowl, new THREE.SphereGeometry(.4, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xb32e2e, { side: THREE.DoubleSide }), 0, .38, 0);
+    disc(bowl, .38, M(0xffffff), 0, .37, 0);
+    [[0xff8a5b, -.14, -.1], [0xff8a5b, .05, -.15], [0xf7c6c0, .16, .05], [0xffd23f, -.08, .14], [0xff6f61, .12, .17]].forEach(([c, x, z]) => box(bowl, .14, .04, .09, M(c), x, .37, z).rotation.y = rnd() * 3);
+    return 1.25;
+  },
+  hyoko(g) { // a small lake where swans spend the winter
+    disc(g, 1, riverMat, 0, .08, 0, 1.45, .9); add(g, new THREE.RingGeometry(1, 1.12, 36), M(SAND), 0, .07, 0).rotation.x = -Math.PI / 2; g.children[g.children.length - 1].scale.set(1.45, .9, 1);
+    g.add(swans);
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Group(), w = M(0xffffff, { roughness: .5, flatShading: false });
+      ball(s, .17, w, 0, 0, 0).scale.set(1, .7, 1.5); add(s, new THREE.CylinderGeometry(.03, .045, .3, 6), w, 0, .18, .17).rotation.x = -.25;
+      ball(s, .06, w, 0, .33, .22, 6); cone(s, .025, .1, M(0xff9f1c), 0, .3, .29, 5).rotation.x = Math.PI / 2;
+      s.userData = { anim: true, a: i / 6 * Math.PI * 2 + rnd(), r: .3 + rnd() * .45, sp: .1 + rnd() * .12 }; swans.add(s);
+    }
+    roundTree(g, 1.55, .3, .9, treeMats[1]); roundTree(g, -1.5, -.35, .9, treeMats[1]);
+    return .7;
+  },
+  iwamuro(g) { // a free foot bath under a little roof, and an old wooden inn
+    disc(g, .3, M(0x9fd8c8, { roughness: .2 }), 0, .08, .4); cyl(g, .34, .36, .07, M(0x9a948a), 0, 0, .4, 16);
+    [[-.32, .1], [.32, .1], [-.32, .7], [.32, .7]].forEach(([x, z]) => cyl(g, .025, .025, .4, M(DARK), x, 0, z, 5));
+    const r = new THREE.Mesh(prism([[-.45, 0], [.45, 0], [0, .2]], .8), M(0x5b4a3e)); r.position.set(0, .4, .4); g.add(r);
+    house(g, { w: 1.1, d: .5, h: .5, wall: 0xe9dcc4, roof: 0x3d4650, z: -.5, rh: .25 }); steam(g, 0, .2, .4, 2);
+    return 1;
+  },
+  sasagawa(g) { // a ragged line of sea rocks, with a sightseeing boat
+    for (let i = 0; i < 9; i++) {
+      const r = add(g, new THREE.DodecahedronGeometry(.2 + rnd() * .2, 0), M(0x8d8178), (rnd() - .5) * .6, .15, (i - 4) * .3); r.scale.y = 1.6 + rnd() * 2;
+      if (i % 3 === 0) cone(g, .14, .28, mtnMat[0], r.position.x, .1 + r.scale.y * .3, r.position.z, 5);
+    }
+    const arch = add(g, new THREE.TorusGeometry(.3, .11, 6, 10, Math.PI), M(0x8d8178), -.55, 0, .5); arch.rotation.y = .4;
+    // the sightseeing boat: white hull with a pointed bow, a blue-roofed cabin with windows (a pair of boxes until 11-06)
+    { const sh = new THREE.Shape(); sh.moveTo(-.11, -.3); sh.lineTo(.11, -.3); sh.lineTo(.11, .12); sh.quadraticCurveTo(.11, .24, 0, .32); sh.quadraticCurveTo(-.11, .24, -.11, .12); sh.lineTo(-.11, -.3);
+      const hg = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: false }); hg.rotateX(-Math.PI / 2); add(g, hg, M(0xffffff), -.9, 0, -.4);
+      box(g, .18, .1, .26, M(0xf6f6f3), -.9, .1, -.45); box(g, .185, .04, .265, M(0x2a3442), -.9, .14, -.45); box(g, .2, .02, .28, M(0x2b8fd6), -.9, .2, -.45); }
+    return 1.1;
+  },
+  okutadami(g) { // illustrated gravity dam and impounded valley, not surveyed geography
+    // Reference: official Tours/StockPhotos.html, 奥只見ダム02. Straight crest,
+    // battered downstream face, central outlet and wooded interlocking shores.
+    // All coordinates stay inside the existing 1.9-unit landmark clearance.
+    const waterY = .64;
+    const surface = (points, y, mat) => {
+      const shape = new THREE.Shape();
+      points.forEach(([x, z], i) => i ? shape.lineTo(x, -z) : shape.moveTo(x, -z));
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+      return add(g, geo, mat, 0, y, 0);
+    };
+    // Open shore runs around the upstream end; the straight missing edge is the dam.
+    const shore = [[-.75,.2],[-.67,-.28],[-.42,-.6],[-.57,-.96],[-.27,-1.35],
+      [-.08,-1.52],[.18,-1.32],[.28,-.98],[.65,-.75],[.5,-.32],[.75,.2]];
+    const ridge = [[-1.04,.4,.84],[-1.16,-.2,1.02],[-.91,-.6,1.12],[-.89,-1.04,.94],[-.48,-1.48,.8],
+      [-.08,-1.67,.74],[.41,-1.48,.84],[.65,-1.12,.99],[1.04,-.73,.86],[1.16,-.22,.93],[1.02,.4,.8]];
+    const foot = [[-1.25,.72],[-1.55,-.16],[-1.36,-.65],[-1.16,-1.17],[-.62,-1.68],
+      [-.08,-1.82],[.58,-1.65],[.93,-1.35],[1.42,-.78],[1.53,-.12],[1.23,.73]];
+    const strip = (inner, outer, mat) => {
+      const vertices = [];
+      const triangle = (a, b, c) => {
+        // Consistent upward winding, also on the asymmetric folded banks.
+        const normalY = (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+        const normalZ = (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+        if (normalY === 0 && normalZ === 0) return;
+        if (normalY < 0 || (normalY === 0 && normalZ < 0)) [b,c] = [c,b];
+        vertices.push(...a,...b,...c);
+      };
+      for (let i=0; i<inner.length-1; i++) {
+        triangle(inner[i], outer[i], inner[i+1]);
+        triangle(inner[i+1], outer[i], outer[i+1]);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices,3));
+      geo.computeVertexNormals(); add(g,geo,mat);
+    };
+    const lip = shore.map(([x,z]) => [x,waterY-.012,z]);
+    const tops = ridge.map(([x,z,y]) => [x,y,z]);
+    strip(lip,tops,mtnMat[0]);
+    strip(tops,foot.map(([x,z]) => [x,0,z]),mtnMat[2]);
+    // Close the two abutment ends to ground, without a circular raised plinth.
+    strip([lip[0],tops[0], [foot[0][0],0,foot[0][1]]],
+      [[-.75,0,.2],[-1.04,0,.4],[foot[0][0],0,foot[0][1]]],mtnMat[1]);
+    strip([lip[10],tops[10],[foot[10][0],0,foot[10][1]]],
+      [[.75,0,.2],[1.02,0,.4],[foot[10][0],0,foot[10][1]]],mtnMat[1]);
+    surface(shore,waterY,modelRiverMat);
+    // Solid trapezoidal gravity section: upright upstream, broad downstream toe.
+    const dam = add(g,prism([[.2,0],[.56,0],[.29,.7],[.2,.7]],1.5),M(CONC));
+    dam.rotation.y = -Math.PI/2;
+    box(g,1.62,.055,.16,M(CONC),0,.7,.245);
+    [-.5,-.25,0,.25,.5].forEach(x => {
+      const seam = box(g,.012,.65,.012,M(ROCK),x,.025,.43);
+      seam.rotation.x = -.368;
+    });
+    // Low parapets and a tiny gate house give the crest human scale.
+    [.18,.31].forEach(z => box(g,1.58,.045,.022,M(ROCK),0,.755,z));
+    box(g,.23,.12,.16,M(CONC),-.08,.755,.245);
+    box(g,.25,.025,.18,M(TILE),-.08,.875,.245);
+    // Dry spillway channel (not a permanent waterfall) empties into a tailwater pool.
+    strip([[-.14,.69,.305],[-.14,.035,.58]],[[.06,.69,.305],[.06,.035,.58]],M(TILE));
+    [-.17,.09].forEach(x => strip([[x-.025,.7,.3],[x-.025,.035,.6]],
+      [[x+.025,.7,.3],[x+.025,.035,.6]],M(CONC)));
+    const tail = [[-.18,.54],[.1,.54],[.16,.86],[.33,1.12],[.24,1.43],
+      [.08,1.57],[-.1,1.43],[.04,1.1],[-.14,.86]];
+    surface(tail,.026,modelRiverMat);
+    const tailRim = [...tail,tail[0]];
+    strip(tailRim.map(([x,z]) => [x,.018,z]),
+      tailRim.map(([x,z],i) => [x+(i===0 || i>5 ? -.09 : .09),.005,z]),M(ROCK));
+    return 1.12;
+  },
+  tsumari(g) { // Kinare's square courtyard pool, and a rainbow artwork in the fields
+    [[0, -.55, 1.2, .1], [0, .55, 1.2, .1], [-.55, 0, .1, 1.2], [.55, 0, .1, 1.2]].forEach(([x, z, w, d]) => box(g, w, .32, d, M(0xe2ded6), x, 0, z));
+    disc(g, .48, poolMat, 0, .05, 0);
+    const C = [0xff5a5f, 0xff9f1c, 0xffd23f, 0x2fa84f, 0x2b8fd6, 0x8b5cf6];
+    C.forEach((c, i) => { const a = add(g, new THREE.TorusGeometry(.32 - i * .04, .025, 5, 14, Math.PI), M(c, { roughness: .4 }), .95, 0, .85); a.rotation.y = .6; });
+    // a big polka-dot flower in the paddies, like Kusama's "Tsumari in Bloom" (11-06)
+    const fl = new THREE.Group(); fl.position.set(-.95, 0, .8); g.add(fl);
+    cyl(fl, .04, .05, .55, M(0x2fa84f), 0, 0, 0, 6);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, p = ball(fl, .17, M(i % 2 ? 0xd8402f : 0xff6f9a, { roughness: .4 }), Math.cos(a) * .2, .65, Math.sin(a) * .2, 10); p.scale.set(1, .45, 1); }
+    ball(fl, .12, M(0xffd23f), 0, .7, 0, 10);
+    for (let i = 0; i < 10; i++) { const a = i * 2.4; ball(fl, .03, M(0xffffff), Math.cos(a) * .27, .73, Math.sin(a) * .27, 5); }
+    [-1, 1].forEach(sd => { const lf = ball(fl, .12, M(0x2fa84f), sd * .14, .3, 0, 8); lf.scale.set(1.4, .3, .6); });
+    return .85;
+  },
+  bijin(g) { // a grove of tall, straight beech trees with pale trunks
+    for (let i = 0; i < 11; i++) {
+      const x = (rnd() - .5) * 1.8, z = (rnd() - .5) * 1.4, h = .9 + rnd() * .5;
+      cyl(g, .035, .045, h, M(0xd9d4c8), x, 0, z, 5); ball(g, .2, treeMats[1], x, h + .05, z, 7).scale.set(1, 1.7, 1);
+    }
+    return 1.6;
+  },
+  umigatari(g) { // the aquarium by the sea, with penguins lined up on the rocks
+    box(g, 1.2, .55, .6, M(0xf6f7f8), 0, 0, -.4); box(g, 1.1, .4, .02, M(0x9cc9e8, { roughness: .1, metalness: .2 }), 0, .08, -.09);
+    // the sea terrace: a long pool whose far edge meets the sea, so the water seems to run on into the Sea of Japan (11-06)
+    box(g, 1.6, .06, .55, M(CONC), 0, 0, .55); box(g, 1.56, .02, .5, poolMat, 0, .06, .55);
+    for (let i = 0; i < 6; i++) {
+      const p = new THREE.Group(); p.position.set(-.6 + i * .24, .05, .05 + (i % 2) * .08); g.add(p);
+      ball(p, .07, M(0x222831), 0, .1, 0, 7).scale.set(1, 1.5, 1); ball(p, .05, M(0xffffff), 0, .09, .03, 6).scale.set(1, 1.5, .6); cone(p, .015, .04, M(0xff9f1c), 0, .2, .06, 4).rotation.x = Math.PI / 2;
+    }
+    return .95;
+  },
+  akakura(g) { // a hot-spring village under Mt. Myoko, with an outdoor bath
+    house(g, { w: .55, d: .45, h: .38, wall: 0xe9dcc4, roof: snowRoof, x: -.45, z: -.35, rh: .3 });
+    house(g, { w: .5, d: .4, h: .32, roof: snowRoof, x: .45, z: -.45, rh: .3, ry: -.2 });
+    house(g, { w: .45, d: .38, h: .3, wall: 0xf0e6d2, roof: snowRoof, x: .1, z: .55, rh: .26, ry: .3 });
+    disc(g, .3, M(0x9fd8c8, { roughness: .2 }), -.5, .07, .45); cyl(g, .33, .35, .06, M(0x9a948a), -.5, 0, .45, 14); steam(g, -.5, .15, .45);
+    return .9;
+  },
+  nou(g) { // the crab street: stalls boiling red snow crabs, with a giant one on the roof
+    [[-.5, 0xd8402f, WHITE], [0, 0xff9f1c, WHITE], [.5, 0xd8402f, WHITE]].forEach(([x, a, b]) => stall(g, x, .3, a, b));
+    house(g, { w: 1.5, d: .45, h: .42, wall: 0xf5f1ea, roof: 0x2b6cb0, z: -.25, rh: .15 }); crab(g, 0, .6, -.25, .75);
+    for (let i = 0; i < 3; i++) crab(g, -.5 + i * .5, .22, .32, .35);
+    return 1.15;
+  },
+  toki(g) { // a crested ibis with pink wings under the aviary dome (one part: the aviary)
+    const av = part(g, 'aviary');
+    add(av, new THREE.SphereGeometry(.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fb2c1, wireframe: true }), 0, 0, 0);
+    disc(av, .82, padMats[1], 0, .04, 0); cyl(av, .025, .03, .35, M(WOOD), 0, 0, 0, 5);
+    const b = new THREE.Group(); b.position.set(0, .45, 0); av.add(b);
+    ball(b, .15, M(0xf7e6e0, { flatShading: false }), 0, 0, 0).scale.set(1, .8, 1.5);
+    [-1, 1].forEach(sd => { const w = ball(b, .12, M(0xf3a29a, { flatShading: false }), sd * .1, .03, -.04); w.scale.set(.4, .7, 1.4); });
+    ball(b, .07, M(0xf7e6e0, { flatShading: false }), 0, .12, .2, 8); ball(b, .045, M(0xe0383b), 0, .12, .25, 6);
+    const k = cone(b, .025, .22, M(0x2b2b2b), 0, .03, .35, 5); k.rotation.x = Math.PI / 2 + .5;
+    return 1;
+  },
+  shukunegi(g) { // tightly packed shipwrights' houses and the pointed "triangle house" (two parts)
+    const vil = part(g, 'houses'), tri = part(g, 'triangle');
+    [[-.55, -.4], [0, -.5], [.5, -.35], [-.6, .2], [.55, .25], [-.15, .55]].forEach(([x, z], i) => house(vil, { w: .4, d: .34, h: .3, wall: 0x5b3e2b, roof: 0x3d4650, x, z, rh: .2, ry: (rnd() - .5) * .3 }));
+    const t = new THREE.Mesh(prism([[-.3, -.22], [.3, -.22], [0, .4]], .34), M(0x6b4a32)); t.rotation.x = -Math.PI / 2; t.position.set(0, .17, 0); tri.add(t);
+    const tr = new THREE.Mesh(prism([[-.36, 0], [.36, 0], [0, .2]], .7), M(0x3d4650)); tr.position.set(0, .34, .05); tr.rotation.y = Math.PI / 2; tri.add(tr);
+    return .75;
+  }
+};
+
+// merge every non-moving part of a model by material: a model drawn in a handful of calls instead of dozens
+const isAnimated = o => { for (let p = o; p; p = p.parent) if (p.userData.anim) return true; return false; };
+// a named part of a model (userData.part) is merged on its own, so it can still be moved as one piece
+function part(g, name, x = 0, z = 0) { const p = new THREE.Group(); p.position.set(x, 0, z); p.userData.part = name; g.add(p); return p; }
+const inPart = (o, g) => { for (let p = o.parent; p && p !== g; p = p.parent) if (p.userData.part) return true; return false; };
+// GALA uses Astra's Blender model, sized to the code model's footprint. The choice and LOD live in kit.js.
+// Yahiko and Sado Kinzan use their recognisable code models; Kiyotsu and Naeba returned to code on 11-05.
+function kitLandmark(g, { asset, lod }) {
+  const old = new THREE.Box3().setFromObject(g), size = old.getSize(new THREE.Vector3());
+  // Find animations while the old parent chains still lead to g; clear() detaches those children.
+  anims.splice(0, anims.length, ...anims.filter(a => { let o = a.o; while (o && o !== g) o = o.parent; return o !== g; }));
+  g.clear();
+  const parts = kitParts(asset, lod), box3 = new THREE.Box3();
+  parts.forEach(({ geo }) => { geo.computeBoundingBox(); box3.union(geo.boundingBox); });
+  const ks = box3.getSize(new THREE.Vector3()), k = Math.max(size.x, size.z) / Math.max(ks.x, ks.z);
+  parts.forEach(({ geo, mat }) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(k); g.add(m); });
+  return ks.y * k;
+}
+
+function bake(g) {
+  g.updateMatrixWorld(true);
+  g.children.filter(c => c.userData.part).forEach(bake);
+  const inv = g.matrixWorld.clone().invert(), byMat = new Map(), done = [];
+  g.traverse(o => {
+    if (!o.isMesh || isAnimated(o) || o.material.wireframe || inPart(o, g)) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    Object.keys(geo.attributes).forEach(k => { if (k !== 'position' && k !== 'normal' && k !== 'aHome' && !(k === 'color' && o.material.vertexColors)) geo.deleteAttribute(k); }); // aHome: areas/kit.js; colour: Astra's models
+    geo.clearGroups(); geo.applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(geo); done.push(o);
+  });
+  done.forEach(o => { o.parent.remove(o); o.geometry.dispose(); });
+  byMat.forEach((geos, mat) => { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true; g.add(m); });
+  g.traverse(o => { if (o.isMesh && !o.material.wireframe && o.material !== steamMat && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
+}
+
+Object.assign(BUILD, extraModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, bake, anims, riverMat, treeMats, mtnMat, near: NEARKIT }));
+const SIGHT_BUILD = sightModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, steam, riverMat, poolMat, treeMats, sakuraMat, near: NEARKIT });
+
+// a thin ring that pulses gently under whichever place is selected (it should frame the model, not outshine it)
+const pick = new THREE.Mesh(new THREE.RingGeometry(.95, 1.04, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
+pick.rotation.x = -Math.PI / 2; pick.visible = false;
+
+// shared with the area packs (js/areas/*.js), which build in the same style
+export { M, add, box, cyl, cone, ball, disc, prism, house, bake, part };
+
+// Places by the water are built with one side meant for it (the boats, the waves, the pool): which side, in the model's own
+// x/z. When built, the model turns that side to the real water nearby and then steps back onto the land until most of it
+// stands on dry ground (models-v2 11-06: Teradomari, Nou, the aquariums stood 20-40% in the sea, facing the wrong way).
+const WATER_SIDE = { tera: [0, -1], nou: [0, -1], itoi: [0, 1], umigatari: [0, 1], marinepia: [0, 1], sasagawa: [-1, 0], piabandai: [0, -1] };
+const WET_OK = { sasagawa: .45, itoi: .3 };
+const wet = (x, z) => !onLand(x / KX + 138.75, 37.62 - z / K) || nearRiver(x, z, 0);
+function wetShare(g) {
+  g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); let n = 0, w = 0;
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { n++; if (wet(b.min.x + (b.max.x - b.min.x) * i / 8, b.min.z + (b.max.z - b.min.z) * j / 8)) w++; }
+  return w / n;
+}
+function faceWater(s, g) {
+  const [ax, az] = WATER_SIDE[s.id]; let wx = 0, wz = 0;
+  for (const r of [1, 1.8]) for (let a = 0; a < 16; a++) { const dx = Math.sin(a * Math.PI / 8), dz = Math.cos(a * Math.PI / 8); if (wet(g.position.x + dx * r, g.position.z + dz * r)) { wx += dx; wz += dz; } }
+  if (!wx && !wz) return;
+  const l = Math.hypot(wx, wz); wx /= l; wz /= l;
+  g.rotation.y = Math.atan2(wx, wz) - Math.atan2(ax, az);                    // its water side toward the water
+  // measured at a middle zoom's size (models shrink as you come closer), and some places are meant to stand partly in
+  // the water (Sasagawa's rocks, the jade beach's surf)
+  const k = g.scale.x, limit = WET_OK[s.id] ?? .12; g.scale.setScalar(k * .6);
+  for (let step = 0; step < 14 && wetShare(g) > limit; step++) { g.position.x -= wx * .06; g.position.z -= wz * .06; } // back onto the land
+  g.scale.setScalar(k);
+  s.top.set(g.position.x, s.top.y, g.position.z);
+}
+
+// ---------- the close-up form (sight-near.js) ----------
+// The model's two forms after it is merged: what is drawn only close (relief, crowns, the lawn patch) and only from afar.
+const seedOf = id => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7);
+function nearForms(s, root, lawns = []) {
+  const meshes = [], far = [];
+  root.traverse(o => { const form = o.isMesh && o.material.userData?.sightForm; if (form === 'near') meshes.push(o); else if (form === 'far') far.push(o); });
+  if (!meshes.length && !far.length && !lawns.length) return null;
+  meshes.forEach(m => { if (m.material.userData.sightSoft) m.castShadow = false; setFade(m, 0); });
+  far.forEach(m => { m.userData.fadeInverse = true; }); // (fade.js: it shows the pixels the close-up form leaves)
+  return { meshes, far, lawns, w: 0, apron: null };
+}
+// Its lawn is laid on the ground where the model stands when seen close, the first time the camera comes near.
+function layApron(s, scale, y) {
+  const n = s.near, place = new THREE.Matrix4().compose(new THREE.Vector3(s.model.position.x, y, s.model.position.z), s.model.quaternion, new THREE.Vector3(scale, scale, scale));
+  if (n.apron) { s.model.remove(n.apron); n.apron.geometry.dispose(); n.meshes.splice(n.meshes.indexOf(n.apron), 1); }
+  n.apron = NEARKIT.apron(n.lawns, place, (x, z) => SURF + heightAtXZ(x, z), seedOf(s.id)); n.apronScale = scale;
+  if (n.apron) { s.model.add(n.apron); n.meshes.push(n.apron); }
+}
+function updateNearForm(s, w, drawn, changed, scale, y) {
+  const n = s.near;
+  if (w > 0 && n.lawns.length && (!n.apron || Math.abs(n.apronScale / scale - 1) > .03)) { layApron(s, scale, y); changed = true; }
+  const [close, away] = sightFormFades(w), probe = n.meshes[0] || n.far[0];
+  // (something else may have set the whole model's fade since: walk-pilot.js)
+  if (!changed && n.w === w && probe.userData.fade === drawn * (probe === n.meshes[0] ? close : away)) return;
+  n.w = w;
+  n.meshes.forEach(m => setFade(m, drawn * close)); n.far.forEach(m => setFade(m, drawn * away));
+}
+
+function buildTerrainSpot(s) {
+  const [x,z]=P(...s.lonlat), pk=pilotScale(x,z,'landmark');
+  const k=TIER_SCALE[s.tier]*(s.scale||1)*pk;
+  // (its court and approach paving go to the land like every model's, site-ground.js: it stands at the site's middle)
+  const buildLandmark=(id,g)=>{g.scale.setScalar(k);BUILD[id](g);s.groundParts=takeGround(g,{skip:isAnimated,isWater:isWaterMat});NEARKIT.dress(g,{scale:k*SPOT_GROW_MIN,seed:seedOf(id)});};
+  const api={buildLandmark,landmarkLift: SITE_GROUND_ENABLED ? .004 : .04,THREE,M,add,box,cyl,ball,house,part,steam,anims,P,SURF,heightAtXZ,mtnMat,treeMats,padMats,modelRiverMat,snowRoof,pisteMat};
+  const site=buildScenicLandscape(s,api)||buildArrivalSite(s,api);
+  if(!site) return false;
+  const g=new THREE.Group();
+  g.name=(site.viewKind?'place-site-':'terrain-site-')+s.id;g.userData.terrainSite=true;g.position.set(x,SURF,z);scene.add(g);g.updateMatrixWorld(true);
+  for(const [name,layer] of [['landscape',site.landscape],['identity',site.identity],['context',site.context]]) {
+    layer.userData.part=name;g.attach(layer);
+  }
+  bake(g);
+  s.near=nearForms(s,g);
+  s.model=g;s.site=site;s.k0=k;s.pk=pk;s.ground=SURF+heightAt(...s.lonlat);s.area=null;
+  s.nativeFocus=site.focus.clone();s.top=site.focus.clone();
+  s.h0=Math.max(.3,site.bounds.max.y-s.ground);s.footR=0;
+  s.r0=s.radius=Math.max(.25,Math.min(1.2,site.bounds.getSize(new THREE.Vector3()).length()/3));
+  s.contextParts=[];
+  site.context.traverse(o=>{if(o.userData.detailStage)s.contextParts.push(o);});
+  if(!s.contextParts.length&&!site.viewLayers?.length)s.contextParts.push(site.context);
+  s.staged=stagedEntry(s.id);
+  if(s.staged)s.contextParts.forEach(c=>riseFromGround(c,(x,z)=>SURF+heightAtXZ(x,z)));
+  s.contextParts.forEach(c=>setFade(c,0));
+  for(const layer of site.viewLayers||[])setFade(layer.object,layer.stage==='overview'?1:0);
+  return true;
+}
+
+export function buildSpotModels() {
+  SPOTS.forEach(s => {
+    if(s.terrainSite && buildTerrainSpot(s)) return;
+    s.cityModel = CITY_ENABLED && ['marinepia','piabandai'].includes(s.id);
+    const [x, z] = P(...s.lonlat); s.pk = pilotScale(x, z, 'landmark');
+    const k = TIER_SCALE[s.tier] * (s.scale || 1) * (s.cityModel ? .7 : 1) * s.pk, g = new THREE.Group();
+    s.ground = SURF + heightAt(...s.lonlat); // the relief leaves level ground around every place, so this is normally SURF
+    g.position.set(x, s.ground + .04, z); g.scale.setScalar(k);
+    let h = (BUILD[s.id] || SIGHT_BUILD[s.id] || SIGHT_BUILD[s.type] || (g2 => { cone(g2, .3, .8, M(s.color), 0, 0, 0, 8); return .8; }))(g);
+    const landmark = KIT_LANDMARK[s.id];
+    if (landmark && KIT[landmark.asset]) h = kitLandmark(g, landmark);
+    // what lies flat on the ground leaves the model for the land (site-ground.js), before the context joins it
+    s.groundParts = landmark || s.cityModel || KEEP_GROUND.has(s.id) ? [] : takeGround(g, { skip: isAnimated, isWater: isWaterMat });
+    if (anchorOf(s)) s.groundParts = overRealWater(s, anchorOf(s), k);
+    s.groundParts.forEach(p => { if (p.kind === 'river' && MOATS.has(s.id)) p.kind = 'water'; });
+    addSiteContext(s.id, g, { THREE, M, add, box, cyl, ball, house, part, snowRoof });
+    { const river = s.groundParts.find(p => p.kind === 'river'); if (river) setOnRiver(s, g, river, k * SPOT_GROW_MIN); }
+    scene.add(g);
+    g.userData.baseY = (new THREE.Box3().setFromObject(g).min.y - g.position.y) / k; // (before the close-up form: its footings go below the ground)
+    const dressed = landmark && KIT[landmark.asset] || s.cityModel || anchorOf(s) ? null : NEARKIT.dress(g, { scale: k * SPOT_GROW_MIN, seed: seedOf(s.id) });
+    bake(g);
+    s.near = dressed && nearForms(s, g, dressed.lawns);
+    s.model = g; s.k0 = k; s.r0 = s.radius = spotRadius(s) * .85; s.h0 = (h + .25) * k;
+    { const sz = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()); s.footR = Math.max(sz.x, sz.z) / 2 * .62; if (s.near) s.near.half = Math.max(sz.x, sz.z) / 2 / k; } // its reach at a middle zoom (GROW ≈ .6): trees and houses keep off it
+    s.contextParts = g.children.filter(c => c.userData.part === 'site-context');
+    s.staged = stagedEntry(s.id); s.entry = { standing: true, progress: 1 };
+    s.contextParts.forEach(c => { c.userData.nativeScale=k*.45;c.scale.setScalar(.45);setFade(c, 0); });
+    s.top = new THREE.Vector3(g.position.x, s.ground + s.h0, g.position.z); // the label sits on top of the model
+    // a place with a close-up: its model is that close-up's landmark — it stands on its real spot, turned the way it
+    // really faces, and zooming in only brings it down in place toward its real size (data/areas.json `anchor`)
+    s.area = anchorOf(s);
+    if (s.area) { const [ax, az] = P(...s.area.anchor.lonlat); s.ground = SURF + heightAt(...s.area.anchor.lonlat); g.position.set(ax, s.ground + .04, az); g.rotation.y = s.area.anchor.ry || 0; s.top.set(ax, s.top.y, az); }
+    else if (WATER_SIDE[s.id]) faceWater(s, g);
+  });
+  makeRoom();
+  clearOfLines();
+  layGround();
+  scene.add(pick);
+}
+// ---------- the ground the models handed over (site-ground.js) ----------
+// Saito Villa's garden is its own raised scene (saito-villa.js) and Okutadami's lake lies high in its own modelled
+// valley; the places with a close-up (areas/) and the Niigata city symbols keep theirs until those are done the same way.
+const KEEP_GROUND = new Set(['saito_villa', 'okutadami']);
+const WATER_HEX = new Set([0x36aa99, 0xbfe3f2]);
+const isWaterMat = m => [riverMat, modelRiverMat, coveMat, poolMat].some(w => w.color === m.color) || WATER_HEX.has(m.color?.getHex());
+// A laid patch takes the land's light and stops at the water's edge pixel by pixel, the edge the ground itself draws
+// (water-map.js), so a lawn or a court never covers a pond, a moat or a river.
+const patchMat = () => {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, alphaHash: true, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uWater100: { value: W100.tex }, uWater100Flow: { value: W100.flow }, uWater100Along: { value: W100.along }, uWater100Grid: { value: W100.grid } });
+    sh.vertexShader = 'varying vec2 vSiteGround;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vSiteGround = ( modelMatrix * vec4( transformed, 1. ) ).xz;');
+    sh.fragmentShader = 'varying vec2 vSiteGround;\n' + WATER100_GLSL + sh.fragmentShader.replace('#include <alphahash_fragment>',
+      'diffuseColor.a *= smoothstep( 0., .35, water100( vSiteGround ).x );\n#include <alphahash_fragment>');
+  };
+  m.customProgramCacheKey = () => 'site-ground-patch';
+  return m;
+};
+const siteGround = new THREE.Group(); siteGround.name = 'site-ground';
+// a castle's moat is a straight strip of water too, but it is its own water, not a river's
+const MOATS = new Set(['shibata_castle', 'takada']);
+// A place with a close-up (areas/) stands on its real spot, turned its real way: of its flat parts only the water that
+// lies over the map's own sea or river leaves it (Ogi's cove is Ogi's harbour); the rest stays with its model for now.
+function overRealWater(s, area, k) {
+  const [ax, az] = P(...area.anchor.lonlat), taken = s.groundParts;
+  const real = groundOnMap(taken, ax, az, area.anchor.ry || 0, k * SPOT_GROW_MIN).map(p => p.kind === 'water' && realWaterShare(p, wet) >= SITE_GROUND.realShare);
+  restoreGround(taken.filter((p, i) => !real[i]));
+  return [];
+}
+// A place's own pond is not crossed by a railway or a road (user 11-26: with the floating disc gone, Shimizu-en's
+// pond had the railway and a road through it). Such a place steps aside, as makeRoom moves places, by the least that
+// clears its water: up to LINE_STEP_MAX map units, staying on land.
+const LINE_STEP_MAX = .3;
+let roadGrid = null;
+function nearRoad(x, z) {
+  if (!roadGrid) { roadGrid = new Map();
+    for (const r of [...getRoadPaths(), ...getLanePaths()]) for (let i = 1; i < r.points.length; i++) { const a = r.points[i - 1], b = r.points[i], key = Math.round((a.x + b.x) * 5) + ',' + Math.round((a.z + b.z) * 5);
+      (roadGrid.get(key) || roadGrid.set(key, []).get(key)).push(a.x, a.z, b.x, b.z, r.halfWidth || .02); } }
+  const i = Math.round(x * 10), j = Math.round(z * 10);
+  for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const list = roadGrid.get((i + u) + ',' + (j + v)); if (list) for (let k = 0; k < list.length; k += 5) {
+    const ax = list[k], az = list[k + 1], dx = list[k + 2] - ax, dz = list[k + 3] - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+    if (Math.hypot(ax + dx * t - x, az + dz * t - z) < list[k + 4] + .006) return true; } }
+  return false;
+}
+// whether, standing at (x, z), its own water is crossed by a railway or a main road, or runs into the map's own water
+// (which it would then stand for, site-ground.js): own is the list of its parts that are its own water where it stood
+function linesThrough(s, x, z, own) {
+  const water = groundOnMap(own, x, z, s.model.rotation.y, s.k0 * SPOT_GROW_MIN);
+  for (const p of water) {
+    if (realWaterShare(p, wet) >= SITE_GROUND.realShare) return true;
+    const [x0, x1, z0, z1] = partBounds(p), steps = 28;
+    const gap = Math.max(.015, Math.hypot(x1 - x0, z1 - z0) / (2 * steps));
+    for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+      const px = x0 + (x1 - x0) * i / steps, pz = z0 + (z1 - z0) * j / steps;
+      if (partSD(p, px, pz) < .01 && (railDistance(px, pz) < gap || onTransport(px, pz) || nearRoad(px, pz))) return true;
+    }
+  }
+  return false;
+}
+function clearOfLines() {
+  for (const s of SPOTS) {
+    if (s.site || s.area || s.onRiver || s.keepRiverAnchor || !s.groundParts?.some(p => p.kind === 'water')) continue;
+    const at = s.model.position, ry = s.model.rotation.y, kNear = s.k0 * SPOT_GROW_MIN;
+    const own = s.groundParts.filter(p => p.kind === 'water' && realWaterShare(groundOnMap([p], at.x, at.z, ry, kNear)[0], wet) < SITE_GROUND.realShare);
+    if (!own.length || !linesThrough(s, at.x, at.z, own)) continue;
+    let best = null;
+    for (let d = .02; d <= LINE_STEP_MAX && !best; d += .02) for (let a = 0; a < 16 && !best; a++) {
+      const x = at.x + Math.cos(a / 16 * 6.2832) * d, z = at.z + Math.sin(a / 16 * 6.2832) * d;
+      if (onLand(lonOf(x), latOf(z)) && !linesThrough(s, x, z, own)) best = [x, z, d];
+    }
+    if (!best) { s.linesThrough = true; continue; }
+    const [x, z, d] = best; s.ground = SURF + heightAtXZ(x, z); at.set(x, s.ground + .04, z); s.top.set(x, s.top.y, z); s.moved = true; s.steppedAside = d;
+  }
+}
+// A model that frames a river (a gorge's walls, a weir) is set on the map's own river nearest its place, turned to run
+// along it, the strip's middle on the river's middle; the river stands for the strip. The model is re-centred on the
+// strip, so it grows about the river from afar and its banks stay either side of the water. Within RIVER_REACH map
+// units; if there is no river so near it keeps its strip (and says so in siteGroundReport).
+const RIVER_REACH = 1;
+function setOnRiver(s, g, river, kNear) {
+  const [x0, z0] = [g.position.x, g.position.z], at0 = groundOnMap([river], x0, z0, 0, kNear)[0];
+  let hit = null;
+  // Uramakihata is on the Isazawa. The nearest wet line in the 100 m map is the Saguri, 2 km north.
+  // Keep its visitor anchor and draw its own stream if the Isazawa is absent there (data/sights.json).
+  const reach = s.id === 'uramakihata_gorge' ? 0 : RIVER_REACH;
+  for (let r = 0; r <= reach && !hit; r += CELL * .5) for (let a = 0; a < 48 && !hit; a++) {
+    const x = at0.cx + Math.cos(a / 48 * 6.2832) * r, z = at0.cz + Math.sin(a / 48 * 6.2832) * r;
+    if (!runningWaterAt(x, z)) continue;
+    const crossing = across(x, z);
+    if (crossing && Math.hypot(crossing.dx, crossing.dz) > .5) hit = crossing;
+  }
+  // no river near: it is the place's own stream (a park's), kept as a long pond with rounded ends
+  if (!hit) { river.kind = 'water'; river.shape = 'ellipse'; s.ownStream = true; s.keepRiverAnchor = reach === 0; return; }
+  // the strip's long side along the river (of the two ways round, the one nearer the model's own turn)
+  const long = river.a >= river.b ? river.rot : river.rot + Math.PI / 2, along = Math.atan2(-hit.dx, -hit.dz);
+  let ry = along - long; ry = Math.atan2(Math.sin(ry), Math.cos(ry)); if (Math.abs(ry) > Math.PI / 2) ry -= Math.sign(ry) * Math.PI;
+  s.groundParts.splice(s.groundParts.indexOf(river), 1);
+  for (const c of g.children) { c.position.x -= river.cx; c.position.z -= river.cz; }
+  for (const p of s.groundParts) { p.cx -= river.cx; p.cz -= river.cz; p.points?.forEach(q => { q[0] -= river.cx; q[1] -= river.cz; }); }
+  g.position.set(hit.x, 0, hit.z); g.rotation.y = ry;
+  s.ground = SURF + heightAtXZ(hit.x, hit.z); g.position.y = s.ground + .04;
+  s.onRiver = { moved: Math.hypot(hit.x - at0.cx, hit.z - at0.cz), width: hit.width };
+}
+export const siteGroundReport = [];
+function layGround() {
+  const ground = (x, z) => SURF + heightAtXZ(x, z), lawnMat = patchMat(), paveMat = patchMat();
+  lawnMat.color = topMat.color; // (the land's own colour: it follows the season)
+  const placed = SPOTS.filter(s => s.groundParts?.length).map(s => {
+    s.groundK = s.k0 * SPOT_GROW_MIN; // its size seen closest, where its ground then stays
+    const m = s.model, parts = groundOnMap(s.groundParts, m.position.x, m.position.z, m.rotation.y, s.groundK);
+    // (measured against the map's water before any place writes its own)
+    parts.forEach(p => { if (p.kind === 'water') p.realShare = realWaterShare(p, wet); });
+    return { s, parts };
+  });
+  for (const { s, parts } of placed) {
+    const seed = seedOf(s.id), water = parts.filter(p => p.kind === 'water');
+    const own = water.filter(p => p.realShare < SITE_GROUND.realShare);
+    writeSiteWater(own, seed % 97);
+    // (its lawn is laid here at every distance: the close-up no longer lays one of its own, sight-near.js apron)
+    const lawns = parts.filter(p => p.kind === 'lawn');
+    if (s.near) { s.near.lawns = []; if (!s.near.meshes.length && !s.near.far.length) s.near = null; }
+    for (const [list, mat] of [[lawns, lawnMat], [parts.filter(p => p.kind === 'paving'), paveMat]]) {
+      const geo = layPatches(list, ground, { seed });
+      if (!geo) continue;
+      const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+      const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.name = 'site-' + list[0].kind + '-' + s.id; siteGround.add(mesh);
+    }
+    siteGroundReport.push({ id: s.id, onRiver: s.onRiver && +s.onRiver.moved.toFixed(3), aside: s.steppedAside, blocked: s.linesThrough, parts: parts.map(p => p.kind + (p.kind === 'water' ? (p.realShare < SITE_GROUND.realShare ? '' : '=map') + (p.realShare * 100 | 0) + '%' : '') + ' ' + p.shape + ' ' + (p.a / CELL).toFixed(1) + 'x' + (p.b / CELL).toFixed(1) + '#' + p.colour.toString(16)) });
+  }
+  for (const s of SPOTS) if (s.onRiver) siteGroundReport.push({ id: s.id, onRiver: +s.onRiver.moved.toFixed(3), riverWidth: +(s.onRiver.width / CELL).toFixed(1) });
+  if (siteGround.children.length) scene.add(siteGround);
+}
+const m = s => s.model.position;
+// Move the lesser of two places that stand in each other's way (show-law.js PLACE_ROOM).
+function makeRoom() {
+  const weight = s => (s.signature ? 0 : 10) + ({ S: 0, A: 1, B: 2 }[s.tier] ?? 2) + (s.generic ? 3 : 0);
+  const fixed = s => s.signature || s.site || s.area || s.cityModel || WATER_SIDE[s.id] || s.onRiver || s.keepRiverAnchor;
+  const order = SPOTS.slice().sort((a, b) => weight(a) - weight(b)), placed = [];
+  for (const s of order) {
+    if (!fixed(s)) for (let pass = 0; pass < 3; pass++) {
+      const at = s.model.position, q = placed.map(o => ({ o, d: Math.hypot(at.x - o.model.position.x, at.z - o.model.position.z), need: PLACE_ROOM * (s.r0 + o.r0) }))
+        .filter(n => n.d < n.need).sort((a, b) => (a.d - a.need) - (b.d - b.need))[0];
+      if (!q) break;
+      let dx = at.x - q.o.model.position.x, dz = at.z - q.o.model.position.z;
+      if (q.d < 1e-4) { const a = [...s.id].reduce((n, c) => n + c.charCodeAt(0), 0); dx = Math.cos(a); dz = Math.sin(a); } else { dx /= q.d; dz /= q.d; }
+      // straight away first, then to either side: the first way that stays on dry land this side of the river
+      const way = [0, .7, -.7, 1.4, -1.4].map(turn => { const c = Math.cos(turn), n = Math.sin(turn); return [dx * c - dz * n, dx * n + dz * c]; })
+        .map(([ux, uz]) => [q.o.model.position.x + ux * q.need, q.o.model.position.z + uz * q.need])
+        .find(([x, z]) => onLand(x / KX + C0[0], C0[1] - z / K) && !nearRiver(x, z, .05));
+      if (!way) break;
+      const [x, z] = way; s.ground = SURF + heightAtXZ(x, z); at.set(x, s.ground + .04, z); s.top.set(x, s.ground + s.h0, z); s.moved = true;
+    }
+    placed.push(s);
+  }
+}
+
+const tmp = new THREE.Vector3();
+// Far away the models are drawn bigger, like icons on a game map, so the overview shows a castle, terraces, a ski run
+// instead of specks; they ease back to their own size as you zoom in. The rule for every size change on this map:
+// zooming in may make a thing grow more slowly than real, but never makes it smaller on screen (js/scale-law.js).
+// Sizes follow the zoom level, so a model keeps its size while the map is dragged or tilted; what appears around it
+// still waits until the camera is also near.
+export const GROW = spotGrow, GROW_MAX = SPOT_GROW_MAX;
+let grown = 1;
+const siteBox=new THREE.Box3();
+function updateTerrainSpot(s,dt,dist) {
+  const distance=camera.position.distanceTo(s.nativeFocus);
+  const view=s.site.viewKind?placeViewState(camera,s.nativeFocus,{kind:s.site.viewKind,span:s.site.span}):null;
+  for(const f of s.site.features) {
+    if(f.legacy) {
+      const grow=THREE.MathUtils.clamp(GROW(dist),SPOT_GROW_MIN,s.overviewScaleMax??GROW_MAX);
+      const k=s.k0*grow*(s.pk!==1?THREE.MathUtils.lerp(1,1/s.pk,overviewWeight(dist)):1);
+      f.visual.scale.setScalar(k);
+      continue;
+    }
+    const near=f.nearScale??1, far=f.farScale??near*3.15;
+    f.visual.scale.setScalar(near*siteEmphasis(dist,far/near));
+  }
+  s.model.updateMatrixWorld(true);
+  siteBox.setFromObject(s.site.identity);
+  s.top.copy(s.nativeFocus);s.top.y=Math.max(s.top.y,siteBox.isEmpty()?s.top.y:siteBox.max.y)+.12;
+  const within=spotVisibleUntil(s), previous=s._fv??1;
+  const visibleDistance=view?distance:dist;
+  const to=S.current?.id===s.id||(visibleDistance<within&&!s.crowded)?1:s.crowded||visibleDistance>within*1.08?0:previous;
+  const v=toward(previous,to,dt,FADE);
+  const changed=v!==previous;
+  if(changed){s._fv=v;setFade(s.model,v);}
+  if(s.near)updateNearForm(s,sightNearWeight(distance),v,changed);
+  for(const c of s.contextParts) {
+    const stage=c.userData.detailStage;
+    const weight=v*(view?(view[stage]??view.detail):siteDetailFade(Math.max(distance,dist),stage));
+    // (it rises once and stands, instead of filling in with the zoom; motion-law.js STAGE_ENTRY)
+    const fade=s.staged?stageStep(c.userData.entry||={},weight,dt):weight;
+    if(changed||c.userData.fade!==fade)setFade(c,fade);
+  }
+  for(const {object,stage} of s.site.viewLayers||[]) {
+    const fade=v*(view?.[stage]??1);
+    if(changed||object.userData.fade!==fade)setFade(object,fade);
+  }
+  s.site.distance=distance;
+  if(view)s.site.view=view;
+}
+// Which places are shown from where the camera stands (show-law.js): in their fixed spread-out order, each one that
+// has room on screen.
+const seen = new THREE.Vector3();
+// The room a place asks for on screen: its symbol's ring from afar; seen close, no more than the model itself is wide
+// (two models that stand apart on the ground do not crowd each other out of a close view).
+const roomOf = s => s.near?.w && s.near.half ? THREE.MathUtils.lerp(s.radius, Math.min(s.radius, s.near.half * s.model.scale.x * 1.15), s.near.w) : s.radius;
+function placeSelection() {
+  if (SPOTS[0].rank === undefined) spreadRanks(SPOTS.map(s => s.model.position), SPOTS.flatMap((s, i) => s.signature ? [i] : [])).forEach((r, i) => { SPOTS[i].rank = r; });
+  const focal = CITY_VIEW.pixelScale, halfHeight = focal * Math.tan(camera.fov * Math.PI / 360), halfWidth = halfHeight * camera.aspect;
+  const things = SPOTS.map(s => {
+    seen.copy(s.model.position).project(camera);
+    const depth = seen.z < 1 ? camera.position.distanceTo(s.model.position) : 0;
+    return { rank: s.rank, pinned: S.current?.id === s.id, crowded: s.crowded, away: !depth || Math.abs(seen.x) > 1.2 || Math.abs(seen.y) > 1.2,
+      x: seen.x * halfWidth, y: seen.y * halfHeight, radius: depth ? roomOf(s) * focal / depth : 0 };
+  });
+  const out = crowdedOut(things);
+  SPOTS.forEach((s, i) => { s.crowded = out.has(i); });
+}
+export function animateSpots(dt, t, dist) {
+  const big = THREE.MathUtils.clamp(GROW(dist), 1, GROW_MAX);
+  placeSelection();
+  SPOTS.forEach(s => {
+    if(s.site){updateTerrainSpot(s,dt,dist);return;}
+    // one law for every model: a place with a close-up comes all the way down to its real size (area.unit);
+    // one without keeps shrinking a little up close — never smaller on screen either way
+    const siteDistance=s.contextParts.length||s.area?camera.position.distanceTo(s.model.position):dist;
+    const g = s.area ? areaLandmarkScale(dist,s.area,s.k0,s.pk||1)/s.k0
+      : s.cityModel ? citySpotGrow(dist) : !s.signature ? sightGrow(dist) : THREE.MathUtils.clamp(GROW(dist), SPOT_GROW_MIN, s.overviewScaleMax ?? GROW_MAX),
+      // (pk: smaller inside the mountain pilot up close and in the middle distance; full size again in the overview, where
+      // every place should read at a glance)
+      k = s.k0 * g * (s.pk && s.pk !== 1 ? THREE.MathUtils.lerp(1, 1 / s.pk, overviewWeight(dist)) : 1);
+    const origin = cityLandmarkOrigin(s.model);
+    const local = cityProportionWeight(origin.x, origin.z);
+    const actual = fittedScale(k, s.model.userData.cityScaleMax) * (1 + (CITY_VIEW.landmarkScale - 1) * local), relative = actual / s.k0;
+    s.model.scale.setScalar(actual);
+    s.model.userData.groundRatio = s.groundK ? s.groundK / actual : 1; // (what moves on its ground keeps to it: the swans)
+    const close = local * CITY_VIEW.near;
+    const resting = Math.max(.004, -(s.model.userData.baseY || 0) * actual + .004);
+    // seen close it comes down onto the ground (from afar it stands a little above it, clear of what the ground does)
+    const nearW = s.near ? sightNearWeight(camera.position.distanceTo(s.model.position)) : 0;
+    // (its ground is the land's now, site-ground.js: it stands on it at every distance)
+    const lift = SITE_GROUND_ENABLED ? resting : .04 + (resting - .04) * Math.max(close, nearW);
+    s.model.position.y = s.ground + lift;
+    s.top.y = s.ground + close * lift + Math.max(.3 - .24 * close, s.h0 * relative);
+    s.radius = s.r0 * relative; // the selection ring follows the model as it is drawn now, not the icon-sized maximum
+    // the model shows wherever there is room for it (crowdedOut), and within its own limit if data/spots.json gives one,
+    // fading in place
+    const within = CITY_LANDMARK.active && s.id === 'piabandai' ? Infinity : spotVisibleUntil(s);
+    const to = (S.current?.id === s.id || (dist < within && !s.crowded)) ? 1 : s.crowded || dist > within * 1.08 ? 0 : s.staged ? +s.entry.standing : (s._fv ?? 1);
+    // (the model rises out of the ground and sinks into it, once, on the clock; motion-law.js STAGE_ENTRY)
+    const v = s.staged ? stageStep(s.entry, to, dt)
+      : toward(s._fv ?? 1, to, dt, FADE);
+    if (s.staged) s.model.scale.y = actual * riseHeight(v);
+    const drawn = (s.staged ? riseVeil(v) : v) * (s.model.userData.groupFade ?? 1); // (a Niigata city symbol also fades while its group changes arrangement)
+    const visibilityChanged = drawn !== (s._drawn ?? 1);
+    s._fv = v; if (visibilityChanged) { s._drawn = drawn; setFade(s.model, drawn); }
+    if (s.near) updateNearForm(s, nearW, drawn, visibilityChanged, actual, s.ground + Math.max(SIGHT_NEAR.rest, -(s.model.userData.baseY || 0) * actual + SIGHT_NEAR.rest));
+    const contextWeight = siteDetailFade(Math.max(siteDistance, dist));
+    s.contextParts.forEach(c => {
+      const around = s.staged ? stageStep(c.userData.entry ||= {}, s.entry.standing ? contextWeight : 0, dt) : 1;
+      const contextFade = drawn * (s.staged ? riseVeil(around) : contextWeight);
+      c.scale.setScalar(c.userData.nativeScale/actual); c.scale.y *= riseHeight(around);
+      if (visibilityChanged||c.userData.fade !== contextFade) setFade(c, contextFade);
+    });
+  });
+  grown = big;
+  // the ground each shown model stands over now: the houses under it are not drawn (fade.js)
+  const holes = CITY_VIEW_UNIFORMS.uPlaceHoles.value; holes.fill(0);
+  SPOTS.slice(0, PLACE_HOLES).forEach((s, i) => {
+    if (s.site || !((s._fv ?? 1) > 0)) return;
+    holes[i * 3] = s.model.position.x; holes[i * 3 + 1] = s.model.position.z; holes[i * 3 + 2] = s.radius * PLACE_FOOTPRINT_OF_RING * (s._fv ?? 1);
+  });
+  anims.forEach(a => {
+    const o = a.o;
+    if (a.kind === 'extra') { a.update(t); }
+    else if (a.kind === 'steam') { const u = (t * .35 + a.ph) % 1; o.position.y = a.y + u * .9; o.scale.setScalar(.6 + u * 1.4); o.material.opacity = .5 * (1 - u); }
+    else if (a.kind === 'paddle') { o.rotation.x = Math.sin(t * 1.3 + a.ph) * .2; o.rotation.z = Math.cos(t * 1.3 + a.ph) * .12; }
+    else if (a.kind === 'bob') { o.position.y = .05 + Math.sin(t * 1.6 + a.ph) * .03; o.rotation.y = Math.sin(t * .4 + a.ph) * .6; o.rotation.z = Math.sin(t * 1.3 + a.ph) * .06; }
+    else if (a.kind === 'cable') { const g = (t * .05 + a.ph) % 2, u = g < 1 ? g : 2 - g; o.position.copy(a.a).lerp(a.b, u); o.position.y -= .1; }
+    else if (a.kind === 'burst') { if (eventOn(a.place ??= SPOTS.find(s => s.id === a.of), S.season)) { const s = .85 + .15 * Math.sin(t * 3); o.scale.setScalar(s); o.rotation.y = t * .3; } } // the sign stays all year; it is alive only while the event is on
+    else if (a.kind === 'leap') { const u = (t * .45) % 1.6; const k = Math.min(u, 1); o.position.set(.35 - .5 + k, .06 + Math.max(0, Math.sin(k * Math.PI)) * .6, .55); o.rotation.z = -Math.cos(k * Math.PI) * 1.1; o.visible = u < 1; }
+  });
+  const onLake = swans.parent?.userData.groundRatio ?? 1;
+  swans.children.forEach(s => { const u = s.userData; u.a += dt * u.sp; s.position.set(Math.cos(u.a) * u.r * 1.45 * onLake, .1 + Math.sin(t * 2 + u.a * 3) * .015, Math.sin(u.a) * u.r * .85 * onLake); s.rotation.y = -u.a; });
+  // the selected place gets a pulsing ring
+  const sel = S.current || SPOTS.find(s => s.el && s.el.classList.contains('on'));
+  pick.visible = false; // the selection ring is off for now (user 10-31); the card and the label show what is picked
+  if (sel) { const k = sel.radius * (1 + .03 * Math.sin(t * 3)); pick.scale.set(k, k, k); pick.position.set(sel.model.position.x, sel.ground + .08, sel.model.position.z); pick.material.opacity = .5 + .15 * Math.sin(t * 3); }
+}
+

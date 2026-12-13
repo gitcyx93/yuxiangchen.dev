@@ -1,0 +1,150 @@
+{
+  "hubs": {
+    "ngt": {
+      "lonlat": [139.061, 37.912],
+      "name": {"zh": "新潟站", "en": "Niigata Station", "ja": "新潟駅"}
+    },
+    "tky": {
+      "lonlat": null,
+      "name": {"zh": "东京站", "en": "Tokyo Station", "ja": "東京駅"}
+    },
+    "port": {
+      "lonlat": [139.06, 37.935],
+      "name": {"zh": "新潟港", "en": "Niigata Port", "ja": "新潟港"}
+    },
+    "tsb": {
+      "lonlat": [138.943, 37.645],
+      "name": {"zh": "燕三条站", "en": "Tsubame-Sanjo Station", "ja": "燕三条駅"}
+    },
+    "nag": {
+      "lonlat": [138.851, 37.447],
+      "name": {"zh": "长冈站", "en": "Nagaoka Station", "ja": "長岡駅"}
+    },
+    "yuz": {
+      "lonlat": [138.809, 36.936],
+      "name": {"zh": "越后汤泽站", "en": "Echigo-Yuzawa Station", "ja": "越後湯沢駅"}
+    },
+    "tok": {
+      "lonlat": [138.757, 37.127],
+      "name": {"zh": "十日町站", "en": "Tokamachi Station", "ja": "十日町駅"}
+    },
+    "joe": {
+      "lonlat": [138.248, 37.081],
+      "name": {"zh": "上越妙高站", "en": "Joetsu-Myoko Station", "ja": "上越妙高駅"}
+    },
+    "nao": {
+      "lonlat": [138.243, 37.172],
+      "name": {"zh": "直江津站", "en": "Naoetsu Station", "ja": "直江津駅"}
+    },
+    "itg": {
+      "lonlat": [137.862, 37.039],
+      "name": {"zh": "糸鱼川站", "en": "Itoigawa Station", "ja": "糸魚川駅"}
+    },
+    "mur": {
+      "lonlat": [139.48, 38.224],
+      "name": {"zh": "村上站", "en": "Murakami Station", "ja": "村上駅"}
+    },
+    "ryo": {
+      "lonlat": [138.438, 38.081],
+      "name": {"zh": "两津港", "en": "Ryotsu Port", "ja": "両津港"}
+    },
+    "saw": {
+      "lonlat": [138.33, 38.03],
+      "name": {"zh": "佐和田", "en": "Sawata", "ja": "佐和田"}
+    },
+    "ura": {
+      "lonlat": [138.918, 37.166],
+      "name": {"zh": "浦佐站", "en": "Urasa Station", "ja": "浦佐駅"}
+    },
+    "ysd": {
+      "lonlat": [138.881, 37.686],
+      "name": {"zh": "吉田站", "en": "Yoshida Station", "ja": "吉田駅"}
+    },
+    "ogp": {
+      "lonlat": [138.283, 37.815],
+      "name": {"zh": "小木港", "en": "Ogi Port", "ja": "小木港"}
+    }
+  },
+  "lines": {
+    "jsk": {"zh": "上越新干线", "en": "Joetsu Shinkansen", "ja": "上越新幹線"},
+    "hsk": {"zh": "北陆新干线", "en": "Hokuriku Shinkansen", "ja": "北陸新幹線"},
+    "inaho": {"zh": "特急稻穗号", "en": "Ltd. Exp. Inaho", "ja": "特急いなほ"},
+    "shinetsu": {"zh": "信越本线", "en": "Shin-etsu Line", "ja": "信越本線"},
+    "haneuma": {"zh": "妙高跳马线", "en": "Myoko Haneuma Line", "ja": "妙高はねうまライン"},
+    "hokuhoku": {"zh": "北越急行", "en": "Hokuhoku Line", "ja": "ほくほく線"},
+    "bus": {"zh": "巴士", "en": "Bus", "ja": "バス"},
+    "jet": {"zh": "喷射船", "en": "Jetfoil", "ja": "ジェットフォイル"},
+    "sadobus": {"zh": "佐渡巴士", "en": "Sado bus", "ja": "佐渡バス"},
+    "ferry": {"zh": "渡轮", "en": "Ferry", "ja": "フェリー"},
+    "walk": {"zh": "步行", "en": "Walk", "ja": "徒歩"},
+    "echigo": {"zh": "越后线", "en": "Echigo Line", "ja": "越後線"},
+    "echigobus": {"zh": "越后线 + 巴士", "en": "Echigo Line + bus", "ja": "越後線＋バス"},
+    "taxi": {"zh": "出租车", "en": "Taxi", "ja": "タクシー"},
+    "yahiko": {"zh": "弥彦线", "en": "Yahiko Line", "ja": "弥彦線"},
+    "jrbus": {"zh": "JR + 接驳巴士", "en": "JR + shuttle", "ja": "JR＋シャトルバス"},
+    "jrtaxi": {"zh": "JR 到水原站 + 出租车", "en": "JR to Suibara + taxi", "ja": "JR水原駅＋タクシー"},
+    "haneumabus": {"zh": "妙高跳马线 + 巴士", "en": "Haneuma Line + bus", "ja": "はねうまライン＋バス"},
+    "tokimeki": {"zh": "越后心动铁道", "en": "Echigo Tokimeki Rwy", "ja": "えちごトキめき鉄道"},
+    "joetsuline": {"zh": "JR 上越线", "en": "JR Joetsu Line", "ja": "JR上越線"},
+    "uetsu": {"zh": "JR 羽越本线", "en": "JR Uetsu Line", "ja": "JR羽越本線"},
+    "drive": {"zh": "开车", "en": "Drive", "ja": "車"},
+    "carferry": {"zh": "汽车渡轮（含上下船）", "en": "Car ferry (incl. boarding)", "ja": "カーフェリー（乗下船込み）"}
+  },
+  "edges": [
+    {"from": "ngt", "to": "tsb", "minutes": 12, "icon": "🚄", "line": "jsk"},
+    {"from": "tsb", "to": "nag", "minutes": 11, "icon": "🚄", "line": "jsk"},
+    {"from": "nag", "to": "ura", "minutes": 13, "icon": "🚄", "line": "jsk"},
+    {"from": "ura", "to": "yuz", "minutes": 12, "icon": "🚄", "line": "jsk"},
+    {"from": "tky", "to": "yuz", "minutes": 75, "icon": "🚄", "line": "jsk"},
+    {"from": "tky", "to": "joe", "minutes": 115, "icon": "🚄", "line": "hsk"},
+    {"from": "joe", "to": "itg", "minutes": 15, "icon": "🚄", "line": "hsk"},
+    {"from": "ngt", "to": "mur", "minutes": 50, "icon": "🚃", "line": "inaho"},
+    {"from": "nag", "to": "nao", "minutes": 75, "icon": "🚃", "line": "shinetsu"},
+    {"from": "nao", "to": "joe", "minutes": 10, "icon": "🚃", "line": "haneuma"},
+    {"from": "yuz", "to": "tok", "minutes": 45, "icon": "🚃", "line": "hokuhoku"},
+    {"from": "tok", "to": "nao", "minutes": 60, "icon": "🚃", "line": "hokuhoku"},
+    {"from": "ngt", "to": "port", "minutes": 15, "icon": "🚌", "line": "bus"},
+    {"from": "port", "to": "ryo", "minutes": 65, "icon": "⛴️", "line": "jet"},
+    {"from": "ngt", "to": "ysd", "minutes": 50, "icon": "🚃", "line": "echigo"},
+    {"from": "ysd", "to": "tsb", "minutes": 15, "icon": "🚃", "line": "yahiko"},
+    {"from": "ryo", "to": "saw", "minutes": 50, "icon": "🚌", "line": "sadobus"},
+    {"from": "saw", "to": "ogp", "minutes": 60, "icon": "🚌", "line": "sadobus"},
+    {"from": "nao", "to": "ogp", "minutes": 160, "icon": "⛴️", "line": "ferry", "noWinter": true}
+  ],
+  "ports": {
+    "ngt": [139.06, 37.935],
+    "ryo": [138.438, 38.081],
+    "nao": [138.243, 37.172],
+    "ogp": [138.283, 37.815]
+  },
+  "tokyoGate": [138.86, 36.76],
+  "tokyoDriveMinutes": 130,
+  "waitMinutes": 10,
+  "presets": [
+    {
+      "name": {"zh": "⛄ 汤泽一日游（东京出发）", "en": "⛄ Yuzawa day trip from Tokyo", "ja": "⛄ 東京から湯沢日帰り"},
+      "stops": ["yuzawa", "kiyotsu"],
+      "start": "tky"
+    },
+    {
+      "name": {"zh": "⛩️ 新潟经典一日", "en": "⛩️ Niigata classics", "ja": "⛩️ 新潟の定番めぐり"},
+      "stops": ["yahiko", "tera"],
+      "start": "ngt"
+    },
+    {
+      "name": {"zh": "🪙 佐渡探险", "en": "🪙 Sado adventure", "ja": "🪙 佐渡ぼうけん"},
+      "stops": ["kinzan", "ogi"],
+      "start": "ngt"
+    },
+    {
+      "name": {"zh": "🐬 新潟市里转一圈", "en": "🐬 Around Niigata City", "ja": "🐬 新潟市内めぐり"},
+      "stops": ["marinepia", "piabandai"],
+      "start": "ngt"
+    },
+    {
+      "name": {"zh": "🦢 看天鹅 + 泡温泉", "en": "🦢 Swans & hot springs", "ja": "🦢 白鳥と温泉"},
+      "stops": ["hyoko", "tsukioka"],
+      "start": "ngt"
+    }
+  ]
+}

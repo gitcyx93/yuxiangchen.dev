@@ -1,0 +1,13 @@
+{
+ "west": 137.6,
+ "east": 140.218,
+ "south": 36.72,
+ "north": 38.58,
+ "width": 1585,
+ "height": 1129,
+ "ridge": 0.6,
+ "top": 8,
+ "key": "f0b591ab6b74ca6f7c9fb3bb173f2d4d02b87696e2d01e557649e21644f4782b",
+ "source": "tools/bake-lite-relief.mjs from data/terrain-surface.json",
+ "encoding": "RG: normal x (east), z (south) as 0..1 for -1..1; B: .5 + ridge / ridge; A: height / top, 0 where no land is drawn; rows north to south"
+}

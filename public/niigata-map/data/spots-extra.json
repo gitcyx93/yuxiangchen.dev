@@ -1,0 +1,414 @@
+[
+  {
+    "id": "shibata_castle",
+    "name": {
+      "zh": "新发田城",
+      "en": "Shibata Castle",
+      "ja": "新発田城"
+    },
+    "town": {
+      "zh": "新发田市",
+      "en": "Shibata",
+      "ja": "新発田市"
+    },
+    "emoji": "🏯",
+    "color": "#64748b",
+    "lonlat": [
+      139.323937,
+      37.954396
+    ],
+    "tier": "B",
+    "form": "building",
+    "scale": 1,
+    "showWithin": 150,
+    "what": {
+      "zh": "三层城橹、护城河和黑白城墙。三阶橹可从外侧欣赏；部分建筑有季节性开放安排。",
+      "en": "A three-storey turret, moat and black-and-white castle walls. The three-storey turret can be viewed from outside; some buildings open seasonally.",
+      "ja": "三階櫓と堀、白と黒の城壁が残るお城。三階櫓は外から見学でき、一部の建物は季節によって公開期間が異なります。"
+    },
+    "why": {
+      "zh": "看三只鯱装饰的独特城橹",
+      "en": "See the distinctive turret topped with three shachihoko ornaments",
+      "ja": "三匹の鯱を載せた珍しい櫓を見る"
+    },
+    "best": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "byTrain": {
+      "time": {
+        "zh": "按出发地及班次查询",
+        "en": "Check your route and timetable",
+        "ja": "出発地・時刻表で確認"
+      },
+      "how": {
+        "zh": "JR 到新发田站后步行约 20 分钟。",
+        "en": "Take JR to Shibata Station, then walk about 20 minutes.",
+        "ja": "JR新発田駅から徒歩約20分。"
+      }
+    },
+    "byCar": {
+      "time": {
+        "zh": "参见到达方式",
+        "en": "See access details",
+        "ja": "アクセス欄を参照"
+      },
+      "how": {
+        "zh": "圣笼新发田 IC 后约 15 分钟。",
+        "en": "About 15 minutes from Seiro-Shibata Interchange.",
+        "ja": "聖籠新発田ICから約15分。"
+      }
+    },
+    "events": {},
+    "trip": {
+      "hub": "ngt",
+      "minutes": 65,
+      "icon": "🚃",
+      "line": "jrbus",
+      "stay": 75
+    },
+    "source": {
+      "url": "https://niigata-kankou.or.jp/spot/detail_10246.html",
+      "checked": "2026-10-28",
+      "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；顺序为经度、纬度；旅游定位点，非测绘边界",
+      "tripNote": "行程面板末段分钟为规划估算，非实时班次；停留时长为建议值"
+    }
+  },
+  {
+    "id": "aga_cruise",
+    "name": {
+      "zh": "阿贺野川游船",
+      "en": "Agano River Cruise",
+      "ja": "阿賀野川ライン舟下り"
+    },
+    "town": {
+      "zh": "阿贺町",
+      "en": "Aga",
+      "ja": "阿賀町"
+    },
+    "emoji": "🛥️",
+    "color": "#408f8a",
+    "lonlat": [
+      139.306984,
+      37.737683
+    ],
+    "tier": "B",
+    "form": "landform",
+    "scale": 1,
+    "showWithin": 150,
+    "what": {
+      "zh": "从阿贺之里登船，沿河看两岸山林。是否开航取决于天气与河况，请出发前确认。",
+      "en": "Board at Aga-no-Sato for a cruise past the wooded riverbanks. Sailings depend on the weather and river conditions; check before setting out.",
+      "ja": "阿賀の里から乗船し、川沿いの山や森を眺める船旅。天候や川の状況によって運航が変わるので、出発前にご確認ください。"
+    },
+    "why": {
+      "zh": "补上阿贺地区的河谷游览",
+      "en": "Explore the river valley in the Aga area",
+      "ja": "阿賀の渓谷を船でめぐる"
+    },
+    "best": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "byTrain": {
+      "time": {
+        "zh": "按出发地及班次查询",
+        "en": "Check your route and timetable",
+        "ja": "出発地・時刻表で確認"
+      },
+      "how": {
+        "zh": "JR 到东下条站后步行约 20 分钟至阿贺之里。",
+        "en": "Take JR to Higashi-Gejo Station, then walk about 20 minutes to Aga-no-Sato.",
+        "ja": "JR東下条駅から阿賀の里まで徒歩約20分。"
+      }
+    },
+    "byCar": {
+      "time": {
+        "zh": "参见到达方式",
+        "en": "See access details",
+        "ja": "アクセス欄を参照"
+      },
+      "how": {
+        "zh": "三川 IC 后约 10 分钟至阿贺之里。",
+        "en": "About 10 minutes from Mikawa Interchange to Aga-no-Sato.",
+        "ja": "三川ICから阿賀の里まで約10分。"
+      }
+    },
+    "events": {},
+    "trip": {
+      "hub": "ngt",
+      "minutes": 85,
+      "icon": "🚃",
+      "line": "jrbus",
+      "stay": 90
+    },
+    "source": {
+      "url": "https://niigata-kankou.or.jp/spot/detail_9889.html",
+      "checked": "2026-10-28",
+      "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；顺序为经度、纬度；旅游定位点，非测绘边界",
+      "tripNote": "行程面板末段分钟为规划估算，非实时班次；停留时长为建议值"
+    }
+  },
+  {
+    "id": "tsubame_museum",
+    "name": {
+      "zh": "燕市产业史料馆",
+      "en": "Tsubame Industrial Materials Museum",
+      "ja": "燕市産業史料館"
+    },
+    "shortName": {"zh": "燕市产业史料馆", "en": "Tsubame Museum", "ja": "燕市産業史料館"},
+    "town": {
+      "zh": "燕市",
+      "en": "Tsubame",
+      "ja": "燕市"
+    },
+    "emoji": "🔨",
+    "color": "#b87949",
+    "lonlat": [
+      138.919568,
+      37.652797
+    ],
+    "tier": "B",
+    "form": "building",
+    "scale": 1,
+    "showWithin": 150,
+    "what": {
+      "zh": "看金属器具和工艺作品，了解燕的金属加工传统；可查询当日开放的手作体验。",
+      "en": "Discover Tsubame’s metalworking tradition through tools and crafted objects. Check which hands-on workshops are available on the day.",
+      "ja": "金属製品や工芸作品を通して、燕の金属加工の歴史に触れられます。当日参加できるものづくり体験もご確認ください。"
+    },
+    "why": {
+      "zh": "用一把小锤子认识燕的工艺",
+      "en": "Get to know Tsubame’s craft traditions with a small hammer",
+      "ja": "小さな金づちで燕のものづくりに触れる"
+    },
+    "best": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "byTrain": {
+      "time": {
+        "zh": "按出发地及班次查询",
+        "en": "Check your route and timetable",
+        "ja": "出発地・時刻表で確認"
+      },
+      "how": {
+        "zh": "到燕三条站后查询出租车或当地交通。",
+        "en": "From Tsubame-Sanjo Station, check taxi or local transport options.",
+        "ja": "燕三条駅からタクシーや地域の交通機関をご確認ください。"
+      }
+    },
+    "byCar": {
+      "time": {
+        "zh": "参见到达方式",
+        "en": "See access details",
+        "ja": "アクセス欄を参照"
+      },
+      "how": {
+        "zh": "目的地：燕市大曲 4330-1。",
+        "en": "Destination: 4330-1 Omagari, Tsubame.",
+        "ja": "目的地：燕市大曲4330-1。"
+      }
+    },
+    "events": {},
+    "trip": {
+      "hub": "tsb",
+      "minutes": 10,
+      "icon": "🚕",
+      "line": "taxi",
+      "stay": 90
+    },
+    "source": {
+      "url": "https://niigata-kankou.or.jp/spot/detail_9852.html",
+      "checked": "2026-10-28",
+      "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；顺序为经度、纬度；旅游定位点，非测绘边界",
+      "tripNote": "行程面板末段分钟为规划估算，非实时班次；停留时长为建议值"
+    }
+  },
+  {
+    "id": "ryugakubo",
+    "name": {
+      "zh": "龙之洼",
+      "en": "Ryugakubo Pond",
+      "ja": "龍ヶ窪"
+    },
+    "town": {
+      "zh": "津南町",
+      "en": "Tsunan",
+      "ja": "津南町"
+    },
+    "emoji": "🌿",
+    "color": "#399bb3",
+    "lonlat": [
+      138.628922,
+      36.974033
+    ],
+    "tier": "B",
+    "form": "landform",
+    "scale": 1,
+    "showWithin": 150,
+    "what": {
+      "zh": "沿林间步道走近不断涌出泉水的池塘，岸边留有龙的传说与小神社。冬季关闭。",
+      "en": "Follow a woodland path to a pond fed by flowing springs. A small shrine and dragon legends remain by the water. Closed in winter.",
+      "ja": "森の遊歩道を歩くと、絶えず湧き水が流れ込む池に出会えます。ほとりには龍の伝説と小さな神社が残ります。冬季は閉鎖。"
+    },
+    "why": {
+      "zh": "津南的林间涌泉与散步",
+      "en": "A woodland walk beside Tsunan’s clear springs",
+      "ja": "津南の森と湧き水を楽しむ散策"
+    },
+    "best": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "byTrain": {
+      "time": {
+        "zh": "按出发地及班次查询",
+        "en": "Check your route and timetable",
+        "ja": "出発地・時刻表で確認"
+      },
+      "how": {
+        "zh": "JR 到津南站后出租车约 15 分钟。",
+        "en": "Take JR to Tsunan Station, then a taxi for about 15 minutes.",
+        "ja": "JR津南駅からタクシーで約15分。"
+      }
+    },
+    "byCar": {
+      "time": {
+        "zh": "参见到达方式",
+        "en": "See access details",
+        "ja": "アクセス欄を参照"
+      },
+      "how": {
+        "zh": "越后川口 IC 或盐泽石打 IC 后约 60 分钟。",
+        "en": "About 60 minutes from Echigo-Kawaguchi or Shiozawa-Ishiuchi Interchange.",
+        "ja": "越後川口ICまたは塩沢石打ICから約60分。"
+      }
+    },
+    "events": {},
+    "trip": {
+      "hub": "tok",
+      "minutes": 50,
+      "icon": "🚃",
+      "line": "jrtaxi",
+      "stay": 90
+    },
+    "source": {
+      "url": "https://niigata-kankou.or.jp/spot/detail_6988.html",
+      "checked": "2026-10-28",
+      "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；顺序为经度、纬度；旅游定位点，非测绘边界",
+      "tripNote": "行程面板末段分钟为规划估算，非实时班次；停留时长为建议值"
+    }
+  },
+  {
+    "id": "onogame",
+    "name": {
+      "zh": "大野龟",
+      "en": "Onogame",
+      "ja": "大野亀"
+    },
+    "town": {
+      "zh": "佐渡市",
+      "en": "Sado",
+      "ja": "佐渡市"
+    },
+    "emoji": "🌼",
+    "color": "#91a34a",
+    "lonlat": [
+      138.466476,
+      38.320963
+    ],
+    "tier": "B",
+    "form": "landform",
+    "scale": 1,
+    "showWithin": 150,
+    "what": {
+      "zh": "佐渡北部伸向海中的巨大岩体，初夏坡地上的黄色花朵是这里的代表景色。",
+      "en": "A huge rocky outcrop projecting into the sea in northern Sado. Yellow flowers covering the slopes in early summer are its signature sight.",
+      "ja": "佐渡の北部で海に突き出す大きな岩山。初夏に斜面を彩る黄色い花が、ここを代表する風景です。"
+    },
+    "why": {
+      "zh": "补上佐渡北部海岸",
+      "en": "Explore the northern coast of Sado",
+      "ja": "佐渡の北の海岸をめぐる"
+    },
+    "best": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "byTrain": {
+      "time": {
+        "zh": "按出发地及班次查询",
+        "en": "Check your route and timetable",
+        "ja": "出発地・時刻表で確認"
+      },
+      "how": {
+        "zh": "由两津港查询内海府线班次；部分日期需预约。",
+        "en": "Check the Uchikaifu Line bus timetable from Ryotsu Port; reservations are required on some dates.",
+        "ja": "両津港から内海府線の運行時刻をご確認ください。日によって予約が必要です。"
+      }
+    },
+    "byCar": {
+      "time": {
+        "zh": "参见到达方式",
+        "en": "See access details",
+        "ja": "アクセス欄を参照"
+      },
+      "how": {
+        "zh": "两津港出发约 55 分钟。",
+        "en": "About 55 minutes from Ryotsu Port.",
+        "ja": "両津港から約55分。"
+      }
+    },
+    "events": {},
+    "trip": {
+      "hub": "ryo",
+      "minutes": 55,
+      "icon": "🚕",
+      "line": "taxi",
+      "stay": 60
+    },
+    "source": {
+      "url": "https://niigata-kankou.or.jp/spot/detail_9969.html",
+      "checked": "2026-10-28",
+      "coordinateMethod": "官方页面 JSON-LD GeoCoordinates；顺序为经度、纬度；旅游定位点，非测绘边界",
+      "tripNote": "行程面板末段分钟为规划估算，非实时班次；停留时长为建议值"
+    }
+  }
+]

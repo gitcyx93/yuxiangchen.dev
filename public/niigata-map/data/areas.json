@@ -1,0 +1,11 @@
+[
+  {"id": "ogi", "spot": "ogi", "lonlat": [138.281, 37.815], "radius": 0.5, "loadWithin": 62, "far": 18, "near": 9,
+   "unit": 0.17,
+   "anchor": {"lonlat": [138.2754, 37.8125], "ry": 0.6}},
+  {"id": "shukunegi", "spot": "shukunegi", "lonlat": [138.257, 37.809], "radius": 0.35, "loadWithin": 62, "far": 16, "near": 9,
+   "unit": 0.14,
+   "anchor": {"lonlat": [138.2570, 37.8108]}},
+  {"id": "toki", "spot": "toki", "lonlat": [138.4215, 38.0365], "radius": 0.45, "loadWithin": 62, "far": 18, "near": 9,
+   "unit": 0.14,
+   "anchor": {"lonlat": [138.4220, 38.0378]}}
+]

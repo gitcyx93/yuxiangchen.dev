@@ -1,0 +1,105 @@
+{
+  "mirror_commit": "760afd035e8fc3cd7fb5bc58d49a967649875e3e",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "status": "candidate; byte identity and decoding verified, not listening-approved",
+  "files": [
+    {
+      "file": "ui/kenney-candidates/interface-sounds/bong_001.ogg",
+      "bytes": 4848,
+      "sha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710",
+      "git_blob_sha1": "562ddb329e06f5913232c866909eecf6ece87f7d",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/bong_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/click_001.ogg",
+      "bytes": 4876,
+      "sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+      "git_blob_sha1": "7ca77c7186126ce177640aad0c7ccc4c59bf4446",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/click_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/click_002.ogg",
+      "bytes": 4275,
+      "sha256": "adcd1f4adc35f1b41bc1b5bbefeff7aa44f2f3f0d96d3199b544140c7c1e761c",
+      "git_blob_sha1": "4564b888c25143eaed79c384a5ce02054813a41c",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/click_002.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/close_001.ogg",
+      "bytes": 9915,
+      "sha256": "44af8249b933e0fd35ec957a638bb1a0b01f85b53fbe9674bf77bd3ca3168ef4",
+      "git_blob_sha1": "b2545e717336d5fdb7a6f87d048eb950b7fca212",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/close_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/drop_001.ogg",
+      "bytes": 5859,
+      "sha256": "692ee3a6f1821402ca649ff735bee9591dc4846c8098fc7d6a90fd15fa57c1af",
+      "git_blob_sha1": "091750a730dafb33f7aefd781af78ea9633b08d9",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/drop_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/glass_001.ogg",
+      "bytes": 6103,
+      "sha256": "183eebee20eb0a532b0b85104d139cbf2673eb66d95c3cc733ac9ea98362e7e8",
+      "git_blob_sha1": "fe0a11eb2c3f427e528239776352f552c1944ca6",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/glass_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/open_001.ogg",
+      "bytes": 9834,
+      "sha256": "a27c6bb0df7da1e6af5dd5937593c98bc58b6e513f42fe6a3254cd6a6949c648",
+      "git_blob_sha1": "699b498488d18c97987680c723a7c289a2c9624a",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/open_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/pluck_001.ogg",
+      "bytes": 6317,
+      "sha256": "be97ec4893a02d6eccfb678daa76c83e34cb2583b834ec2593d2641def739fa4",
+      "git_blob_sha1": "106118c380a40b890f51fde97bd9467f392cf037",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/pluck_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/scroll_001.ogg",
+      "bytes": 21633,
+      "sha256": "320c6aafb2c7a503eae508dc443b72d7f7c0a317bfd16813157ed400cd04cf16",
+      "git_blob_sha1": "71c2d3ebaa288792d3b989590c12d39ec03840b4",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/scroll_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/switch_001.ogg",
+      "bytes": 6753,
+      "sha256": "3b74efad87f1e69dbd1d05c5ad952ab90859b5a3d11da6ec5bd79b4f03b42afa",
+      "git_blob_sha1": "8a0985174584fee1e0292985b3ac009ddc51ae18",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/switch_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/switch_002.ogg",
+      "bytes": 7097,
+      "sha256": "6fc395be2ad1f99ce318a5d28f98fb76dbeb676d83a0b28239d8c1fb90736180",
+      "git_blob_sha1": "849bf7abb328909c041a80a3aefcc1949af94b42",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/switch_002.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/interface-sounds/tick_001.ogg",
+      "bytes": 4497,
+      "sha256": "9d057b918024c787bbe6c00beed13a7ef72a3fa0c259add3cef36582792f4230",
+      "git_blob_sha1": "e5827a019cab63151000cc06e581c1ea53ef1e6a",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/interface-sounds/Audio/tick_001.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/ui-audio/click1.ogg",
+      "bytes": 4983,
+      "sha256": "59175ac17cd49a68dd736285738441287636112a84a6f7ce0d89921bda5a5360",
+      "git_blob_sha1": "502a729739d22a9effeaf79869f373864acd4ceb",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/ui-audio/Audio/click1.ogg"
+    },
+    {
+      "file": "ui/kenney-candidates/ui-audio/switch1.ogg",
+      "bytes": 6104,
+      "sha256": "efdd1d1e2904fb2d81259cd96bb80101caceae94be02baa4b5310714a6708b19",
+      "git_blob_sha1": "f72d399c36cd8aed077ee69cd7a37940c9575324",
+      "source": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/ui-audio/Audio/switch1.ogg"
+    }
+  ]
+}

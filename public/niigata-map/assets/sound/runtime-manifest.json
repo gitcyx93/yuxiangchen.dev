@@ -1,0 +1,43 @@
+{
+  "license": "CC0-1.0",
+  "source_manifest": "kenney-manifest.json",
+  "conversion": "FFmpeg: PCM signed 16-bit little-endian WAV, 44100 Hz, mono; no trimming or gain normalization",
+  "purpose": "Web Audio decoding on the iOS 16.4 baseline and current browsers",
+  "files": [
+    {
+      "file": "ui/runtime/click.wav",
+      "source": "ui/kenney-candidates/interface-sounds/click_001.ogg",
+      "source_sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+      "sha256": "bb518366184cdc8a33bfcfaac732a4372484525011a8a1981dd1152d0d8eea4f",
+      "bytes": 8644
+    },
+    {
+      "file": "ui/runtime/toggle.wav",
+      "source": "ui/kenney-candidates/interface-sounds/switch_002.ogg",
+      "source_sha256": "6fc395be2ad1f99ce318a5d28f98fb76dbeb676d83a0b28239d8c1fb90736180",
+      "sha256": "e32ee2dea04154c46cf0d766fd7b4fdd26b7ad6ded982e51a549f42538cfb4a9",
+      "bytes": 53708
+    },
+    {
+      "file": "ui/runtime/bong.wav",
+      "source": "ui/kenney-candidates/interface-sounds/bong_001.ogg",
+      "source_sha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710",
+      "sha256": "84262e1134ecaa3c62dff64027f441014ceeec45e439295e71a6ca57f0fa4a76",
+      "bytes": 10656
+    },
+    {
+      "file": "ui/runtime/drop.wav",
+      "source": "ui/kenney-candidates/interface-sounds/drop_001.ogg",
+      "source_sha256": "692ee3a6f1821402ca649ff735bee9591dc4846c8098fc7d6a90fd15fa57c1af",
+      "sha256": "05ba057b6d8f15a528061217081443117368d6e00e96c319c00a519ff5833573",
+      "bytes": 11726
+    },
+    {
+      "file": "ui/runtime/glass.wav",
+      "source": "ui/kenney-candidates/interface-sounds/glass_001.ogg",
+      "source_sha256": "183eebee20eb0a532b0b85104d139cbf2673eb66d95c3cc733ac9ea98362e7e8",
+      "sha256": "d3a98e09056b73c5fc0bf11d448aacd00535c44fe117b4b7cb706825e2061b15",
+      "bytes": 24380
+    }
+  ]
+}
