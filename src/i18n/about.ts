@@ -1,82 +1,137 @@
-// About 页的文案。先做中文；英文、日文版按同样的结构补一份即可。
+// About 页的文案，中文、英文、日文三份，结构相同。
+// 2026-12-02：主人给了要点（中国人、住新潟、MBA 在读、做过摄影师、做 iOS 和 Mac 开发、在做的项目），
+// 让 agent 写，字要少。三种语言的句子都是 agent 写的，等主人改。
 
-export type Lang = 'zh';
+export type Lang = 'zh' | 'en' | 'ja';
+
+type Link = { label: string; href: string };
 
 type Project = {
   name: string;
   desc: string;
-  href?: string;
-  meta: string;
-};
-
-type Season = {
-  season: string;
-  name: string;
-  href: string;
-  thumb: string;
+  /** 项目下面的一排小链接 */
+  links?: Link[];
+  /** 右侧的状态小字，如「制作中」 */
+  meta?: string;
 };
 
 export type About = {
   htmlLang: string;
+  path: string;
+  langName: string;
   title: string;
   description: string;
   name: string;
-  lede: string;
-  labels: { work: string; animations: string; why: string; contact: string };
-  animations: { desc: string; seasons: Season[] };
-  more: Project[];
-  why: { paragraphs: string[]; quote: string[] };
-  contact: { label: string; value: string; href: string }[];
+  nameLocal?: string;
+  /** 一句一个元素，换行只落在句与句之间 */
+  lede: string[];
+  photo: { src: string; alt: string; href: string; caption: string };
+  labels: { work: string; contact: string; langs: string };
+  work: Project[];
+  contact: Link[];
   contactNote: string;
 };
+
+const PHOTO = '/portrait-retouch/portrait.webp';
+const RETOUCH = '/portrait-retouch/';
+const MAIL = { label: 'chen@yuxiangchen.dev', href: 'mailto:chen@yuxiangchen.dev' };
+const GITHUB = { label: 'GitHub', href: 'https://github.com/gitcyx93' };
+const ARCHIVE = 'https://github.com/gitcyx93/niigata-data-archive';
+const FILMS = {
+  spring: '/niigata/takada-yozakura.html',
+  summer: '/niigata/nagaoka-hanabi.html',
+  autumn: '/niigata/yahiko.html',
+  winter: '/niigata/yuzawa.html',
+};
+
+export const LANGS: Lang[] = ['zh', 'en', 'ja'];
 
 export const ABOUT: Record<Lang, About> = {
   zh: {
     htmlLang: 'zh-CN',
+    path: '/',
+    langName: '中文',
     title: 'Chen Yuxiang',
-    description: '陈宇翔，现居日本新潟。学习商业，也在做软件、交互地图和网页动画。',
+    description: '陈宇翔。中国人，住在日本新潟。MBA 在读，做过摄影师，现在做 iOS 和 Mac 应用。',
     name: 'Chen Yuxiang',
-    lede: '我在日本新潟读商科，也做软件、交互地图和网页动画。这个网站用来放我做过的东西，以及还在尝试的想法。',
-    labels: {
-      work: '在做的事',
-      animations: '新潟四季小动画',
-      why: '关于我',
-      contact: '联系',
-    },
-    animations: {
-      desc: '每一季一段二十秒左右的竖屏短片，全部用网页代码画出来。点开就能播放。',
-      seasons: [
-        { season: '春', name: '高田夜樱', href: '/niigata/takada-yozakura.html', thumb: '/niigata/thumbs/takada-yozakura.webp' },
-        { season: '夏', name: '长冈花火', href: '/niigata/nagaoka-hanabi.html', thumb: '/niigata/thumbs/nagaoka-hanabi.webp' },
-        { season: '秋', name: '弥彦', href: '/niigata/yahiko.html', thumb: '/niigata/thumbs/yahiko.webp' },
-        { season: '冬', name: '越后汤泽', href: '/niigata/yuzawa.html', thumb: '/niigata/thumbs/yuzawa.webp' },
-      ],
-    },
-    more: [
+    nameLocal: '陈宇翔',
+    lede: ['中国人，住在日本新潟。', 'MBA 在读。', '做过摄影师，现在做 iOS 和 Mac 应用。'],
+    photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, caption: '这张照片是怎么修的' },
+    labels: { work: '在做的', contact: '联系', langs: '语言' },
+    work: [
+      // TODO（主人补）：应用名和一句话。没补之前这一行只显示名字
+      { name: 'iOS / Mac 应用', desc: '' },
       {
-        name: '新潟 3D 冒险地图',
-        desc: '把新潟县做成一张可以四处走动的立体地图。',
-        meta: '制作中',
+        name: '新潟四季小动画',
+        desc: '每季一段竖屏短片，用网页代码画的。',
+        links: [
+          { label: '春 · 高田夜樱', href: FILMS.spring },
+          { label: '夏 · 长冈花火', href: FILMS.summer },
+          { label: '秋 · 弥彦', href: FILMS.autumn },
+          { label: '冬 · 越后汤泽', href: FILMS.winter },
+        ],
       },
-      {
-        name: '新潟数据档案',
-        href: 'https://github.com/gitcyx93/niigata-data-archive',
-        desc: '早期用公开统计数据画的新潟图表：大米、清酒、石油、观光、人口。',
-        meta: '归档 →',
-      },
+      { name: '新潟立体地图', desc: '把整个县做成一张能走进去的地图。', meta: '制作中' },
+      { name: '新潟数据档案', desc: '早期用公开数据画的新潟图表。', links: [{ label: 'GitHub', href: ARCHIVE }], meta: '归档' },
     ],
-    why: {
-      paragraphs: [
-        '我叫陈宇翔，现在住在日本新潟，读商科研究生。过去一段时间，我开始花更多精力自己做东西：离线音频工具、用代码制作的季节动画，以及一张可以探索的新潟地图。',
-        '我对软件怎么做出来感兴趣，也想知道它为什么值得做、谁会用、实际用起来怎么样。所以我经常从一个小问题开始，查资料、找开源项目、动手试，再决定要不要继续。',
-        '我希望这里能留住这些尝试的过程。做成的、做坏的、后来改变主意的，都比一份漂亮的自我介绍更能说明我在做什么。',
-      ],
-      quote: [],
-    },
-    contact: [
-      { label: 'Email', value: 'chen@yuxiangchen.dev', href: 'mailto:chen@yuxiangchen.dev' },
-      { label: 'GitHub', value: 'gitcyx93', href: 'https://github.com/gitcyx93' },
-    ],
+    contact: [MAIL, GITHUB],
     contactNote: '不用注册，不用关注，直接写信就行。',
+  },
+  en: {
+    htmlLang: 'en',
+    path: '/en/',
+    langName: 'English',
+    title: 'Chen Yuxiang',
+    description: 'Chen Yuxiang. From China, living in Niigata, Japan. MBA student, former photographer, now building iOS and Mac apps.',
+    name: 'Chen Yuxiang',
+    lede: ['From China, living in Niigata, Japan.', 'MBA student.', 'Former photographer, now building iOS and Mac apps.'],
+    photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, caption: 'How this photo was retouched' },
+    labels: { work: 'Now', contact: 'Contact', langs: 'Language' },
+    work: [
+      { name: 'iOS / Mac apps', desc: '' },
+      {
+        name: 'Niigata in four seasons',
+        desc: 'One short vertical film per season, drawn in web code.',
+        links: [
+          { label: 'Spring · Takada at night', href: FILMS.spring },
+          { label: 'Summer · Nagaoka fireworks', href: FILMS.summer },
+          { label: 'Autumn · Yahiko', href: FILMS.autumn },
+          { label: 'Winter · Echigo-Yuzawa', href: FILMS.winter },
+        ],
+      },
+      { name: 'Niigata 3D map', desc: 'The whole prefecture as a map you can walk into.', meta: 'In progress' },
+      { name: 'Niigata data archive', desc: 'Early charts of Niigata from public data.', links: [{ label: 'GitHub', href: ARCHIVE }], meta: 'Archived' },
+    ],
+    contact: [MAIL, GITHUB],
+    contactNote: 'No sign-up, no follow. Just write.',
+  },
+  ja: {
+    htmlLang: 'ja',
+    path: '/ja/',
+    langName: '日本語',
+    title: 'Chen Yuxiang',
+    description: '陳宇翔。中国出身、新潟在住。MBA 在学中。元フォトグラファーで、いまは iOS と Mac のアプリを作っています。',
+    name: 'Chen Yuxiang',
+    nameLocal: '陳宇翔',
+    lede: ['中国出身、新潟在住。', 'MBA 在学中。', '元フォトグラファー。', 'いまは iOS と Mac のアプリを作っています。'],
+    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, caption: 'この写真の仕上げ方' },
+    labels: { work: 'いま作っているもの', contact: '連絡先', langs: '言語' },
+    work: [
+      { name: 'iOS / Mac アプリ', desc: '' },
+      {
+        name: '新潟 四季のミニアニメ',
+        desc: '季節ごとに一本、縦型のショート。ウェブのコードで描いています。',
+        links: [
+          { label: '春 · 高田の夜桜', href: FILMS.spring },
+          { label: '夏 · 長岡花火', href: FILMS.summer },
+          { label: '秋 · 弥彦', href: FILMS.autumn },
+          { label: '冬 · 越後湯沢', href: FILMS.winter },
+        ],
+      },
+      { name: '新潟立体マップ', desc: '県まるごと、歩いて入れる地図に。', meta: '制作中' },
+      { name: '新潟データアーカイブ', desc: '公開データで描いた、初期の新潟のグラフ。', links: [{ label: 'GitHub', href: ARCHIVE }], meta: 'アーカイブ' },
+    ],
+    contact: [MAIL, GITHUB],
+    contactNote: '登録もフォローもいりません。メールをどうぞ。',
   },
 };
