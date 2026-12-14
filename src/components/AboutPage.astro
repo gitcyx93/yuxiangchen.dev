@@ -59,7 +59,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
                   {p.links && (
                     <p class="item-links">
                       {p.links.map((l, j) => (
-                        <a href={l.href} data-anchor={`work-${i}-link-${j}`}>{l.label}</a>
+                        <a href={l.href} hreflang={l.hrefLang} data-anchor={`work-${i}-link-${j}`}>{l.label}</a>
                       ))}
                     </p>
                   )}
@@ -79,7 +79,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       </div>
 
       <figure class="photo" data-anchor="photo">
-        <a href={t.photo.href} class="photo-link">
+        <a href={t.photo.href} hreflang={t.photo.hrefLang} class="photo-link">
           <img src={t.photo.src} alt={t.photo.alt} width="1086" height="1448" decoding="async" />
           <span class="glare" aria-hidden="true"></span>
           <figcaption>

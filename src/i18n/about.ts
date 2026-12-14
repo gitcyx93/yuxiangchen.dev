@@ -4,7 +4,7 @@
 
 export type Lang = 'zh' | 'en' | 'ja';
 
-type Link = { label: string; href: string };
+type Link = { label: string; href: string; hrefLang?: string };
 
 type Project = {
   name: string;
@@ -25,7 +25,7 @@ export type About = {
   nameLocal?: string;
   /** 一句一个元素，换行只落在句与句之间 */
   lede: string[];
-  photo: { src: string; alt: string; href: string; caption: string };
+  photo: { src: string; alt: string; href: string; caption: string; hrefLang: string };
   labels: { work: string; contact: string; langs: string };
   work: Project[];
   contact: Link[];
@@ -56,7 +56,7 @@ export const ABOUT: Record<Lang, About> = {
     name: 'Chen Yuxiang',
     nameLocal: '陈宇翔',
     lede: ['中国人，住在日本新潟。', 'MBA 在读。', '做过摄影师，现在做 iOS 和 Mac 应用。'],
-    photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, caption: '这张照片是怎么修的' },
+    photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, hrefLang: 'zh-CN', caption: '这张照片是怎么修的' },
     labels: { work: '在做的', contact: '联系', langs: '语言' },
     work: [
       // TODO（主人补）：应用名和一句话。没补之前这一行只显示名字
@@ -65,10 +65,10 @@ export const ABOUT: Record<Lang, About> = {
         name: '新潟四季小动画',
         desc: '每季一段竖屏短片，用网页代码画的。',
         links: [
-          { label: '春 · 高田夜樱', href: FILMS.spring },
-          { label: '夏 · 长冈花火', href: FILMS.summer },
-          { label: '秋 · 弥彦', href: FILMS.autumn },
-          { label: '冬 · 越后汤泽', href: FILMS.winter },
+          { label: '春 · 高田夜樱', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: '夏 · 长冈花火', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: '秋 · 弥彦', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: '冬 · 越后汤泽', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
       { name: '新潟立体地图', desc: '把整个县做成一张能走进去的地图。', meta: '制作中' },
@@ -85,7 +85,7 @@ export const ABOUT: Record<Lang, About> = {
     description: 'Chen Yuxiang. From China, living in Niigata, Japan. MBA student, former photographer, now building iOS and Mac apps.',
     name: 'Chen Yuxiang',
     lede: ['From China, living in Niigata, Japan.', 'MBA student.', 'Former photographer, now building iOS and Mac apps.'],
-    photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, caption: 'How this photo was retouched' },
+    photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, hrefLang: 'zh-CN', caption: 'How this photo was retouched (Simplified Chinese)' },
     labels: { work: 'Now', contact: 'Contact', langs: 'Language' },
     work: [
       { name: 'iOS / Mac apps', desc: '' },
@@ -93,10 +93,10 @@ export const ABOUT: Record<Lang, About> = {
         name: 'Niigata in four seasons',
         desc: 'One short vertical film per season, drawn in web code.',
         links: [
-          { label: 'Spring · Takada at night', href: FILMS.spring },
-          { label: 'Summer · Nagaoka fireworks', href: FILMS.summer },
-          { label: 'Autumn · Yahiko', href: FILMS.autumn },
-          { label: 'Winter · Echigo-Yuzawa', href: FILMS.winter },
+          { label: 'Spring · Takada’s cherry blossoms at night (Simplified Chinese)', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: 'Summer · Nagaoka fireworks (Simplified Chinese)', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: 'Autumn · Yahiko (Simplified Chinese)', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: 'Winter · Echigo-Yuzawa (Simplified Chinese)', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
       { name: 'Niigata 3D map', desc: 'The whole prefecture as a map you can walk into.', meta: 'In progress' },
@@ -114,7 +114,7 @@ export const ABOUT: Record<Lang, About> = {
     name: 'Chen Yuxiang',
     nameLocal: '陳宇翔',
     lede: ['中国出身、新潟在住。', 'MBA 在学中。', '元フォトグラファー。', 'いまは iOS と Mac のアプリを作っています。'],
-    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, caption: 'この写真の仕上げ方' },
+    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, hrefLang: 'zh-CN', caption: 'この写真の仕上げ方（簡体字中国語）' },
     labels: { work: 'いま作っているもの', contact: '連絡先', langs: '言語' },
     work: [
       { name: 'iOS / Mac アプリ', desc: '' },
@@ -122,10 +122,10 @@ export const ABOUT: Record<Lang, About> = {
         name: '新潟 四季のミニアニメ',
         desc: '季節ごとに一本、縦型のショート。ウェブのコードで描いています。',
         links: [
-          { label: '春 · 高田の夜桜', href: FILMS.spring },
-          { label: '夏 · 長岡花火', href: FILMS.summer },
-          { label: '秋 · 弥彦', href: FILMS.autumn },
-          { label: '冬 · 越後湯沢', href: FILMS.winter },
+          { label: '春 · 高田の夜桜（簡体字中国語）', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: '夏 · 長岡花火（簡体字中国語）', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: '秋 · 弥彦（簡体字中国語）', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: '冬 · 越後湯沢（簡体字中国語）', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
       { name: '新潟立体マップ', desc: '県まるごと、歩いて入れる地図に。', meta: '制作中' },
