@@ -7,7 +7,7 @@ This is Chen Yuxiang's personal site. It is the public face of a private reposit
 - Attach PDL to the session before designing or changing anything visible here (`add_repo`, owner `gitcyx93`, repo `personal-design-language`), then read its `AGENTS.md`. Its rules apply to this site.
 - Everything the owner says about how something looks or feels goes into PDL's `taste/verdicts.md`, verbatim, not into this repository. This repository is public; PDL's `taste/` and `sensibility/` are private and must never be copied here.
 - Pages under `public/photo-editing/` and `public/portrait-retouch/` are generated from PDL's `lab/` by `python3 lab/publish_site.py <path to this repo>`. Do not edit them here.
-- Pages written directly in this repository (`src/`) follow PDL's `ui` dialect (`dialects/ui/`). It is at an early stage: where it is silent, follow the owner's corrections and record them in PDL.
+- Pages written directly in this repository (`src/`) follow PDL's `web` dialect (`dialects/web/`). It is at an early stage: where it is silent, follow the owner's corrections and record them in PDL.
 
 ## Deploying
 

@@ -241,6 +241,9 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         --gap-para: 24px;
         --gap-group: 40px;
         --gap-block: 64px;
+        /* 字号两档，都跟着屏幕走：正文一档，标签一档（最小 14px） */
+        --t-body: clamp(1rem, min(1.2vw, 2.1vh), 1.75rem);
+        --t-small: clamp(0.875rem, min(0.9vw, 1.6vh), 1.25rem);
       }
       * {
         box-sizing: border-box;
@@ -250,7 +253,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         background: var(--paper);
         color: var(--ink);
         font-family: var(--sans);
-        font-size: 16px;
+        font-size: var(--t-body);
         line-height: 1.7;
         -webkit-font-smoothing: antialiased;
       }
@@ -310,7 +313,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         letter-spacing: -0.02em;
       }
       .local {
-        font-size: 1rem;
+        font-size: var(--t-body);
         font-weight: 400;
         letter-spacing: 0.04em;
         color: var(--ink-soft);
@@ -321,7 +324,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       /* 2 级：一句介绍 */
       .lede {
         margin-top: var(--gap-para);
-        font-size: 1.0625rem;
+        font-size: calc(var(--t-body) * 1.0625);
       }
 
       section {
@@ -332,7 +335,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         padding-bottom: var(--gap-tight);
         border-bottom: 1px solid var(--line);
         font-family: var(--mono);
-        font-size: 0.75rem;
+        font-size: var(--t-small);
         font-weight: 400;
         letter-spacing: 0.12em;
         color: var(--ink-faint);
@@ -358,14 +361,14 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       }
       .item-meta {
         font-family: var(--mono);
-        font-size: 0.75rem;
+        font-size: var(--t-small);
         color: var(--ink-faint);
         white-space: nowrap;
       }
       /* 4 级：说明和链接 */
       .item-desc {
         margin-top: 4px;
-        font-size: 0.875rem;
+        font-size: var(--t-body);
         color: var(--ink-soft);
       }
       .item-links {
@@ -373,7 +376,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         flex-wrap: wrap;
         gap: 4px var(--gap-para);
         margin-top: var(--gap-tight);
-        font-size: 0.875rem;
+        font-size: var(--t-body);
       }
 
       .contact {
@@ -384,7 +387,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       }
       .note {
         margin-top: var(--gap-tight);
-        font-size: 0.875rem;
+        font-size: var(--t-body);
         color: var(--ink-soft);
       }
 
@@ -439,7 +442,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         gap: var(--gap-tight);
         padding: 72px 20px 18px;
         background: linear-gradient(to top, rgba(17, 15, 12, 0.72), rgba(17, 15, 12, 0));
-        font-size: 1.25rem;
+        font-size: calc(var(--t-body) * 1.25);
         font-weight: 600;
         line-height: 1.3;
         letter-spacing: -0.005em;
@@ -660,23 +663,17 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         display: flex;
         gap: var(--gap-tight);
         margin-bottom: var(--gap-group);
-        font-size: 0.75rem;
+        font-size: var(--t-small);
         color: var(--ink);
       }
-      .langs a {
-        color: var(--ink-faint);
-      }
-      .langs a:hover {
-        color: var(--copper);
-        text-decoration: none;
-      }
+      /* 能点的语言不另设颜色，和页面上别的链接一样是铜色；当前语言不是链接，是墨色 */
 
       /* 页尾弱化 */
       .foot {
         margin-top: var(--gap-block);
         padding-top: var(--gap-tight);
         border-top: 1px solid var(--line);
-        font-size: 0.75rem;
+        font-size: var(--t-small);
         color: var(--ink-faint);
       }
 
@@ -700,7 +697,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         }
         .photo figcaption {
           padding: 48px 14px 12px;
-          font-size: 1.0625rem;
+          font-size: calc(var(--t-body) * 1.0625);
         }
         .text > section {
           order: 3;
