@@ -4,7 +4,7 @@
 
 export type Lang = 'zh' | 'en' | 'ja';
 
-type Link = { label: string; href: string };
+type Link = { label: string; href: string; hrefLang?: string };
 
 type Project = {
   name: string;
@@ -25,7 +25,7 @@ export type About = {
   nameLocal?: string;
   /** 一句一个元素，换行只落在句与句之间 */
   lede: string[];
-  photo: { src: string; alt: string; href: string; caption: string };
+  photo: { src: string; alt: string; href: string; caption: string; hrefLang: string };
   labels: { work: string; contact: string; langs: string };
   work: Project[];
   contact: Link[];
@@ -60,7 +60,7 @@ export const ABOUT: Record<Lang, About> = {
     name: 'Chen Yuxiang',
     nameLocal: '陈宇翔',
     lede: ['中国人，住在日本新潟。', 'MBA 在读。', '做过摄影师，现在做 iOS 和 Mac 应用。'],
-    photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, caption: '这张照片是怎么修的' },
+    photo: { src: PHOTO, alt: '陈宇翔在弥彦山顶的标牌前', href: RETOUCH, hrefLang: 'zh-CN', caption: '这张照片是怎么修的' },
     labels: { work: '在做的', contact: '联系', langs: '语言' },
     work: [
       // TODO（主人补）：应用名和一句话。没补之前这一行只显示名字
@@ -69,16 +69,16 @@ export const ABOUT: Record<Lang, About> = {
         name: '新潟四季小动画',
         desc: '每季一段竖屏短片，用网页代码画的。',
         links: [
-          { label: '春 · 高田夜樱', href: FILMS.spring },
-          { label: '夏 · 长冈花火', href: FILMS.summer },
-          { label: '秋 · 弥彦', href: FILMS.autumn },
-          { label: '冬 · 越后汤泽', href: FILMS.winter },
+          { label: '春 · 高田夜樱', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: '夏 · 长冈花火', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: '秋 · 弥彦', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: '冬 · 越后汤泽', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
       { name: '新潟立体地图', desc: '把整个县做成一张能走进去的地图。', links: [{ label: '打开', href: MAP }], meta: '制作中' },
-      { name: '新潟的外国客人', desc: '他们从哪里来、去哪里、什么季节来。用観光庁的数据画的。', links: [{ label: '打开', href: INBOUND }], meta: '草稿' },
-      { name: '照片编辑简史', desc: '从今天往回走，看人们是怎么修照片的。', links: [{ label: '打开', href: PHOTO_EDITING }], meta: '草稿' },
-      { name: '肖像后期', desc: '把一张肖像拆成三层，每一层接受多少，自己定。', links: [{ label: '打开', href: RETOUCH }], meta: '草稿' },
+      { name: '新潟的外国客人', desc: '他们从哪里来、去哪里、什么季节来。用観光庁的数据画的。', links: [{ label: '打开', href: INBOUND, hrefLang: 'zh-CN' }], meta: '草稿' },
+      { name: '照片编辑简史', desc: '从今天往回走，看人们是怎么修照片的。', links: [{ label: '打开', href: PHOTO_EDITING, hrefLang: 'zh-CN' }], meta: '草稿' },
+      { name: '肖像后期', desc: '把一张肖像拆成三层，每一层接受多少，自己定。', links: [{ label: '打开', href: RETOUCH, hrefLang: 'zh-CN' }], meta: '草稿' },
       { name: '新潟数据档案', desc: '早期用公开数据画的新潟图表。', links: [{ label: 'GitHub', href: ARCHIVE }], meta: '归档' },
     ],
     contact: [MAIL, GITHUB],
@@ -92,7 +92,7 @@ export const ABOUT: Record<Lang, About> = {
     description: 'Chen Yuxiang. From China, living in Niigata, Japan. MBA student, former photographer, now building iOS and Mac apps.',
     name: 'Chen Yuxiang',
     lede: ['From China, living in Niigata, Japan.', 'MBA student.', 'Former photographer, now building iOS and Mac apps.'],
-    photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, caption: 'How this photo was retouched' },
+    photo: { src: PHOTO, alt: 'Chen Yuxiang at the summit marker of Mount Yahiko', href: RETOUCH, hrefLang: 'zh-CN', caption: 'How this photo was retouched (Simplified Chinese)' },
     labels: { work: 'Now', contact: 'Contact', langs: 'Language' },
     work: [
       { name: 'iOS / Mac apps', desc: '' },
@@ -100,16 +100,16 @@ export const ABOUT: Record<Lang, About> = {
         name: 'Niigata in four seasons',
         desc: 'One short vertical film per season, drawn in web code.',
         links: [
-          { label: 'Spring · Takada at night', href: FILMS.spring },
-          { label: 'Summer · Nagaoka fireworks', href: FILMS.summer },
-          { label: 'Autumn · Yahiko', href: FILMS.autumn },
-          { label: 'Winter · Echigo-Yuzawa', href: FILMS.winter },
+          { label: 'Spring · Takada’s cherry blossoms at night (Simplified Chinese)', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: 'Summer · Nagaoka fireworks (Simplified Chinese)', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: 'Autumn · Yahiko (Simplified Chinese)', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: 'Winter · Echigo-Yuzawa (Simplified Chinese)', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
-      { name: 'Niigata 3D map', desc: 'The whole prefecture as a map you can walk into.', links: [{ label: 'Open', href: MAP }], meta: 'In progress' },
-      { name: 'Foreign guests in Niigata', desc: 'Where they come from, where they go, and in which season, drawn from Japan Tourism Agency data.', links: [{ label: 'Open (in Chinese)', href: INBOUND }], meta: 'Draft' },
-      { name: 'A short history of photo editing', desc: 'Walking back from today to see how people have retouched photographs.', links: [{ label: 'Open (in Chinese)', href: PHOTO_EDITING }], meta: 'Draft' },
-      { name: 'Portrait retouching', desc: 'One portrait split into three layers; you decide how much of each to accept.', links: [{ label: 'Open (in Chinese)', href: RETOUCH }], meta: 'Draft' },
+      { name: 'Niigata 3D map', desc: 'The whole prefecture as a map you can walk into.', links: [{ label: 'Open (some content in Chinese)', href: `${MAP}#en`, hrefLang: 'en' }], meta: 'In progress' },
+      { name: 'Foreign guests in Niigata', desc: 'Where they come from, where they go, and in which season, drawn from Japan Tourism Agency data.', links: [{ label: 'Open (Simplified Chinese)', href: INBOUND, hrefLang: 'zh-CN' }], meta: 'Draft' },
+      { name: 'A short history of photo editing', desc: 'Walking back from today to see how people have retouched photographs.', links: [{ label: 'Open (Simplified Chinese)', href: PHOTO_EDITING, hrefLang: 'zh-CN' }], meta: 'Draft' },
+      { name: 'Portrait retouching', desc: 'One portrait split into three layers; you decide how much of each to accept.', links: [{ label: 'Open (Simplified Chinese)', href: RETOUCH, hrefLang: 'zh-CN' }], meta: 'Draft' },
       { name: 'Niigata data archive', desc: 'Early charts of Niigata from public data.', links: [{ label: 'GitHub', href: ARCHIVE }], meta: 'Archived' },
     ],
     contact: [MAIL, GITHUB],
@@ -124,7 +124,7 @@ export const ABOUT: Record<Lang, About> = {
     name: 'Chen Yuxiang',
     nameLocal: '陳宇翔',
     lede: ['中国出身、新潟在住。', 'MBA 在学中。', '元フォトグラファー。', 'いまは iOS と Mac のアプリを作っています。'],
-    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, caption: 'この写真の仕上げ方' },
+    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, hrefLang: 'zh-CN', caption: 'この写真の仕上げ方（簡体字中国語）' },
     labels: { work: 'いま作っているもの', contact: '連絡先', langs: '言語' },
     work: [
       { name: 'iOS / Mac アプリ', desc: '' },
@@ -132,16 +132,16 @@ export const ABOUT: Record<Lang, About> = {
         name: '新潟 四季のミニアニメ',
         desc: '季節ごとに一本、縦型のショート。ウェブのコードで描いています。',
         links: [
-          { label: '春 · 高田の夜桜', href: FILMS.spring },
-          { label: '夏 · 長岡花火', href: FILMS.summer },
-          { label: '秋 · 弥彦', href: FILMS.autumn },
-          { label: '冬 · 越後湯沢', href: FILMS.winter },
+          { label: '春 · 高田の夜桜（簡体字中国語）', href: FILMS.spring, hrefLang: 'zh-CN' },
+          { label: '夏 · 長岡花火（簡体字中国語）', href: FILMS.summer, hrefLang: 'zh-CN' },
+          { label: '秋 · 弥彦（簡体字中国語）', href: FILMS.autumn, hrefLang: 'zh-CN' },
+          { label: '冬 · 越後湯沢（簡体字中国語）', href: FILMS.winter, hrefLang: 'zh-CN' },
         ],
       },
-      { name: '新潟立体マップ', desc: '県まるごと、歩いて入れる地図に。', links: [{ label: '開く', href: MAP }], meta: '制作中' },
-      { name: '新潟を訪れる外国人客', desc: 'どこから来て、どこへ行き、どの季節に来るのか。観光庁のデータで描きました。', links: [{ label: '開く（中国語）', href: INBOUND }], meta: '下書き' },
-      { name: '写真編集の小史', desc: '今日からさかのぼって、人が写真をどう直してきたかを見ます。', links: [{ label: '開く（中国語）', href: PHOTO_EDITING }], meta: '下書き' },
-      { name: 'ポートレートの仕上げ', desc: '一枚の肖像を三層に分け、各層をどこまで受け入れるかは自分で決めます。', links: [{ label: '開く（中国語）', href: RETOUCH }], meta: '下書き' },
+      { name: '新潟立体マップ', desc: '県まるごと、歩いて入れる地図に。', links: [{ label: '開く（一部は中国語）', href: `${MAP}#ja`, hrefLang: 'ja' }], meta: '制作中' },
+      { name: '新潟を訪れる外国人客', desc: 'どこから来て、どこへ行き、どの季節に来るのか。観光庁のデータで描きました。', links: [{ label: '開く（簡体字中国語）', href: INBOUND, hrefLang: 'zh-CN' }], meta: '下書き' },
+      { name: '写真編集の小史', desc: '今日からさかのぼって、人が写真をどう直してきたかを見ます。', links: [{ label: '開く（簡体字中国語）', href: PHOTO_EDITING, hrefLang: 'zh-CN' }], meta: '下書き' },
+      { name: 'ポートレートの仕上げ', desc: '一枚の肖像を三層に分け、各層をどこまで受け入れるかは自分で決めます。', links: [{ label: '開く（簡体字中国語）', href: RETOUCH, hrefLang: 'zh-CN' }], meta: '下書き' },
       { name: '新潟データアーカイブ', desc: '公開データで描いた、初期の新潟のグラフ。', links: [{ label: 'GitHub', href: ARCHIVE }], meta: 'アーカイブ' },
     ],
     contact: [MAIL, GITHUB],
