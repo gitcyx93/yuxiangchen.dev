@@ -233,6 +233,9 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         --copper-wash: rgba(163, 74, 41, 0.08);
         --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
           'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        /* 中文页把苹方写在第一位；西文字形也会跟着落到苹方上 */
+        --sans-zh: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
+          'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
         --sans-ja: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
           'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
         --mono: ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace;
@@ -256,6 +259,10 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         font-size: var(--t-body);
         line-height: 1.7;
         -webkit-font-smoothing: antialiased;
+      }
+      html:lang(zh) body,
+      [lang|='zh'] {
+        font-family: var(--sans-zh);
       }
       html:lang(ja) body,
       [lang='ja'] {
