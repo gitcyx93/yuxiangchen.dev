@@ -108,7 +108,15 @@ function bamboo(seed, fine) {
     const base = V(Math.cos(a) * d, -.1, Math.sin(a) * d), top = V(Math.cos(a) * (d + lean * h * .35), h, Math.sin(a) * (d + lean * h * .35)), tone = .9 + .2 * r();
     const segs = fine ? 4 : 2;
     for (let k = 0; k < segs; k++) { const p = base.clone().lerp(top, k / segs), q = base.clone().lerp(top, (k + 1) / segs);
-      wood.push(finish(limb(p, q, .045, .038, fine ? 5 : 4), (x, y) => { const node = Math.abs(((y / .45) % 1) - .5) > .46 ? .7 : 1; return [.42 * tone * node, .47 * tone * node, .26 * tone * node]; })); }
+      const culm = limb(p, q, .045, .038, fine ? 5 : 4);
+      // A joint has two caps in the same plane. The next segment's wider
+      // base covers this one completely. Leave the tip and butt closed.
+      if (k + 1 < segs) {
+        const top = culm.groups.find(g => g.materialIndex === 1), indices = Array.from(culm.index.array);
+        indices.splice(top.start, top.count);
+        culm.clearGroups(); culm.setIndex(indices);
+      }
+      wood.push(finish(culm, (x, y) => { const node = Math.abs(((y / .45) % 1) - .5) > .46 ? .7 : 1; return [.42 * tone * node, .47 * tone * node, .26 * tone * node]; })); }
     // the leaf sprays: narrow leaves hanging from the top third, the culm's tip bowed over
     const sprays = fine ? 10 : 4;
     for (let k = 0; k < sprays; k++) {

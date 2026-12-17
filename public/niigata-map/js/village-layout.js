@@ -186,7 +186,7 @@ export const ROAD_SIDE = Object.freeze({ front: 1, right: 2, back: 4, left: 8 })
 //   → type, footprint(type) → { hw, hd } (the house's walls), fits(rect) → bool (the house on built land, level, clear of
 //   the map's other houses), yardOk(x, z) → bool (a yard's corner: not in a paddy or the water), rand }
 // Returns the houses, each { type, x, z, a, s, fabric, plot, road, role: 'main' | 'store' | 'shed', hw, hd }.
-export function layPlots({ streets, lanes, roads, fabricAt, pickType, footprint, fits, yardOk = () => true, rand, fill = [] }) {
+export function layPlots({ streets, lanes, roads, fabricAt, pickType, footprint, fits, yardOk = () => true, rand, fill = [], smallStores = false }) {
   const houses = [], plots = [], cells = new Map(), CELL = .2, stats = layPlots.stats = { clear: 0, street: 0, nofabric: 0, fits: 0 };
   const near = (x, z) => { const out = []; for (let i = Math.floor(x / CELL) - 1; i <= Math.floor(x / CELL) + 1; i++) for (let j = Math.floor(z / CELL) - 1; j <= Math.floor(z / CELL) + 1; j++) out.push(...(cells.get(i + ',' + j) || [])); return out; };
   const keep = rect => { const k = Math.floor(rect.x / CELL) + ',' + Math.floor(rect.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(rect); };
@@ -284,7 +284,10 @@ export function layPlots({ streets, lanes, roads, fabricAt, pickType, footprint,
     const r = rand('plot-fill', x0.toFixed(4), z0.toFixed(4)), type = pickType(fabric, r, x0, z0);
     const L = Math.hypot(x0 - hit.px, z0 - hit.pz) || 1, nx = (x0 - hit.px) / L, nz = (z0 - hit.pz) / L, a = Math.atan2(-nx, -nz), h = L - hit.d;
     // (and in a wedge too small for a house's yard, a shed on its own small plot)
-    for (const [ty, kk] of [...[.9, .8, .72].map(v => [type, v * (VILLAGE.scale[1] + .02)]), ['shed', .9]]) {
+    // The last sliver behind a courtyard can house a small implement shed.
+    // Try the same range of sizes as a street plot; never shrink the lane.
+    const stores = smallStores ? [['shed', .9], ['shed', .84]] : [['shed', .9]];
+    for (const [ty, kk] of [...[.9, .8, .72].map(v => [type, v * (VILLAGE.scale[1] + .02)]), ...stores]) {
       const D = dims(ty, kk, fabric);
       // its front on the street's edge if it can reach, else where it is, behind the plots in front
       const front = Math.max(h + .0018 + D.z1, L), x = hit.px + nx * front, z = hit.pz + nz * front;

@@ -1,7 +1,7 @@
 // Screen-space meadow LOD. The CPU knows where a blade actually survived the planting mask;
 // the GPU samples that ribbon, rather than planting a second, unrelated field of points.
 import * as THREE from 'three';
-import { assetMaterial, meadowPixels } from '../core/look.js';
+import { assetMaterial, meadowPixels, physicalViewport } from '../core/look.js';
 
 const SAMPLES = 8, { far: FAR_PX, near: NEAR_PX } = meadowPixels;
 const viewport = new THREE.Vector4();
@@ -34,7 +34,7 @@ function lodMaterial(ctx, points) {
   const m = assetMaterial(ctx, { albedo: true, grass: points ? 'points' : true, sway: true, side: points ? THREE.FrontSide : THREE.DoubleSide });
   const compile = m.onBeforeCompile, key = m.customProgramCacheKey();
   const vp = { value: new THREE.Vector4() };
-  m.onBeforeRender = renderer => vp.value.copy(renderer.getCurrentViewport(viewport)); // physical viewport, including DPR/targets
+  m.onBeforeRender = renderer => vp.value.copy(physicalViewport(renderer, viewport)); // physical viewport, including DPR/targets
   m.customProgramCacheKey = () => key + (points ? '-tuft-points' : '-tuft-ribbons');
   m.onBeforeCompile = shader => {
     compile(shader);
@@ -128,7 +128,7 @@ export class GrassLod {
       mv.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
       const unit = mv.getMaxScaleOnAxis(); centre.copy(bounds.center).applyMatrix4(mv);
       const closest = camera.isOrthographicCamera ? 1 : Math.max(.00001, -centre.z - bounds.radius*unit);
-      const height = renderer.getCurrentViewport(viewport).w;
+      const height = physicalViewport(renderer, viewport).w;
       const maxPx = largest*unit * .5*height*camera.projectionMatrix.elements[5]/closest;
       mesh.geometry.setDrawRange(0, maxPx <= FAR_PX ? 0 : Infinity);
     };
@@ -164,7 +164,7 @@ export function groundTurfLod(root,radius,stations) {
     const footprint={value:new THREE.Vector4()}, span={value:radius};
     const update=(r,c,shadow)=>{
       mv.multiplyMatrices(c.matrixWorldInverse,o.matrixWorld);
-      const h=shadow?r.getViewport(vp).w*r.getPixelRatio():r.getCurrentViewport(vp).w;
+      const h=shadow?r.getViewport(vp).w*r.getPixelRatio():physicalViewport(r,vp).w;
       const pixels=.5*h*c.projectionMatrix.elements[5]*o.matrixWorld.getMaxScaleOnAxis();
       const e=mv.elements;
       if(c.isOrthographicCamera) footprint.value.set(0,0,0,1);

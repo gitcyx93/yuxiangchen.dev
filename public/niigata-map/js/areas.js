@@ -13,8 +13,6 @@
 //   finished: the close-up is polished enough to be looked at closely; only inside a finished one may the camera come
 //     nearer than ZOOM_FLOOR — elsewhere the map stops where it still looks good (zoomFloor)
 import * as THREE from 'three';
-import { cozyZoomFloor } from './cozy-pilot-policy.js';
-import { nearZoomFloor } from './near-site.js';
 import { P, SURF, camera, controls } from './scene.js';
 import { D } from './data.js';
 import { addAreaPlaces } from './labels.js';
@@ -38,10 +36,7 @@ export const areaStates = () => AREAS.map(a => ({ id: a.id, state: a.state, zoom
 
 // The closest the camera may come where it is looking: ZOOM_FLOOR on the open map (as near as the map is still
 // fine to look at), CLOSE_FLOOR inside a finished close-up (it eases between the two at the close-up's edge).
-// ZOOM_FLOOR is as near as the middle-distance house (mid-houses.js) holds: where, inside a close-up scene, it has
-// wholly given way to the piece-built house (near-site.js NEAR.swap[0]). There a two-storey house stands about 45
-// pixels tall in a window 900 high, a window of it 6, a roof tile's roll 2 and a post 1: all it draws still shows,
-// and no flat face is yet large enough to look flat.
+// ZOOM_FLOOR is as near as the ordinary middle-distance house holds (mid-houses.js).
 const ZOOM_FLOOR = 2.2, CLOSE_FLOOR = 1.2;
 // dense places where the map itself may come closer than ZOOM_FLOOR (no close-up: the same map drawing; none is
 // nearer than ZOOM_FLOOR now),
@@ -52,8 +47,7 @@ export function zoomFloor() {
   let f = ZOOM_FLOOR;
   ZOOM_ZONES.forEach(([lon, lat, r, c]) => { const [x, z] = P(lon, lat); f = Math.min(f, THREE.MathUtils.lerp(c, ZOOM_FLOOR, smooth(Math.hypot(x - cx, z - cz), r, r + 1.5))); });
   AREAS.forEach(a => { if (a.finished) f = Math.min(f, THREE.MathUtils.lerp(a.closest ?? CLOSE_FLOOR, ZOOM_FLOOR, smooth(Math.hypot(a.x - cx, a.z - cz), a.radius, a.radius + 1.5))); });
-  // (and at a house that has a close-up form the camera may come right up to it: near-site.js)
-  return nearZoomFloor(cx, cz, cozyZoomFloor(cx, cz, f));
+  return f;
 }
 
 export function updateAreas(dt, zoom = 0) {

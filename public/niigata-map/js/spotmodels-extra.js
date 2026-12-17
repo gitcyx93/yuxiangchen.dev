@@ -1,14 +1,15 @@
 // Illustrated landmarks, using the original palette, baked meshes and frame loop.
 // Deliberately symbolic, not reconstructions. Never consume the world's random stream.
 import { TREE, natureTreeMaterial } from './trees.js';
-export function extraModels({THREE,M,add,box,cyl,ball,disc,house,prism,person,bake,anims,riverMat,treeMats,mtnMat,near}) {
+import { hasFineSight } from './sight-fine.js';
+export function extraModels({THREE,M,add,box,cyl,ball,disc,house,prism,person,bake,anims,riverMat,treeMats,mtnMat,near,fine}) {
   const white=M(0xf6f1e7),roof=M(0x46525e),wood=M(0x8a5a3b),dark=M(0x5b3e2b);
   const stone=M(0x9a9488),pale=M(0xe3ccb0),gold=M(0xe7b64d),glass=M(0x6aafc7,{roughness:.28});
   const copper=M(0xc48750,{metalness:.45,roughness:.34}),silver=M(0xd6e4e7,{metalness:.45,roughness:.28});
   const group=(g,x=0,y=0,z=0)=>{const p=new THREE.Group();p.position.set(x,y,z);g.add(p);return p;};
   // Bake BEFORE tagging as animated: moving assemblies still cost only one mesh per material.
   const motion=(o,name,update)=>{bake(o);o.name=name;o.userData.anim=true;anims.push({o,kind:'extra',update});};
-  const tree=(g,x,z,s=1,i=0)=>{const leaf=natureTreeMaterial(treeMats[i%2]),m=new THREE.Mesh(TREE.broad,near.far(leaf));near.tree(g,x,z,s*1.3,0,leaf); // (the crown in layers up close: sight-near.js)
+  const tree=(g,x,z,s=1,i=0)=>{const leaf=natureTreeMaterial(treeMats[i%2]),m=new THREE.Mesh(TREE.broad,near.far(leaf));near.tree(g,x,z,s*1.3,0,leaf,[m]); // (the crown in layers up close: sight-near.js)
     m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);};
   const torus=(g,r,t,mat,x,y,z,sx=1,sz=1,arc=Math.PI*2)=>{const m=add(g,new THREE.TorusGeometry(r,t,5,32,arc),mat,x,y,z);m.rotation.x=-Math.PI/2;m.scale.set(sx,sz,1);return m;};
   const rail=(g,x1,x2,y,z)=>{box(g,x2-x1,.025,.025,white,(x1+x2)/2,y,z);for(let x=x1;x<x2+.01;x+=.16)cyl(g,.012,.012,.16,white,x,y-.16,z,5);};
@@ -16,6 +17,7 @@ export function extraModels({THREE,M,add,box,cyl,ball,disc,house,prism,person,ba
   const roofTier=(g,w,d,h,y)=>{add(g,prism([[-w/2,0],[-w*.34,h*.35],[0,h],[w*.34,h*.35],[w/2,0]],d),roof,0,y,0);box(g,w,.035,d,roof,0,y-.025,0);box(g,.035,.025,d+.06,pale,0,y+h,0);};
   return {
     shibata_castle(g) {
+      if (hasFineSight('shibata_castle')) return fine(g, 'shibata_castle'); // (art review 12-11: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
       box(g,2.15,.06,.46,riverMat,0,.015,.70);
       box(g,1.4,.28,1.07,stone,0,0,-.12);
       // Staggered masonry joints, black lower walls and white plaster upper storeys.
@@ -39,7 +41,8 @@ export function extraModels({THREE,M,add,box,cyl,ball,disc,house,prism,person,ba
       // A timber bridge, visitor and pine frame the keep without enclosing it in a disc.
       for(let i=0;i<8;i++)box(g,.30,.035,.07,wood,.72,.11,.45+i*.07);
       for(const x of [.55,.89]){box(g,.025,.025,.62,dark,x,.29,.70);for(const z of [.46,.72,.98])cyl(g,.018,.018,.22,dark,x,.08,z,5);}
-      tree(g,-.94,-.42,.9);person(g,.72,.85,0xd8402f,.15);
+      // Outside the keep's side and moat approach; the old canopy stood over the eaves from the near views.
+      tree(g,-1.70,-.90,.75);person(g,.72,.85,0xd8402f,.15);
       const pennant=group(g,-.75,.18,.22);cyl(pennant,.014,.014,.65,dark);
       const cloth=group(pennant,0,.62,0);box(cloth,.21,.33,.018,M(0xd8402f),.105,-.33,0);box(cloth,.065,.065,.02,pale,.105,-.17,.005);
       motion(cloth,'castle-banner',t=>cloth.rotation.y=Math.sin(t*1.8)*.20);

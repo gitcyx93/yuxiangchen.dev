@@ -108,11 +108,16 @@ const pointAt = (L, t) => { const f = clamp(t) * (L.pts.length - 1), i = Math.mi
   return { p: L.pts[i].clone().lerp(L.pts[i + 1], u), r: L.rad[i] + (L.rad[i + 1] - L.rad[i]) * u, d: L.pts[i + 1].clone().sub(L.pts[i]).normalize() }; };
 function perp(d, a) { const x = (Math.abs(d.y) < .95 ? UP : V3(1, 0, 0)).clone().cross(d).normalize(), y = d.clone().cross(x); return x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); }
 const randDir = (r, ymin = -1, ymax = 1) => { for (;;) { const u = V3(r.jit(1), r.range(ymin, ymax), r.jit(1)), l = u.lengthSq(); if (l <= 1 && l > 1e-3) return u.normalize(); } };
-function roots(T, r, base, r0, n, bark) {
+// Trunks (round 2, against the reference picture, where every broadleaf stands on a stout trunk that spreads into
+// its roots, lit on one side and dark on the other): girth: the trunk's radius against the first round's; flare: how
+// much wider its foot; roots: how many surface roots, how far they reach (trunk radii) and how high they leave it.
+// The numbers are set by eye against the reference picture (not measured from the game).
+export const TRUNK_LOOK = Object.freeze({ girth: 1.4, flare: 1.45, roots: 5, reach: [1.7, 2.7], rise: 1.1 });
+function roots(T, r, base, r0, n, bark, tiers = [[0, 5]]) {
   for (let i = 0; i < n; i++) {
-    const a = i / n * 6.283 + r.jit(.4), d = V3(Math.cos(a), 0, Math.sin(a)), L = r0 * r.range(2.6, 4.2);
-    const pts = [base.clone().addScaledVector(d, r0 * .4).add(V3(0, r0 * .6, 0)), base.clone().addScaledVector(d, r0 * .5 + L * .5).add(V3(0, -.01, 0)), base.clone().addScaledVector(d, r0 * .5 + L).add(V3(0, -.2, 0))];
-    T.tube(pts, [r0 * .42, r0 * .26, r0 * .16], [[0, 5]], bark, { phase: r() * 6 });
+    const a = i / n * 6.283 + r.jit(.4), d = V3(Math.cos(a), 0, Math.sin(a)), L = r0 * r.range(...TRUNK_LOOK.reach);
+    const pts = [base.clone().addScaledVector(d, r0 * .35).add(V3(0, r0 * TRUNK_LOOK.rise, 0)), base.clone().addScaledVector(d, r0 * .55 + L * .45).add(V3(0, r0 * .08, 0)), base.clone().addScaledVector(d, r0 * .5 + L).add(V3(0, -.2, 0))];
+    T.tube(pts, [r0 * .62, r0 * .4, r0 * .2], tiers, bark, { phase: r() * 6 });
   }
 }
 
@@ -131,41 +136,72 @@ function midFrom(T, clusters, r, shape) {
 }
 function farFrom(T, clusters, r, G, shape) {
   if (!clusters.length) return;
+  for (const { c, R: ext, n, open } of gather(clusters, G)) {
+    const p = c.clone().addScaledVector(n, ext * .12), spray = shape === CARD_SHAPE.sprayClump;
+    T.card(2, shape, p, n, spray ? V3(0, -1, 0).addScaledVector(n, .25).normalize() : n.clone().add(V3(0, -.2, 0)).normalize(), ext * 1.6, ext * (spray ? .95 : 1.6), { open: open * .9, clump: r(), bulge: .35 });
+  }
+}
+
+// the clusters gathered into G lobes (k-means): [{ c centre, R reach, clump, open, n mean outward normal }]
+function gather(clusters, G) {
   let cent = clusters.filter((_, i) => i % Math.max(1, Math.floor(clusters.length / G)) === 0).slice(0, G).map(k => k.c.clone()), groups = [];
   for (let it = 0; it < 6; it++) {
     groups = cent.map(() => []);
     for (const k of clusters) { let b = 0, bd = Infinity; cent.forEach((c, j) => { const d = c.distanceToSquared(k.c); if (d < bd) { bd = d; b = j; } }); groups[b].push(k); }
     cent = groups.map((g, j) => g.length ? g.reduce((a, k) => a.add(k.c), V3()).multiplyScalar(1 / g.length) : cent[j]);
   }
-  groups.forEach((g, j) => {
-    if (!g.length) return;
-    const c = cent[j], n = V3(); let open = 0, ext = 0;
-    for (const k of g) { open += k.open; n.add(k.n); ext = Math.max(ext, c.distanceTo(k.c) + k.r); }
-    open /= g.length; n.normalize();
-    const p = c.clone().addScaledVector(n, ext * .12), spray = shape === CARD_SHAPE.sprayClump;
-    T.card(2, shape, p, n, spray ? V3(0, -1, 0).addScaledVector(n, .25).normalize() : n.clone().add(V3(0, -.2, 0)).normalize(), ext * (spray ? 1.6 : 1.6), ext * (spray ? .95 : 1.6), { open: open * .9, clump: r(), bulge: .35 });
+  return groups.map((g, j) => {
+    if (!g.length) return null;
+    const c = cent[j], n = V3(); let open = 0, R = 0;
+    for (const k of g) { open += k.open; n.add(k.n); R = Math.max(R, c.distanceTo(k.c) + k.r); }
+    return { c, R, n: n.normalize(), open: open / g.length, clump: g[0].clump };
+  }).filter(Boolean);
+}
+
+// A broadleaf's crown as one mass (model art, after the reference's trees: a crown is a dense ball of leaf-cluster
+// cards, its limbs hidden, not fans of leaves at the ends of bare branches). The clusters at the twig ends are gathered
+// into a few lobes; every tier lays its cards over the same lobes, so the three tiers keep one silhouette and one set
+// of light and shade masses, and only the number of cards differs:
+//   near 312, mid 215, far 38 (the counts measured on the reference's branching tree and its distant form).
+// fill: the share of a tier's cards that lie inside the crown, large and dark, so nothing shows through it.
+// ?crown=open keeps the earlier open crowns (a clump at every twig end), to compare.
+export const CROWN_MASS = { cards: [312, 215, 38], fill: .13, cover: 2.1, most: 1.75 };
+function crownMass(T, r, clusters, cc, rr, G) {
+  const least = Math.min(rr.x, rr.z) * .4, lobes = gather(clusters, G).map(l => ({ ...l, R: Math.max(l.R, least) }));
+  const area = lobes.reduce((a, l) => a + l.R * l.R, 0), mean = Math.sqrt(area / lobes.length);
+  const pick = () => { let a = r() * area; for (const l of lobes) { a -= l.R * l.R; if (a < 0) return l; } return lobes[lobes.length - 1]; };
+  const buried = (p, own) => lobes.some(l => l !== own && p.distanceTo(l.c) < l.R * .78);
+  CROWN_MASS.cards.forEach((N, tier) => {
+    const fill = Math.round(N * CROWN_MASS.fill), shell = N - fill;
+    // a card's width: the lobes' outward half, covered about `cover` times over; never much wider than a lobe
+    const s = Math.min(CROWN_MASS.cover * Math.sqrt(4 * Math.PI * area * .55 / shell), mean * CROWN_MASS.most);
+    for (let i = 0; i < shell; i++) {
+      let l, u, p, tries = 0;
+      do { l = pick(); u = randDir(r, -.6, 1); p = l.c.clone().addScaledVector(u, Math.max(0, l.R - s * .42)); } while (buried(p, l) && ++tries < 12);
+      const q = p.clone().sub(cc).divide(rr), e = q.length(), nT = q.clone().divide(rr).normalize();
+      const n = u.clone().multiplyScalar(.75).addScaledVector(nT, .4).addScaledVector(UP, .08).normalize(), w = s * r.range(.86, 1.14);
+      // open to the sky: outward and upward in the crown; darker in the folds where two lobes meet
+      const fold = lobes.reduce((m, o) => o === l ? m : Math.max(m, clamp(1.25 - p.distanceTo(o.c) / o.R)), 0);
+      const open = clamp(.3 + .42 * clamp(e) + .3 * u.y - .45 * fold - (tries >= 12 ? .2 : 0)) * r.range(.9, 1.05);
+      T.card(tier, CARD_SHAPE.clump, p, n, n.clone().add(V3(r.jit(.5), -.3, r.jit(.5))).normalize(), w, w, { open, clump: clamp(l.clump + r.jit(.1)), facing: .12, bulge: .3 });
+    }
+    for (let i = 0; i < fill; i++) {
+      const u = randDir(r, -.5, 1), p = cc.clone().add(u.clone().multiply(rr).multiplyScalar(r.range(.3, .6)));
+      const n = u.clone().divide(rr).normalize().multiplyScalar(.85).addScaledVector(UP, .15).normalize(), w = s * 1.4 * r.range(.9, 1.1);
+      T.card(tier, CARD_SHAPE.clump, p, n, n.clone().add(V3(r.jit(.4), -.25, r.jit(.4))).normalize(), w, w, { open: .1 + .2 * Math.max(0, u.y), clump: r(), facing: .12, bulge: .4 });
+    }
   });
 }
-
-// A broadleaf's crown as one mass (model art, after the reference's trees: a crown is a dense ball, its limbs hidden,
-// not fans of leaves at the ends of bare branches). The mid and far tiers get clumps laid over an inner shell of the
-// crown's own ellipsoid (centre cc, radii rr): larger, a little darker than the outer lobes, facing outward, so the
-// lobes sit on a body of foliage and light and shade run over the whole crown.
-export const CROWN_FILL = { mid: 22, far: 11, shell: [.42, .7], size: [.62, .86], shade: .72 };
-function crownFill(T, r, cc, rr, shape) {
-  for (const [tier, n, size] of [[1, CROWN_FILL.mid, CROWN_FILL.size[0]], [2, CROWN_FILL.far, CROWN_FILL.size[1]]]) for (let i = 0; i < n; i++) {
-    const u = randDir(r, -.45, 1), k = CROWN_FILL.shell[0] + (CROWN_FILL.shell[1] - CROWN_FILL.shell[0]) * r(), p = cc.clone().add(u.clone().multiply(rr).multiplyScalar(k));
-    const n2 = u.clone().divide(rr).normalize().multiplyScalar(.85).addScaledVector(UP, .15).normalize(), w = Math.min(rr.x, rr.z) * size * r.range(.85, 1.15);
-    T.card(tier, shape, p, n2, n2.clone().add(V3(r.jit(.4), -.25, r.jit(.4))).normalize(), w, w, { open: clamp((.45 + .5 * Math.max(0, u.y)) * CROWN_FILL.shade + .1), clump: r(), facing: .12, bulge: .4 });
-  }
-}
-
+// A near leaf's size against the species' leaf: from size[0] to size[1], most of them small (the random number to the
+// power skew); turn: how far its heading strays; facing: how much it keeps its own plane. (Set by eye, round 2.)
+export const LEAF_SPREAD = Object.freeze({ size: [.75, 1.9], skew: 1.6, turn: 1.05, facing: [.12, .85] });
 // ---------- broadleaf: trunk → limbs → branches → twigs; at every twig end a cluster of 3–4 overlapping sub-clumps ----------
 function broadleaf(r, P) {
   const T = new Template(), base = V3(), bark = BARK_CODE[P.bark], tips = [];
-  const trunk = growLimb(r, base.clone().add(V3(0, -.25, 0)), V3(r.jit(.1) + P.lean[0], 1, r.jit(.1) + P.lean[1]), P.trunk + .1, P.r0, P.r0 * .78, 6, { trop: .02, wander: .06 });
-  T.tube(trunk.pts, trunk.rad, [[0, 10], [1, 5], [2, 4]], bark, { flare: P.flare, dark: .3, step: 2 });
-  roots(T, r, base, P.r0, P.roots || 4, bark);
+  const r0 = P.r0 * TRUNK_LOOK.girth;
+  const trunk = growLimb(r, base.clone().add(V3(0, -.25, 0)), V3(r.jit(.1) + P.lean[0], 1, r.jit(.1) + P.lean[1]), P.trunk + .1, r0, r0 * .72, 6, { trop: .02, wander: .06 });
+  T.tube(trunk.pts, trunk.rad, [[0, 12], [1, 7], [2, 5]], bark, { flare: P.flare * TRUNK_LOOK.flare, dark: .3, step: 2 });
+  roots(T, r, base, r0, P.roots || TRUNK_LOOK.roots, bark, [[0, 5], [1, 4]]);
   const rec = (L, depth) => {
     const kids = P.kids[depth];
     if (!kids) { tips.push({ p: L.pts[L.pts.length - 1], d: L.dir }); return; }
@@ -199,8 +235,9 @@ function broadleaf(r, P) {
       const nrm = nT.clone().multiplyScalar(.75).addScaledVector(nCl, .45).addScaledVector(u, .25).addScaledVector(UP, .1).normalize();
       const occ = clamp((1 - e) * 1.25 + clamp(-q.y) * .45 + clamp(-u.y) * .12 - .1), o = 1 - occ, w = o * o + .05;
       open += o * w; wsum += w;
-      const dir = nT.clone().addScaledVector(u, .6).add(V3(0, -.4, 0)).add(V3(r.jit(.6), r.jit(.6), r.jit(.6))).normalize(), s = scale * r.range(.72, 1.28);
-      T.card(0, CARD_SHAPE.leaf, p, nrm, dir, P.leaf[0] * s, P.leaf[1] * s * r.range(.85, 1.15), { open: o * r.range(.9, 1.05), clump: clamp(clump + r.jit(.08)), facing: r.range(.25, .7), bulge: -r.range(.2, .45) });
+      // (round 2: leaves of uneven size and heading, not a regular coat: LEAF_SPREAD)
+      const L = LEAF_SPREAD, dir = nT.clone().addScaledVector(u, .6).add(V3(0, -.4, 0)).add(V3(r.jit(L.turn), r.jit(L.turn), r.jit(L.turn))).normalize(), s = scale * (L.size[0] + (L.size[1] - L.size[0]) * Math.pow(r(), L.skew));
+      T.card(0, CARD_SHAPE.leaf, p, nrm, dir, P.leaf[0] * s, P.leaf[1] * s * r.range(.8, 1.2), { open: o * r.range(.9, 1.05), clump: clamp(clump + r.jit(.08)), facing: r.range(...L.facing), bulge: -r.range(.15, .5) });
     }
     clusters.push({ c: c.clone(), r: cr * 1.05, n: nC.clone().multiplyScalar(.8).addScaledVector(UP, .15).normalize(), open: wsum ? open / wsum : .5, clump, kind: 'leaf' });
   }
@@ -209,18 +246,19 @@ function broadleaf(r, P) {
     T.card(0, CARD_SHAPE.fruit, p, u, V3(0, 1, 0), .09, .09, { open: .8, flag: .75 });
     T.card(1, CARD_SHAPE.fruit, p, u, V3(0, 1, 0), .16, .16, { open: .8, flag: .75 });
   }
-  midFrom(T, clusters, r, CARD_SHAPE.clump);
-  farFrom(T, clusters, r, P.far || 7, CARD_SHAPE.clump);
-  if (FILL_CROWNS) crownFill(T, r, cc, rr, CARD_SHAPE.clump);
+  if (FILL_CROWNS) crownMass(T, r, clusters, cc, rr, P.far || 7);
+  else { midFrom(T, clusters, r, CARD_SHAPE.clump); farFrom(T, clusters, r, P.far || 7, CARD_SHAPE.clump); }
   return { T, H: P.h };
 }
 
+// the cedar's core, per tier: [tier, a ring of cards every this many metres up the crown, cards in a ring]
+const SUGI_CORE = [[0, .55, 3], [1, .55, 3], [2, 1.3, 2]];
 // ---------- 杉: whorls of branches that rise and droop; from each hang sprays of needles, yellow-green at their tips.
 // Individuals differ in where the crown starts (windbreak trees are pruned high), width, gaps, a broken top, a thinned side.
 function sugi(r, I) {
   const T = new Template(), H = I.h, base = V3(), bark = BARK_CODE.red, lean = V3(I.lean[0], 1, I.lean[1]).normalize();
   const trunk = growLimb(r, base.clone().add(V3(0, -.25, 0)), lean, H, I.girth, .035, 10, { trop: 0, wander: .01 });
-  T.tube(trunk.pts, trunk.rad, [[0, 8], [1, 5], [2, 4]], bark, { flare: .75, dark: .3, step: 3 });
+  T.tube(trunk.pts, trunk.rad, [[0, 8], [1, 5], [2, 4]], bark, { flare: .95, dark: .3, step: 3 });
   roots(T, r, base, I.girth, 4, bark);
   const h0 = H * I.crown, Rm = H * I.width, clusters = []; let az = r() * 6.28;
   for (let y = h0; y < H - .4;) {
@@ -258,20 +296,31 @@ function sugi(r, I) {
       T.card(0, CARD_SHAPE.spray, p, radial.add(V3(0, 1, 0)).normalize(), V3(r.jit(.35), 1, r.jit(.35)).normalize(), r.range(.4, .6), .2, { open: .95, clump: .5, facing: .3, bulge: -.3 }); }
     clusters.push({ c: top.clone().add(V3(0, -.35, 0)), r: .35, n: UP.clone(), open: .95, clump: .5, kind: 'spray' });
   }
-  midFrom(T, clusters.filter((k, i) => i % 2 === 0 || i === clusters.length - 1).map(k => ({ ...k, r: k.r * 1.3 })), r, CARD_SHAPE.sprayClump);
-  farFrom(T, clusters, r, Math.max(4, Math.round((H - h0) / 1.6)), CARD_SHAPE.sprayClump);
+  if (FILL_CROWNS) {
+    // one mass: a cluster card for every cluster of sprays, over a dark core of hanging clusters round the trunk
+    midFrom(T, clusters.map(k => ({ ...k, r: k.r * 1.2 })), r, CARD_SHAPE.sprayClump);
+    for (const [tier, step, each] of SUGI_CORE) for (let y = h0 + .3; y < H - .5; y += step) for (let i = 0; i < each; i++) {
+      const t = (y - h0) / (H - h0), R = Rm * Math.pow(1 - t, .8) * (t < .08 ? .7 + 3.7 * t : 1) + .3, a = r() * 6.283, out = V3(Math.cos(a), 0, Math.sin(a));
+      const at = pointAt(trunk, (y + r.jit(step * .4)) / H), p = at.p.clone().addScaledVector(out, R * r.range(.2, .5)), w = Math.max(.7, R * 1.1) * (tier === 2 ? 1.5 : 1);
+      T.card(tier, CARD_SHAPE.sprayClump, p, out.clone().add(V3(0, .5, 0)).normalize(), V3(0, -1, 0).addScaledVector(out, .3).normalize(), w * 1.15, w, { open: .16 + .22 * t, clump: r(), facing: .15, bulge: .4 });
+    }
+  } else midFrom(T, clusters.filter((k, i) => i % 2 === 0 || i === clusters.length - 1).map(k => ({ ...k, r: k.r * 1.3 })), r, CARD_SHAPE.sprayClump);
+  farFrom(T, clusters, r, Math.max(4, Math.round((H - h0) / (FILL_CROWNS ? .9 : 1.6))), CARD_SHAPE.sprayClump);
   return { T, H };
 }
 
+// the pine's pads, per tier: [tier, needle-cluster cards to a pad]
+// (round 2: the near tier too, so a close pine is as full as the others; before it had its tufts only)
+const PINE_PAD = [[0, 12], [1, 9], [2, 3]];
 // ---------- 松: a leaning, kinked trunk; near-level branches, each ending in a flat cloud pad of needle tufts ----------
 function pine(r, P) {
   const T = new Template(), H = P.h, base = V3(), bark = BARK_CODE.red, lean = V3(Math.cos(P.turn), 0, Math.sin(P.turn)).multiplyScalar(P.lean);
   const pts = [], rad = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8, s = Math.sin(t * Math.PI * 1.15) * .55 + t * .9;
-    pts.push(base.clone().add(V3(0, -.2 + t * H * .9, 0)).addScaledVector(lean, s * P.bend).add(V3(Math.sin(t * 7.1) * .08, 0, Math.cos(t * 5.3) * .08))); rad.push(P.r0 * (1 - t * .72)); }
+    pts.push(base.clone().add(V3(0, -.2 + t * H * .9, 0)).addScaledVector(lean, s * P.bend).add(V3(Math.sin(t * 7.1) * .08, 0, Math.cos(t * 5.3) * .08))); rad.push(P.r0 * 1.25 * (1 - t * .72)); }
   const trunk = { pts, rad };
-  T.tube(pts, rad, [[0, 8], [1, 5], [2, 4]], bark, { flare: .55, dark: .2, step: 2 });
-  roots(T, r, base, P.r0, 3, bark);
+  T.tube(pts, rad, [[0, 8], [1, 5], [2, 4]], bark, { flare: .8, dark: .2, step: 2 });
+  roots(T, r, base, P.r0 * 1.25, 3, bark);
   const clusters = [];
   const pad = (c, rx, ry, rz, yaw) => {
     const cnt = Math.round(P.dens * rx * rz * 3.2), q = new THREE.Quaternion().setFromAxisAngle(UP, yaw), qi = q.clone().invert(), clump = r(); let open = 0;
@@ -292,7 +341,14 @@ function pine(r, P) {
   }
   const top = pts[pts.length - 1];
   pad(top.clone().add(V3(0, .2, 0)), P.top, P.top * .5, P.top * .85, r() * 6);
-  midFrom(T, clusters, r, CARD_SHAPE.tuftClump);
+  if (FILL_CROWNS) {
+    // every cloud pad one mass: needle clusters laid over the pad's own flat dome (PINE_PAD per tier), over the one
+    // wide card the far tier always had
+    for (const k of clusters) for (const [tier, n] of PINE_PAD) for (let i = 0; i < n; i++) {
+      const u = randDir(r, -.25, 1), p = k.c.clone().add(V3(u.x * k.r * .7, u.y * k.ry * .8, u.z * k.r * .7)), w = k.r * (tier === 2 ? 1.25 : .95) * r.range(.85, 1.15);
+      T.card(tier, CARD_SHAPE.tuftClump, p, u.clone().addScaledVector(UP, .6).normalize(), UP.clone().addScaledVector(u, .5).normalize(), w, w, { open: clamp(.45 + .5 * u.y) * k.open / .9, clump: k.clump, facing: .1, bulge: .4 });
+    }
+  } else midFrom(T, clusters, r, CARD_SHAPE.tuftClump);
   for (const k of clusters) T.card(2, CARD_SHAPE.tuftClump, k.c.clone().add(V3(0, k.ry * .3, 0)), k.n, UP, k.ry * 2.8 + .25, k.r * 2.1, { open: k.open, clump: k.clump, bulge: .5 });
   return { T, H: H + P.top * .5 };
 }
@@ -367,5 +423,45 @@ export function cardTemplate(file, variant) {
   const s = CARD_SPECIES[file]; if (!s) return null;
   const { T, H, wide = 1 } = s.build(variant), out = [0, 1, 2].map(t => T.geometry(t, H, wide));
   built.set(key, out); return out;
+}
+// The model's two farthest forms (round 2): the low-poly tree and the picture baked from it (mountain.js atlas) are made
+// from the far tier of the same card tree, so a tree keeps one outline from the nearest view to the farthest. Every
+// clump card of the far tier becomes a rounded lump of the card's own size (an icosahedron, its normal mostly the
+// crown's rounded normal the card is lit by, so the lumps light as the cards do); the far tier's trunk and limbs are
+// kept as they are. Per vertex, as the downloaded models carried it: position, normal, color = (how open to the sky,
+// which clump, 1 leaf · 0 wood). One unit tall, root at the origin (the scrub one wide).
+const lump = geometry => {
+  const p=geometry.attributes.position, points=Array.from({length:p.count},(_,i)=>V3(p.getX(i),p.getY(i),p.getZ(i)));
+  geometry.dispose();return points;
+};
+const LUMPS = {20:lump(new THREE.IcosahedronGeometry(1,0)),8:lump(new THREE.OctahedronGeometry(1,0))};
+export const LOW_POLY = Object.freeze({ lump: 1, round: .6, under: .6 });
+const lows = new Map();
+export function cardLowPoly(file, faces=20) {
+  const key=`${file}:${faces}`, shell=LUMPS[faces]??LUMPS[20];
+  if (lows.has(key)) return lows.get(key);
+  const tiers = cardTemplate(file, 0); if (!tiers) return null;
+  const g = tiers[2], P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, A = g.attributes.aCard, S = g.attributes.aSize, I = g.index.array;
+  const pos = [], nor = [], col = [], mid = [], r = rng(file.length * 131 + 7);
+  const v = V3(), n = V3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let t = 0; t < I.length; t += 3) { // the wood, as it is
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]]; if (A.getZ(a) > .5) continue;
+    for (const i of [a, b, c]) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(C.getX(i), C.getY(i), 0); mid.push(P.getX(i), P.getY(i), P.getZ(i)); }
+  }
+  for (let i = 0; i < P.count; i++) { // a lump for every clump card (its centre vertex)
+    const shape = A.getZ(i); if (!(shape > 3.5 && shape !== CARD_SHAPE.fruit) || A.getX(i) !== 0 || A.getY(i) !== 0) continue;
+    const c = V3(P.getX(i), P.getY(i), P.getZ(i)), crown = V3(N.getX(i), N.getY(i), N.getZ(i)).normalize(), rx = S.getY(i) * .5 * LOW_POLY.lump, ry = S.getX(i) * .5 * LOW_POLY.lump;
+    const open = C.getX(i), clump = C.getY(i); q.setFromEuler(e.set(r() * 6.3, r() * 6.3, r() * 6.3));
+    for (let k = 0; k < shell.length; k++) {
+      const u = shell[k].clone().applyQuaternion(q); v.set(c.x + u.x * rx, c.y + u.y * ry, c.z + u.z * rx);
+      n.copy(crown).multiplyScalar(1 - LOW_POLY.round).addScaledVector(u, LOW_POLY.round).normalize();
+      pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(clamp(open * (u.y < 0 ? 1 + (1 - LOW_POLY.under) * u.y : 1), .1, 1), clump, 1); mid.push(c.x, c.y, c.z);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute('aLump', new THREE.Float32BufferAttribute(mid, 3)); // each lump's middle, the wood its own place (snow-cover.js bareSpindle)
+  out.computeBoundingBox(); out.computeBoundingSphere(); out.userData.lowPoly = file;
+  lows.set(key, out); return out;
 }
 export const cardTemplateStats = () => Object.fromEntries(Object.keys(CARD_SPECIES).map(file => [file, cardTemplate(file, 0).map(g => ({ cards: g.userData.cards, triangles: g.userData.triangles }))]));

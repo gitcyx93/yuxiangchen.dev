@@ -1,3 +1,11 @@
+// Legacy false means busy, not shadow-neutral: some jobs attach meshes mid-build.
+export const buildStepDone = result => result !== false && result?.done !== false;
+const impactOf = result => ['none', 'changed'].includes(result?.shadowImpact) ? result.shadowImpact : 'unknown';
+function countStep(report, impact) {
+  report.steps++;
+  if (impact === 'changed' || report.shadowImpact === 'none') report.shadowImpact = impact;
+}
+
 export function createBuildQueue({ now = () => performance.now() } = {}) {
   const jobs = new Map();
   let nextId = 0, lastStepMs = 0, maxStepMs = 0;
@@ -5,7 +13,9 @@ export function createBuildQueue({ now = () => performance.now() } = {}) {
   function run(id, job) {
     const started = now();
     try {
-      if (job.step() !== false) jobs.delete(id);
+      const result = job.step();
+      if (buildStepDone(result)) jobs.delete(id);
+      return impactOf(result);
     } catch (error) {
       jobs.delete(id);
       throw error;
@@ -27,7 +37,8 @@ export function createBuildQueue({ now = () => performance.now() } = {}) {
 
     update(view, { budgetMs = 4, maxSteps = 64 } = {}) {
       const started = now(), ready = [];
-      if (!(maxSteps > 0)) return 0;
+      const report = { steps: 0, shadowImpact: 'none' };
+      if (!(maxSteps > 0)) return report;
       for (const [id, job] of jobs) {
         let priority;
         try {
@@ -39,25 +50,23 @@ export function createBuildQueue({ now = () => performance.now() } = {}) {
         if (Number.isFinite(priority)) ready.push({ id, job, priority });
       }
       ready.sort((a, b) => a.priority - b.priority || a.id - b.id);
-      let steps = 0, index = 0;
-      while (index < ready.length && steps < maxSteps &&
-        (steps === 0 || now() - started < budgetMs)) {
+      let index = 0;
+      while (index < ready.length && report.steps < maxSteps &&
+        (report.steps === 0 || now() - started < budgetMs)) {
         const { id, job } = ready[index];
-        run(id, job);
-        steps++;
+        countStep(report, run(id, job));
         if (!jobs.has(id)) index++;
       }
-      return steps;
+      return report;
     },
 
     flush() {
-      let steps = 0;
+      const report = { steps: 0, shadowImpact: 'none' };
       while (jobs.size) {
         const [id, job] = jobs.entries().next().value;
-        run(id, job);
-        steps++;
+        countStep(report, run(id, job));
       }
-      return steps;
+      return report;
     },
 
     get pending() { return jobs.size; },

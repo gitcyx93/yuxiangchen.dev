@@ -4,9 +4,10 @@
 // LENS.amount > 0; at amount 0 the picture is exactly the map's own. The sky behind the canvas is CSS, so colour stays
 // premultiplied and alpha is kept.
 import * as THREE from 'three';
+import { QUALITY_BUILD } from './quality.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { MAP_OUTPUT_GLSL } from './map-post-policy.js';
-import { ART, MINI, MINI_GLSL } from './art.js';
+import { filmColourPass, makeLiteToneMapping } from './map-post-nodes.js';
+import { ART, MINI } from './art.js';
 
 // aperture is what the passes read: the full lens (APERTURE) times the viewer's blur (settings, 0…1; ?blur=0…1 for one visit).
 // The default is light (user 11-17: the full blur hid the close-up detail it was meant to show).
@@ -23,8 +24,17 @@ function readBlur() {
 //   tone: 'agx' (the close view's curve, FilmPass) or 'filmic' (ACES, as before); agxExposure: AgX's own exposure, so
 //   a lit wall sits as bright as under the old curve; contrast: the S in the mid-tones; colour: the colour given back
 //   after AgX; split: warm lights, cool shade
-export const LENS = { amount: 0, focus: 3, blur: readBlur(), aperture: 0, vignette: .18, grain: .05, saturation: 1.08, bloom: .1, bloomThreshold: .96,
-  tone: 'agx', agxExposure: 1.65, contrast: .45, colour: 1.3, split: 1 };
+// (12-09, tg-light, with the light redesigned in art.js MODEL_LIGHT: as quiet as the study's own finish — glow 12%,
+// no vignette, a gentler S (contrast .45 → .4) and AgX's exposure 1.65 → 1.4, so a mid grey is lifted a little rather
+// than by a fifth: the picture's brightness now comes from the sun, not from the curve. tools/grade-chips.mjs.)
+// (12-09, b2-look: agxExposure 1.5 → 1.85 and colour 1.3 → 1.15. The picture after tg-light was right in its range but
+// dim in its greens; the shade is now made darker in the light (art.js skyGain), so the film can be brighter without
+// lifting it: a mid grey chip comes out 159 (was 148), lit grass about 150/165/95 on screen (was 145/150/85), the
+// target's sunlit lawn about 155/171/109. The colour given back is less, since AgX's own desaturation of bright
+// greens is what makes them read as light rather than as paint. No auto exposure: the study's darkens a view only past
+// three tenths of it in sun, and the map's views by day are nearly all sunlit land, so it would sit at one value — this.)
+export const LENS = { amount: 0, focus: 3, blur: readBlur(), aperture: 0, vignette: 0, grain: .05, saturation: 1.08, bloom: .12, bloomThreshold: .96,
+  tone: 'agx', agxExposure: 1.85, contrast: .45, colour: 1.15, split: 1 };
 LENS.aperture = APERTURE * LENS.blur;
 export function setLensBlur(value, { save = true } = {}) {
   LENS.blur = Math.max(0, Math.min(1, +value || 0)); LENS.aperture = APERTURE * LENS.blur;
@@ -119,7 +129,7 @@ class LensForeground {
 export class LensPass extends Pass {
   constructor(scene, camera) {
     super(); this.scene = scene; this.camera = camera; this.needsSwap = true;
-    this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: QUALITY_BUILD.aaSamples, depthTexture: new THREE.DepthTexture(4, 4) });
     this.material = new THREE.ShaderMaterial({
       uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tForeground: { value: this.target.depthTexture }, fastBlur: { value: false }, near: { value: 1 }, far: { value: 100 }, focus: { value: 3 }, aperture: { value: 0 }, maxR: { value: 14 }, px: { value: new THREE.Vector2() }, band: { value: new THREE.Vector2(1, 1) } },
       vertexShader: VERT,
@@ -226,50 +236,15 @@ vec3 CustomToneMapping( vec3 color ) {
   return miniGrade( film );
 }`;
 
+export const liteToneMapping = makeLiteToneMapping(LENS);
+
 export class FilmPass extends Pass {
-  constructor() {
+  constructor(options) {
     super(); this.needsSwap = true; this.exposure = 1; this.neutralExposure = 1.08; this.outputEncoding = 0;
-    this.material = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, amount: { value: 0 }, look: { value: 0 }, expN: { value: 1 }, expF: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, grain: { value: 0 }, time: { value: 0 },
-        agx: { value: 1 }, mini: { value: 0 }, contrast: { value: 0 }, colour: { value: 1 }, split: { value: 0 }, outputEncoding: { value: 0 } },
-      vertexShader: VERT,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float amount, look, expN, expF, sat, vig, grain, time, agx, contrast, colour, split, mini; uniform int outputEncoding;
-        ${MAP_OUTPUT_GLSL}
-        ${MINI_GLSL}
-        vec3 neutral( vec3 color ) { // three's NeutralToneMapping
-          const float start = .76, desat = .15; float x = min( color.r, min( color.g, color.b ) ), offset = x < .08 ? x - 6.25 * x * x : .04; color -= offset;
-          float peak = max( color.r, max( color.g, color.b ) ); if ( peak < start ) return color;
-          float d = 1. - start, newPeak = 1. - d * d / ( peak + d - start ); color *= newPeak / peak;
-          return mix( color, vec3( newPeak ), 1. - 1. / ( desat * ( peak - newPeak ) + 1. ) ); }
-        vec3 fit( vec3 v ) { vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
-        vec3 filmic( vec3 color ) { // three's ACESFilmicToneMapping
-          const mat3 inM = mat3( vec3( .59719, .07600, .02840 ), vec3( .35458, .90834, .13383 ), vec3( .04823, .01566, .83777 ) );
-          const mat3 outM = mat3( vec3( 1.60475, -.10208, -.00327 ), vec3( -.53108, 1.10813, -.07276 ), vec3( -.07367, -.00605, 1.07602 ) );
-          return clamp( outM * fit( inM * ( color / .6 ) ), 0., 1. ); }
-        ${AGX_GLSL}
-        float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
-        void main() {
-          // the curve is for the colour itself, not the colour times its coverage: else soft edges against the sky turn bright
-          vec4 t = texture2D( tDiffuse, vUv ); vec3 c = max( t.rgb, 0. ) / max( t.a, 1e-4 ); float l = dot( c, vec3( .2126, .7152, .0722 ) );
-          vec3 film = max( mix( vec3( l ), c, sat ), 0. ) * expF;
-          film = agx > .5 ? agxCurve( film ) : filmic( film );
-          // the close view's grade (in the display's linear light, as the study page does it)
-          film = mix( film, film * film * ( 3. - 2. * film ), contrast );
-          float fl = dot( film, vec3( .2126, .7152, .0722 ) );
-          film = max( mix( vec3( fl ), film, colour ), 0. );
-          // the miniature grade (art.js MINI): shade stays warm (a model lit by a low sun and the light the table throws
-          // back, never sky-blue shade), no colour louder than a painted model's, greens toward olive, blues toward teal
-          vec3 shade = mix( vec3( .97, .99, 1.05 ), vec3( ${MINI.shade.join(', ')} ), mini ), lit = mix( vec3( 1.03, 1., .95 ), vec3( ${MINI.lit.join(', ')} ), mini );
-          film *= mix( shade, lit, smoothstep( .04, .5, fl ) ) * split + ( 1. - split );
-          if ( mini > 0. ) film = miniGrade( film );
-          vec2 q = ( vUv - .5 ) * vec2( 1., .85 ); film *= mix( 1., smoothstep( .95, .25, length( q ) * 1.25 ), vig * look );
-          film += ( hash( gl_FragCoord.xy + fract( time ) * 311. ) - .5 ) * grain * look * .16 * ( .15 + sqrt( l ) );
-          gl_FragColor = mapOutput( vec4( mix( neutral( c * expN ), max( film, 0. ), amount ) * t.a, t.a ), outputEncoding );
-        }` });
-    this.quad = new FullScreenQuad(this.material);
+    this.pass = filmColourPass(options);
   }
   render(renderer, writeBuffer, readBuffer, deltaTime) {
-    const u = this.material.uniforms; u.tDiffuse.value = readBuffer.texture; u.time.value = (u.time.value + (deltaTime || 0)) % 64;
+    const u = this.pass.uniforms; u.time.value = (u.time.value + (deltaTime || 0)) % 64;
     u.expN.value = this.exposure; u.expF.value = this.exposure / this.neutralExposure; // the map raises its exposure at night; the film look follows it
     // (tried: the close curve also where the lens is still at rest, dist 2.5–3.4: the wider view went grey and flat
     // under it, so it keeps the map's neutral curve there)
@@ -280,8 +255,8 @@ export class FilmPass extends Pass {
     u.look.value = LENS.amount; u.amount.value = liteMini ? 1 : LENS.amount;
     u.agx.value = agx ? 1 : 0; u.expF.value *= agx ? LENS.agxExposure : 1;
     u.sat.value = agx ? 1 : LENS.saturation; u.contrast.value = agx ? LENS.contrast : 0; u.colour.value = agx ? LENS.colour : 1; u.split.value = agx ? LENS.split : 0;
-    u.vig.value = LENS.vignette; u.grain.value = LENS.grain; u.outputEncoding.value = this.outputEncoding; u.mini.value = ART.mini ? 1 : 0;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(renderer);
+    u.vig.value = LENS.vignette; u.grain.value = LENS.grain; u.mini.value = ART.mini ? 1 : 0; u.outputEncoding.value = this.outputEncoding;
+    this.pass.renderToScreen = this.renderToScreen; this.pass.render(renderer, writeBuffer, readBuffer);
   }
-  dispose() { this.material.dispose(); this.quad.dispose(); }
+  dispose() { this.pass.dispose(); }
 }

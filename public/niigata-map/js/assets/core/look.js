@@ -13,13 +13,74 @@ export const LOOK = {
     riverStone: ['#888b88', '#a8a79a', '#716e64', '#aaa28e', '#787c7b', '#8e8074'],
     moss: { spring: '#7d9a4a', summer: '#5f7f3c', autumn: '#7c7a3e', winter: '#6b6f52' },
     grass: { spring: '#8fb35a', summer: '#6f9a45', autumn: '#8d9149', winter: '#8c8a6a' },
+    // Hasa-gi: DESIGN-PARTS spring/summer/autumn; bare winter retains the kit's original twig tint.
+    hasagi: [0x4f6737, 0x4a5b3d, 0x67695e, 0xb3aa9c],
     soil: '#7a6248',
     snow: '#f4f6fa',
   },
   // Linear albedo of built things (not sRGB hex: pieces are coloured per vertex, and three takes vertex colours as
   // linear). Dark and grey on purpose: in the reference the materials are quiet and the warmth is the light's
   // (docs/art-baseline: wood about .07, tile .06, plaster .4). Tune a building's colour here, not in the asset.
+  // #139 WebGPU house material settings. Both node and native paths bind
+  // these as data; the shared shader only describes how they combine.
+  houseShade: {
+    boardDefault: [.45,.31,.18], wallDefault: [.91,.87,.79],
+    snow: [.93,.95,.97], snowStart: .02, snowFull: .7, roofFrost: .5,
+    wallSnow: [.55,.85,1,1], landmarkSnow: [.45,.8,1.35,1],
+    lamp: [1,.58,.22,1.1], lampRules: [.01,.03,.34,70],
+    tileAA: [.3,.7,0,0], tileWave: [.13,.04,.2,.78], tileSeam: [.04,.22,.1,0],
+    tilePaint: [.9,.2,.94,.2], tileEave: [.42,.82,0,0],
+  },
   albedo: {
+    // The ordinary village house on the map (houses.js, house-models.js, mid-houses.js, piece-build.js), as the design
+    // sets it (niigata-art-lab scene-desc/DESIGN.md 「三、颜色」, user's j1 choice 12-02): silver-grey glazed tile, warm
+    // white plaster or a pale mortar (one or the other per house), deep timber only on small faces, the engawa's glass
+    // a bright band in a brown aluminium frame, a large pale gravel yard, a concrete-block wall; rust at most twice a
+    // block. These are the design's sRGB values written in linear light (the map's house colours are chosen under the
+    // map's own light: houses.js takes them as they are, no gain). Dark things are only the tile and the cedars.
+    house: {
+      tile: [.1221, .1441, .1812], tileLit: [.4233, .4678, .5271], tileShade: [.0595, .0723, .0953], // #626A76 · lit #AEB6C0 · shade #454C57
+      plaster: [.8469, .7913, .6724], mortar: [.6867, .5711, .3813],                                  // #EDE6D6 · #D8C7A6
+      woodDeep: [.0704, .0423, .0284], woodOld: [.1022, .0844, .0685], glassFrame: [.147, .1022, .0648], // #4B3A2F · #5A524A · #6B5A48
+      glassSky: [.4851, .5972, .7011], gravel: [.624, .5776, .491], lane: [.3325, .314, .2747],          // the summer sky's top #B9CBDA · #CFC8BA · #9C988F
+      block: [.4851, .4621, .402], rust: [.3231, .1022, .0423],                                        // a concrete block wall #B9B5AA (japan-look) · #9A5A3A
+    },
+    // The village's small things laid by rule across the map (js/village-props.js, built by parts/village-bits.js), in
+    // linear light like `house` above and used as they are under the map's light. Sources: niigata-art-lab
+    // japan-community/DESIGN-PARTS.md (hasa-gi bark #6A6052 with pale flecks #9A9488, its crown by season #4F6737 /
+    // #4A5B3D / #67695E) and scene-desc/DESIGN.md 「三、颜色」 (rice #D2A94A, snow lit #F3F2EE, shade #C8D1DB); the rest
+    // are 估 (estimated): a pale concrete pole #B4B1A8, the wire #2A2D2F, granite #A8A49A, a stepping stone #9A958A, a
+    // garden rock #847E72, straw rope #C8B27A, a weathered bamboo pole #B9A77A, a clipped garden pine #4A6340.
+    village: {
+      hasaBark: [.1441, .117, .0844], hasaFleck: [.3231, .2961, .2462],
+      pole: [.4564, .4397, .3916], poleDark: [.2918, .2789, .2462], wire: [.0232, .0262, .0284],
+      granite: [.3916, .3712, .3231], graniteDark: [.2623, .2462, .2086], stepStone: [.3231, .3005, .2542], rock: [.2307, .2086, .1683],
+      rope: [.5776, .4452, .1946], bamboo: [.4851, .3864, .1946], rice: [.6445, .3968, .0685], riceShade: [.3515, .2159, .0437],
+      shrub: [.0685, .1248, .0513], shrubDark: [.0368, .0723, .0307], snow: [.896, .888, .855], snowShade: [.5776, .6376, .7084],
+    },
+    // The places' landmark models (spotmodels.js, sight-models.js through spot-look.js), in the same convention as
+    // `house`: design sRGB values written in linear light, taken as they are under the map's light (no gain). Their tile,
+    // white plaster, deep wood, glass and gravel are the house's; what only a landmark has is here. All [est] (b3-spots
+    // 12-09, no photo measured): one notch less saturated than a photo, one notch lighter (DESIGN.md 「三、颜色」 规矩).
+    spot: {
+      vermilion: [.552, .0953, .0497], vermilionShade: [.2705, .0437, .0273],  // 丹塗り of a torii, a bridge's rails #C4573F · #8E3B2E
+      copper: [.2122, .3663, .2961], copperShade: [.1119, .2159, .1683],       // a shrine's verdigris copper roof (緑青) #7FA394 · #5E8072
+      woodAged: [.2542, .1779, .117], woodBlack: [.0482, .0409, .0343],        // weathered plain timber (素木) #8A7560 · black boards (下見板) #3E3934
+      stone: [.3916, .3564, .2918], stoneShade: [.2159, .1946, .1559], stonePale: [.5841, .5395, .4452], // a castle's walls, paving, lanterns #A8A193 · #807A6E · corner stones #C9C2B2
+      rock: [.2705, .2423, .1981], sand: [.7305, .6308, .4342], concrete: [.5972, .5711, .5089],        // cliffs and sea rocks #8E877B · a beach #DED0B0 · a dam, a viaduct #CBC7BD
+      gold: [.5841, .3763, .0782], sign: [.0497, .1144, .1946],                // a keep's gilt fish (鯱) #C9A54F · a station's blue sign #3F5F7A
+      // (redesign 12-12) what the far landmarks built from the library have that nothing else has: Naeba's hotel, GALA's
+      // station and the gondolas (buildings/resort.js, props/ropeway.js), Nagaoka's launch rack and paper firework
+      // (props/harbor.js firework-sign). Each is the colour those models were already drawn in on the map (their toy hex
+      // through spot-look.js spotTone, the toy hex after #), so moving them into the library changed no colour.
+      hotelWall: [.7758, .7084, .5776], hotelBand: [.305, .3712, .4342], hotelCap: [.2918, .1119, .0823], // a ski hotel's cream wall #F3EAD6, window bands #9AA9B6, brick-red parapet caps #A8523C
+      glassDeep: [.0307, .0467, .0648], glassBand: [.1248, .2051, .2874], roofBlue: [.1356, .2502, .3864], // a cabin's dark glazing #2F3D4A · a hall's glass band #5F7D96 · GALA's barrel roof #3F8CCF
+      cabinOrange: [.5333, .3005, .1022], trainBand: [.1779, .3185, .4452],                               // GALA's gondola cabins #FF9F1C · the Shinkansen's blue band #4F9FD8
+      mortar: [.2502, .2874, .3419], mortarHoop: [.1119, .1329, .159], mortarMouth: [.0242, .0273, .0319], // a launch mortar's steel #8792A0, its hoops #5D6670, its mouth #2A2E33
+      paperPole: [.3515, .2502, .1559],                                                                   // the paper firework's pole #B08A5E
+      // the paper firework: the design language's three warm colours (.pdl/game/tokens.json #C8683C, #D6C26B, #ECDCB4) as drawn
+      paper: [[.3613, .1812, .1248], [.4621, .4125, .2232], [.6867, .6308, .4969]],
+    },
     wood: [.068, .06, .044], woodPale: [.2, .15, .09], woodGrey: [.12, .115, .1], bark: [.05, .04, .03],
     barkBrown: [.09, .065, .045], barkPale: [.29, .265, .225], barkRoot: [.052, .036, .019],
     plaster: [.5, .49, .4], plasterWhite: [.62, .62, .56], paper: [.6, .57, .46], dark: [.012, .011, .01], glass: [.02, .028, .035],
@@ -52,6 +113,8 @@ export const LOOK = {
       momiji: { spring: [[.21,.26,.06],[.32,.32,.09]], summer: [[.066,.15,.047],[.15,.23,.060]], autumn: [[.31,.018,.025],[.53,.043,.025]] },
       sakura: { spring: [[.72,.43,.48],[.88,.63,.65]], summer: [[.10,.19,.06],[.19,.25,.076]], autumn: [[.29,.065,.038],[.45,.14,.043]] },
       keyaki: { spring: [[.16,.29,.06],[.27,.36,.082]], summer: [[.085,.16,.045],[.19,.24,.060]], autumn: [[.35,.14,.042],[.50,.25,.055]] },
+      // the evergreen oak (shii, kashi) keeps one dark pair all year: satoyama's camellia and hedge greens [est]
+      shii: { spring: [[.052,.12,.061],[.078,.153,.067]], summer: [[.052,.12,.061],[.078,.153,.067]], autumn: [[.052,.12,.061],[.078,.153,.067]], winter: [[.046,.108,.058],[.07,.138,.064]] },
       persimmon: [.64,.148,.019], calyx: [.16,.13,.043],
     },
     satoyama: {
@@ -74,9 +137,30 @@ export const LOOK = {
     stoneStudyWater: [.085, .22, .20], // translucent survey wash, only for the stone test stand
     mossVelvet: [.19, .28, .072], fernFrond: [.16, .30, .081],
     vetchPink: [.51, .14, .29], dandelionGold: [.73, .43, .045], dayflowerBlue: [.10, .19, .61], bractIvory: [.72, .70, .57],
+    // a sunflower (flora/sunflower.js): its rays from a clear yellow to a deeper orange-yellow at the disc, the seed disc
+    // a dark brown [est, after photographs of 津南ひまわり広場 in August; linear; r2 12-12 the rays clearer and lighter, the
+    // first .85/.66 read as ripening rice from the map]
+    sunflowerRay: [.9, .73, .02], sunflowerRayDeep: [.86, .6, .02], sunflowerDisc: [.09, .045, .02],
     // a castle: stones of the walls in their warm and grey, the pale long corner stones; the red tile of Aizu (赤瓦: an
     // iron glaze, a muted brick red going to maroon, not lacquer); the gilt of the ridge's fish (鯱); the lacquer red of a bridge's rails
     stoneWarm: [.34, .26, .18], stoneCool: [.25, .22, .18], stonePale: [.44, .38, .3], tileRed: [.14, .055, .055], gold: [.5, .33, .06], lacquer: [.36, .05, .03], // (stone and tile measured on Commons 若松城（鶴ヶ城）20220917-P1003471: the walls' stone a warm beige, lit about 198/173/146; the roofs a dark maroon, about 106/85/94)
+    // (art3 sights 12-13) what the places rebuilt from the library have that nothing before had, under the map's gain of 2
+    // like the rest of this table. Each is the colour the old toy model drew that thing in (its hex through spot-look.js
+    // spotTone, halved for the gain) where it had one; [est] where it did not, after photographs as remembered.
+    //   the gold mine: Doyu's split rock, ochre with paler and darker strata (old #b7814f); a headframe's oxide-red
+    //   steel and a cart's dark iron [est]; old concrete gone grey with rain streaks, and the ivy over Kitazawa's ruins
+    //   (old #b9b4a6, #6f9a52); a thickener's standing water [est]
+    mineRock: [.21, .13, .07], mineRockPale: [.3, .21, .12], mineRockDark: [.1, .068, .05], ironRed: [.13, .05, .033], iron: [.07, .07, .072],
+    concreteOld: [.25, .24, .22], concreteStain: [.12, .115, .1], ivy: [.07, .13, .04], thickWater: [.045, .07, .055],
+    //   a temple: keyaki and cypress gone grey-brown (素木) [est]; the spire's bronze, dark with verdigris [est]
+    templeWood: [.13, .095, .065], templeWoodDark: [.055, .04, .03], bronze: [.05, .07, .06],
+    //   an inn and a modern hall: an inn's dark-stained timber and its lit shoji; pale cladding panels; a curtain wall's
+    //   glass reflecting the sky (old #6aafc7 glass, darker: a hall's glass is seen from outside in daylight) [est]
+    brick: [.17, .052, .03], // an old brewery chimney's fired brick, a dull red-brown (#9C5A44, halved for the gain), not the persimmon it was drawn in: that read orange (art3 12-13) [est]
+    onsenEmerald: [.03, .26, .17], // Tsukioka's emerald-green water (old #2fd6a8 through spotTone, halved for the gain) [est]
+    innWood: [.09, .055, .035], shoji: [.6, .57, .47], panel: [.48, .47, .44], panelWarm: [.5, .44, .36], curtain: [.06, .11, .15], mullion: [.2, .21, .22],
+    //   a market's striped awnings: the red and white, the blue and white of the fish market's stalls (old #d8402f, #2b8fd6 through spotTone) [est]
+    awningRed: [.38, .06, .04], awningBlue: [.05, .14, .3], awningWhite: [.62, .6, .55],
     // people and their things: skin and hair; indigo work clothes (藍染め), a vendor's happi coat and headband, a tourist's
     // bright jacket; the red felt of a teahouse bench (緋毛氈) and its parasol (野点傘); a stall's cloth awning; dried
     // persimmons (干し柿) hung under the eaves in autumn; char-grilled fish on skewers round a fire
@@ -92,6 +176,10 @@ export const LOOK = {
     banner: [.7, .68, .6], ink: [.02, .02, .02], noboriRed: [.48, .07, .04], noboriBlue: [.05, .09, .26], noboriYellow: [.62, .45, .06], signBoard: [.09, .06, .04],
     shrubRed: [.34, .055, .03], shrubOrange: [.5, .16, .03], shrubGreen: [.05, .1, .03], pot: [.16, .09, .06],
     red: [.42, .06, .03], straw: [.45, .34, .12], cloth: [.03, .05, .14], earth: [.2, .13, .07], bamboo: [.2, .24, .08], lamp: [.9, .5, .14],
+    // Sika deer (ニホンジカ, Yahiko's deer park, props/deer.js) [est, no photo measured]: the summer coat a red-brown with
+    // white dapples (鹿の子斑), the winter coat a dull grey-brown without them; the white rump (尻の白斑), the antler's
+    // bone, the dark nose, eyes and hooves. Under the map's gain of 2, as the other living things.
+    deer: { summer: [.25, .1, .042], winter: [.13, .1, .075], belly: [.42, .3, .19], dapple: [.6, .56, .48], rump: [.72, .7, .64], antler: [.36, .29, .19], nose: [.025, .02, .018] },
   },
   // Light by time of day. sun: direction it shines from (not normalised); shade: the sky's colour in the shadows;
   // bounce: the ground's colour from below. Warm key, cool shade, so a shadow is coloured, never grey.
@@ -118,6 +206,15 @@ function meadowDye() {
     grassDye.needsUpdate = true;
   }
   return grassDye;
+}
+
+// The physical viewport being drawn (device pixels, including a render target). WebGPURenderer has no
+// getCurrentViewport: there the target's size, or the canvas viewport times the pixel ratio (b4-crown: the meadow's
+// onBeforeRender threw on the native renderer and the grass was not drawn).
+export function physicalViewport(renderer, v) {
+  if (renderer.getCurrentViewport) return renderer.getCurrentViewport(v);
+  const target = renderer.getRenderTarget?.();
+  return target ? v.set(0, 0, target.width, target.height) : renderer.getViewport(v).multiplyScalar(renderer.getPixelRatio());
 }
 
 // Used by the blade/point vertices and by the stage ground between unresolved tufts.
@@ -252,7 +349,7 @@ export function enableGrassShadow(mesh, ctx) {
 //   nod:    a bird: the geometry has aSway (metres above the shoulders) and the head dips now and then.
 //   sway:   the geometry has aSway (metres above its plant's root): it bends in ctx.wind by its height squared, so
 //           roots hold and tips give, and neighbours move in the same gust (one wind for everything).
-export function assetMaterial(ctx, { grass = false, meadowGround = false, roughness = grass ? .55 : .9, snowHold = 1, side = THREE.FrontSide, flat = false, albedo = false, sway = false, nod = false, bark = false } = {}) {
+export function assetMaterial(ctx, { grass = false, meadowGround = false, roughness = grass ? .55 : .9, snowHold = 1, side = THREE.FrontSide, flat = false, albedo = false, sway = false, nod = false, bark = false, crown = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, side, flatShading: flat });
   m.userData.contactCaster = bark || (!sway && !nod);
   if (meadowGround) m.userData.fieldPaint = { value: new THREE.Vector4(0,0,0,0) };
@@ -262,7 +359,7 @@ export function assetMaterial(ctx, { grass = false, meadowGround = false, roughn
     m.onBeforeRender = (renderer, scene, camera, geometry, object) => {
       // Ground disc coordinates are already in stage metres. The wash follows the asset's units.
       const unit = meadowGround ? 1 : object.matrixWorld.getMaxScaleOnAxis();
-      pxAtW1.value = .5 * renderer.getCurrentViewport(vp).w * camera.projectionMatrix.elements[5] * unit * (m.userData.maxTuft ?? 1);
+      pxAtW1.value = .5 * physicalViewport(renderer, vp).w * camera.projectionMatrix.elements[5] * unit * (m.userData.maxTuft ?? 1);
     };
   }
   m.onBeforeCompile = shader => {
@@ -271,6 +368,8 @@ export function assetMaterial(ctx, { grass = false, meadowGround = false, roughn
     shader.uniforms.uSnowHold = { value: snowHold };
     shader.uniforms.uGain = albedo ? ctx.gain : { value: 1 };
     Object.assign(shader.uniforms, windUniforms(ctx));
+    // The map's native renderer consumes the same live uniforms as the stage shader.
+    shader.mapAssetSurface?.({ sway, nod, crown, bark }); // crown: the leaf cards' unfolding; bark: parts/bark.js (asset-surface-nodes.js)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vUpN;' + (sway || nod || bark ? windInputs : ''))
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
@@ -363,7 +462,7 @@ export function organMaterials(ctx, rootY, pendant = false) {
   for (const m of [surface,depth]) {
     const before=m.onBeforeCompile.bind(m);
     m.onBeforeCompile=(s,renderer)=>{
-      before(s,renderer); Object.assign(s.uniforms,windUniforms(ctx),{organRoot:{value:rootY}});
+      before(s,renderer); Object.assign(s.uniforms,windUniforms(ctx),{organRoot:{value:rootY},organPendant:{value:+pendant}}); // (organPendant: read by the map's native twin only)
       s.vertexShader=s.vertexShader.replace('#include <common>', '#include <common>'+windInputs+'\nuniform float organRoot;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 head=instanceMatrix[3].xyz, rest=(instanceMatrix*vec4(position,1.)).xyz;
@@ -385,6 +484,7 @@ export function thinPetalLight(material) {
   const compile=material.onBeforeCompile.bind(material), key=material.customProgramCacheKey();
   material.onBeforeCompile=(s,renderer)=>{
     compile(s,renderer);
+    s.mapAssetSurface?.({ petal: true }); // (the map's native renderer: asset-surface-nodes.js petalLight)
     s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_HEMI_LIGHTS > 0
         // Broad sky fill survives a paper-thin corolla normal turning edge-on. White petals
@@ -425,6 +525,8 @@ export function evergreenMaterials(ctx, { mask, bark = false, bend, snowHold }) 
   const side = mask ? THREE.DoubleSide : THREE.FrontSide;
   const surface = assetMaterial(ctx, { side, albedo: true, bark, snowHold, roughness: mask ? .89 : .94 });
   if (mask) surface.userData.contactCaster = false; // moving foliage is never a rigid footprint
+  // (the map's native renderer lights these sheets by their bough's normal from the first frame: asset-surface-nodes.js)
+  if (mask) surface.userData.sheetNormal = surface.userData.nativeFirst = true;
   const depth = mask ? layeredLeafDepth({ side }) : new THREE.MeshDepthMaterial({ side, depthPacking: THREE.RGBADepthPacking });
   for (const m of [surface, depth]) {
     // Below the masks' mean coverage (18–20%): the final mip still draws when a spray is subpixel.
@@ -453,7 +555,8 @@ export function evergreenMaterials(ctx, { mask, bark = false, bend, snowHold }) 
 // Expand a zero-area quad in the active view (eye for colour, light for shadows).
 // All four vertices share an anchor, so folding, wind and alpha testing agree in both passes.
 export function crownMaterials(ctx, mask) {
-  const surface = assetMaterial(ctx, { albedo: true, roughness: .95 });
+  const surface = assetMaterial(ctx, { albedo: true, roughness: .95, crown: true });
+  surface.userData.nativeFirst = true; // (the native renderer opens the cards from the first frame: asset-surface-nodes.js)
   const depth = layeredLeafDepth();
   for (const m of [surface, depth]) {
     m.alphaMap = mask; m.alphaTest = .5; m.shadowSide = THREE.FrontSide;

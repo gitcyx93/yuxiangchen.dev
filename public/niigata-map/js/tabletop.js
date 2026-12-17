@@ -1,3 +1,7 @@
+import { plateNodes } from './world-detail-nodes.js';
+import { installPlateCull } from './tabletop-cull.js';
+import { freezeStaticMatrices } from './static-matrices.js';
+import { staticTranslations } from './static-translations.js';
 // The model art (art.js) as a tabletop toy: the map is a miniature landscape of Japan standing on a table.
 //   · the painted part is what the map has made (Niigata and its surroundings, scene.js WORLD);
 //   · the rest of Japan is the same land not yet painted: a printed paper map (paper.js, as beyond Niigata's border) on a
@@ -8,8 +12,9 @@
 // Zoomed all the way out (TABLE.farthest) the whole board is in view. Nothing here is drawn in the classic art; the table
 // and its toys only in the whole scene.
 import * as THREE from 'three';
-import { scene, camera, controls, P, SURF, SEA, WORLD } from './scene.js';
+import { scene, renderer, camera, controls, P, SURF, SEA, WORLD } from './scene.js';
 import { ART, MODEL_FARTHEST } from './art.js';
+import { mapViewFar } from './quality.js';
 import { assetURL } from './asset-url.js';
 import { D } from './data.js';
 import { heightAtXZ } from './relief.js';
@@ -30,7 +35,7 @@ export async function buildTabletop() {
   await buildJapan();
 }
 function buildTable() {
-  camera.far = TABLE.far; camera.updateProjectionMatrix(); controls.maxDistance = TABLE.farthest;
+  camera.far = mapViewFar(TABLE.far); camera.updateProjectionMatrix(); controls.maxDistance = TABLE.farthest;
   const group = new THREE.Group(); group.name = 'tabletop';
   const [bx0, bz0] = P(TABLE.board[0], TABLE.board[3]), [bx1, bz1] = P(TABLE.board[1], TABLE.board[2]);
   const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, w = bx1 - bx0, d = bz1 - bz0;
@@ -46,23 +51,27 @@ function buildTable() {
   // the board the model is built on: a thick rounded slab of painted wood
   const frameMat = soft(TOY.frame, .5);
   const slab = new THREE.Mesh(new RoundedBoxGeometry(w + 2 * R, TABLE.thick, d + 2 * R, 4, 3.5), frameMat);
-  slab.position.set(cx, SEA - .3 - TABLE.thick / 2, cz); slab.receiveShadow = true; group.add(slab);
+  // (draw order, lowest first: what lies under something else is drawn after it, so where it is covered it fails the
+  // depth test before shading. The sea (world.js, renderOrder 1) and the land over the slab; the slab (1.5) over the
+  // tray (1.6); the tray over its legs and the floor (1.7), and over the rug, which lies just above the floor (1.8 for
+  // the floor: the rug covers it). Opaque, so the order changes no pixel; the toys, rims and walls stand free (0).)
+  slab.position.set(cx, SEA - .3 - TABLE.thick / 2, cz); slab.receiveShadow = true; slab.renderOrder = 1.5; group.add(slab);
   for (const [px, pz, sx, sz] of [[cx, bz0 - R / 2, w + 2 * R, R], [cx, bz1 + R / 2, w + 2 * R, R], [bx0 - R / 2, cz, R, d + 2 * R], [bx1 + R / 2, cz, R, d + 2 * R]]) {
     const rim = new THREE.Mesh(new RoundedBoxGeometry(sx, 9, sz, 5, 4.4), frameMat); rim.position.set(px, SEA + .6, pz); rim.castShadow = rim.receiveShadow = true; group.add(rim);
   }
   // the play table: a tray with a fat rounded rim on four stubby legs
   const TW = w + 2 * R + 760, TD = d + 2 * R + 560, tx = cx + 60, tz = cz + 30, WALL = 54, HIGH = 70;
   const tray = new THREE.Mesh(new RoundedBoxGeometry(TW, 40, TD, 6, 19), new THREE.MeshStandardMaterial({ color: TOY.tray, roughness: .78, map: woodGrain() }));
-  tray.position.set(tx, deskY - 20, tz); tray.receiveShadow = true; group.add(tray);
+  tray.position.set(tx, deskY - 20, tz); tray.receiveShadow = true; tray.renderOrder = 1.6; group.add(tray);
   const rimMat = soft(TOY.mint, .5);
   for (const [px, pz, sx, sz] of [[tx, tz - TD / 2, TW + WALL, WALL], [tx, tz + TD / 2, TW + WALL, WALL], [tx - TW / 2, tz, WALL, TD + WALL], [tx + TW / 2, tz, WALL, TD + WALL]]) {
     const wall = new THREE.Mesh(new RoundedBoxGeometry(sx, HIGH + 40, sz, 8, 26), rimMat); wall.position.set(px, deskY - 20 + HIGH / 2, pz); group.add(wall);
   }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(62, 380, 8, 20), soft(TOY.leg, .7)); leg.position.set(tx + sx * (TW / 2 - 90), deskY - 290, tz + sz * (TD / 2 - 90)); group.add(leg); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(62, 380, 8, 20), soft(TOY.leg, .7)); leg.position.set(tx + sx * (TW / 2 - 90), deskY - 290, tz + sz * (TD / 2 - 90)); leg.renderOrder = 1.7; group.add(leg); }
   // the floor: a round rug with big dots on pale boards
   const floorY = deskY - 560;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), soft(TOY.floor, .9)); floor.position.set(tx, floorY, tz); group.add(floor);
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1500, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: dotted(TOY.rug, TOY.rugDot) })); rug.position.set(tx - 120, floorY + 1, tz + 90); group.add(rug);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2), soft(TOY.floor, .9)); floor.position.set(tx, floorY, tz); floor.renderOrder = 1.8; group.add(floor);
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1500, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: dotted(TOY.rug, TOY.rugDot) })); rug.position.set(tx - 120, floorY + 1, tz + 90); rug.renderOrder = 1.7; group.add(rug);
   // a soft round shadow under a thing on the table
   const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31);
     gr.addColorStop(0, 'rgba(90,70,50,.36)'); gr.addColorStop(1, 'rgba(90,70,50,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -88,25 +97,27 @@ function buildTable() {
       wrap = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 44, 14).rotateZ(Math.PI / 2), soft(0xfbf5e6, .8)); tip.position.x = 62; wrap.position.x = -10; g.add(body, tip, wrap); return g; };
     for (const [ox, oz, c, t] of [[190, -40, TOY.red, .4], [215, 20, TOY.blue, -.2], [-205, 60, TOY.green, 1.0], [150, 95, TOY.yellowBlock, -.7]]) { put(crayon(c), x + ox, 10, z + oz, t); shadowAt(x + ox, z + oz, 60, 20, t); } }
   // a little wooden train, coming round the corner of the board
-  { const train = new THREE.Group(), wheel = () => new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 10, 18).rotateX(Math.PI / 2), soft(TOY.red, .5));
+  { const train = new THREE.Group(), wheels=[];
     const car = (x, c, cab) => { const g = new THREE.Group(), body = new THREE.Mesh(new RoundedBoxGeometry(80, 34, 48, 4, 12), soft(c, .5)); body.position.y = 32; g.add(body);
       if (cab) { const k = new THREE.Mesh(new RoundedBoxGeometry(36, 38, 46, 4, 12), soft(TOY.red, .5)); k.position.set(-20, 64, 0); const f = new THREE.Mesh(new THREE.CapsuleGeometry(9, 16, 6, 12), soft(TOY.yellowBlock, .5)); f.position.set(22, 62, 0);
-        const eye = sz => { const e = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), soft(0x3b3530, .4)); e.position.set(41, 36, sz); return e; }; g.add(k, f, eye(11), eye(-11)); }
+        const eyes=staticTranslations(new THREE.SphereGeometry(5,10,8),soft(0x3b3530,.4),[[41,36,11],[41,36,-11]],{name:'table-train-eyes'});
+        g.add(k,f,eyes); }
       else { const load = new THREE.Mesh(new THREE.SphereGeometry(20, 16, 12), soft(TOY.yellowBlock, .5)); load.position.y = 56; g.add(load); }
-      for (const [wx, wz] of [[-22, 26], [22, 26], [-22, -26], [22, -26]]) { const wl = wheel(); wl.position.set(wx, 14, wz); g.add(wl); }
+      for (const [wx,wz] of [[-22,26],[22,26],[-22,-26],[22,-26]]) wheels.push([x+wx,14,wz]);
       g.position.x = x; train.add(g); };
     car(0, TOY.blue, true); car(-96, TOY.green, false); car(-192, TOY.orange, false);
+    train.add(staticTranslations(new THREE.CylinderGeometry(14,14,10,18).rotateX(Math.PI/2),soft(TOY.red,.5),wheels,{name:'table-train-wheels'}));
     put(train, left - 150, 0, cz + 110, 1.2); shadowAt(left - 185, cz + 20, 170, 54, 1.2); }
   // a ball, and a bath duck that has wandered onto the table
   { const ball = new THREE.Mesh(new THREE.SphereGeometry(52, 28, 18), soft(TOY.red, .4)); put(ball, left - 120, 52, back + 150); shadowAt(left - 120, back + 150, 52);
     const duck = new THREE.Group(), y = soft(TOY.yellowBlock, .4), body = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 16), y), head = new THREE.Mesh(new THREE.SphereGeometry(26, 18, 14), y), beak = new THREE.Mesh(new THREE.ConeGeometry(9, 22, 12).rotateZ(-Math.PI / 2), soft(TOY.orange, .45));
     body.scale.set(1.2, .85, 1); body.position.y = 34; head.position.set(30, 76, 0); beak.position.set(58, 72, 0);
-    for (const sz of [10, -10]) { const e = new THREE.Mesh(new THREE.SphereGeometry(4, 8, 8), soft(0x3b3530, .4)); e.position.set(48, 84, sz); duck.add(e); }
+    duck.add(staticTranslations(new THREE.SphereGeometry(4,8,8),soft(0x3b3530,.4),[[48,84,10],[48,84,-10]],{name:'table-duck-eyes'}));
     duck.add(body, head, beak); put(duck, right + 120, 0, front + 90, -2.2); shadowAt(right + 120, front + 90, 50); }
   // a paper boat sailing the model's own sea
   { const boat = new THREE.Group(), hull = new THREE.Mesh(new THREE.CylinderGeometry(9, 5, 6, 4, 1).rotateY(Math.PI / 4), soft(0xfbf5e6, .9)), sail = new THREE.Mesh(new THREE.ConeGeometry(6, 13, 4).rotateY(Math.PI / 4), soft(0xfbf5e6, .9));
     hull.scale.set(1.8, 1, .8); hull.position.y = 3; sail.position.y = 12; boat.add(hull, sail); boat.position.set(...P(134.2, 38.6).flatMap((v, k) => k ? [SEA, v] : [v])); boat.rotation.y = .5; group.add(boat); }
-  scene.add(group);
+  scene.add(group); freezeStaticMatrices(group,true);
 }
 // the unpainted rest of Japan: the coastline plate, its relief, and how far the sea is from its coast (water.js JAPAN_SEA)
 async function buildJapan() {
@@ -118,8 +129,10 @@ async function buildJapan() {
     const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide });
     // (inside the made region the made land and its own paper stand: the plate is left out there)
     const [wx0, wz0] = P(WORLD[0], WORLD[3]), [wx1, wz1] = P(WORLD[1], WORLD[2]);
+    const rectangle = [wx0, wx1, wz0, wz1];
     material.onBeforeCompile = sh => {
-      sh.uniforms.uDayLight = DAY_UNIFORMS.uDayLight;
+      plateNodes(sh, rectangle, SURF, BAND);
+      sh.uniforms.uDayLight = DAY_UNIFORMS.uPaperLight; // (the paper's own share of the day's light: daytime.js)
       sh.vertexShader = 'varying vec2 vPlate; varying float vPlateH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 wp = modelMatrix * vec4( transformed, 1. ); vPlate = wp.xz; vPlateH = wp.y; }');
       sh.fragmentShader = 'varying vec2 vPlate; varying float vPlateH; uniform vec3 uDayLight;\n' + PAPER_GLSL + sh.fragmentShader.replace('#include <opaque_fragment>', `
   // the paper map, lit flat by the day's light only (paper.js), as beyond Niigata's border (ground.js)
@@ -132,7 +145,9 @@ async function buildJapan() {
       if ( keep <= 0. || fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) ) > keep ) discard; } }`);
     };
     const plate = new THREE.Mesh(geometry, material); plate.position.y = SURF - .01; plate.receiveShadow = true; plate.name = 'japan-plate';
-    group.add(plate);
+    plate.userData.dissolve = { rectangle, band: BAND }; // (software-scene.js draws the plate with a plain material: the same dissolve, from the same numbers)
+    const cull = installPlateCull(scene, renderer, material, rectangle, BAND);
+    cull(plate); group.add(plate); freezeStaticMatrices(plate);
     // its relief: the same plaster raised into Japan's mountains (data/japan-relief.png: GSI elevation tiles, about a
     // kilometre a cell), by the curve the made land's heights follow (relief.js metresToHeight), so the unpainted model
     // and the painted one are one landscape. One vertex every RELIEF_STEP cells; the plate above keeps the coastline,
@@ -174,7 +189,7 @@ async function buildJapan() {
         const tex = new THREE.DataTexture(bytes, w1, h1, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
         const [gx0, gz0] = P(meta.west, meta.north), [gx1, gz1] = P(meta.west + nx * span, meta.north - nz * span);
         JAPAN_SEA.grid.value.set(gx0, gz0, gx1 - gx0, gz1 - gz0); JAPAN_SEA.tex.value = tex; }
-      const relief = new THREE.Mesh(rg, material); relief.position.y = SURF - .01; relief.receiveShadow = true; relief.name = 'japan-relief'; group.add(relief);
+      const relief = new THREE.Mesh(rg, material); relief.position.y = SURF - .01; relief.receiveShadow = true; relief.name = 'japan-relief'; cull(relief); group.add(relief); freezeStaticMatrices(relief);
     } catch (e) { console.warn('tabletop: the relief of Japan did not load', e); }
   } catch (e) { console.warn('tabletop: the outline of Japan did not load', e); }
 }

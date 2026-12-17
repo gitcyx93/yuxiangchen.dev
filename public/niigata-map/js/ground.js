@@ -1,3 +1,5 @@
+import { setGroundNodes } from './map-surface-nodes.js';
+import { groundColourCache } from './ground-cache.js';
 // The ground is painted from the land-use grid instead of being covered in boxes:
 // rice paddies, towns, forest and lakes each get their own colour on the land's top face (and on the relief, relief.js),
 // with a clean, narrow edge between them (after GPT's version), so the map reads like a printed map rather than a blur.
@@ -7,9 +9,9 @@
 //   · the relief's slopes turn to the season's mountain colour, more so toward the tops, which get snow in winter and early spring
 // Colours still ease with the season like every other tinted material.
 import { LITE } from './quality.js';
-import { ART } from './art.js';
+import { ART, MODEL_NIGHT } from './art.js';
 import * as THREE from 'three';
-import { P, KX, K, SURF, tcol, renderer } from './scene.js';
+import { P, KX, K, SURF, tcol, renderer, controls, camera, scene } from './scene.js';
 import { D } from './data.js';
 import { DAY_UNIFORMS } from './daytime.js';
 import { SHORE_GLSL, shoreUniforms, APRON } from './shore.js';
@@ -17,18 +19,21 @@ import { topMat, padMats, MAIN, SADO, AWA, DETAIL_RINGS } from './world.js';
 import { W100, WATER100_GLSL, RIVER_FLOW_GLSL, CELL } from './water-map.js';
 import { WATER_GLSL, waterUniforms } from './water.js';
 import { G100 } from './lu100.js';
-import { detailTexture } from './relief.js';
+import { detailTexture, farReliefTexture } from './relief.js';
+import { FAR_DETAIL } from './far-detail.js';
 import { terrainUniforms, TERRAIN_GLSL } from './terrain-detail.js';
 import { seasonUniforms, seasonPalette, SEASON_GLSL, windUniforms, WIND_GLSL } from './season-blend.js';
 import { woodUniforms, WOOD_GLSL } from './mountain.js';
 import { TREE_FORM_UNIFORMS } from './tree-lod.js';
 import { CITY_VIEW_UNIFORMS } from './city-view.js';
-import { FIELD_NEAR } from './near-fields.js';
+import { FIELD_NEAR } from './field-display.js';
 import { NEAR_SCENE_GLSL } from './near-scenes.js';
 import { SCALE_TUNING, FIXED_HOUSE } from './scale-law.js';
 import { PIXELS, HOUSE_SIZE, TOWN_ROOFS, TOWN_ROOF_SHARE, TREE_SIZE, TREE_THINNING, RICE_WAVE } from './show-law.js';
 import { PAPER, PAPER_GLSL } from './paper.js';
 import { GROUND_DETAIL, GROUND_DETAIL_GLSL, groundDetailUniforms, LITE_RELIEF } from './ground-detail.js';
+import { updateGroundWear } from './ground-wear.js';
+import { syncGrassSeason } from './grass-carpet-nodes.js';
 
 export const groundCols = { forest: tcol(0xa4ad62), town: tcol(0xd9d3c6), slope: tcol(0xc98a4b), autumn: tcol(0x000000) }; // autumn: white in autumn, black otherwise (seasons.js), so it eases in
 // snow line, in map units above the land's top face (seasons.js sets it; out of reach when there is no snow)
@@ -46,7 +51,9 @@ export const SEASON_SNOW_LINES = { value: new THREE.Vector4(1.45, 99, 99, .6) };
 // tuft: a tuft's size in map units and how much lighter or darker one is; blade: the pixel-sized speckle, and the
 // pixel sizes (map units) between which it fades out, so from afar the land is one quiet colour. ?grass=0 to compare.
 // village…: close up (a pixel smaller than villageNear, map units) a village's ground goes this far toward earth and grass.
-export const GRASS_CARPET = Object.freeze({ village: .7, villageNear: [.0006, .0022], villageEarth: [.2, .15, .09], villageGrass: [.2, .26, .09], drift: [2.3, 6.1], deep: [.8, .9, .78], dry: [1.2, 1.1, .74], tuft: .006, tuftLight: .5, blade: .28, bladeGone: [.003, .012] });
+// (the numbers live in grass-carpet.js, which imports nothing, so the shader modules can read them)
+import { GRASS_CARPET } from './grass-carpet.js';
+export { GRASS_CARPET };
 // (the light scene in the miniature art takes the model's real light too, not the bird's-eye map's painted bands: those lift
 // the shade and flatten the colours toward yellow, user 11-26)
 export const PAINT = { value: ART.mini || new URLSearchParams(location.search).get('paint') === '0' ? 0 : 1 };
@@ -71,7 +78,7 @@ function maskTexture() {
     }
     cg.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.NoColorSpace;
-    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = Math.min(8, (renderer.getMaxAnisotropy?.() ?? renderer.capabilities.getMaxAnisotropy()));
     const [x0, z0] = P(G100.west, G100.north);
     return { tex, grid: new THREE.Vector4(x0, z0, G100.cols * G100.cellLon * KX, G100.rows * G100.cellLat * K) };
   }
@@ -87,7 +94,7 @@ function maskTexture() {
   cg.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.NoColorSpace;
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.anisotropy = Math.min(8, (renderer.getMaxAnisotropy?.() ?? renderer.capabilities.getMaxAnisotropy()));
   const [x0, z0] = P(G.west, G.north);
   return { tex, grid: new THREE.Vector4(x0, z0, cols * G.cellLon * KX, rows * G.cellLat * K) };
 }
@@ -140,6 +147,8 @@ const SETTLED = (() => {
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
   return { canvas, tex, grid: new THREE.Vector4(0, 0, 1, 1) };
 })();
+// what the lamps' light on the ground needs, for the close-up ground drawn over the map's (near-surface.js)
+export const NIGHT_POOL_UNIFORMS = { uSettled: { value: SETTLED.tex }, uSettledGrid: { value: SETTLED.grid }, uLights: DAY_UNIFORMS.uLights };
 export function paintSettled(houses) {
   const [w, e, s, n] = D.land.box, [x0, z0] = P(w, n), [x1, z1] = P(e, s), { canvas } = SETTLED, g = canvas.getContext('2d');
   SETTLED.grid.set(x0, z0, x1 - x0, z1 - z0);
@@ -169,17 +178,38 @@ export function buildGround() {
     uPad: { value: padMats[1].color }, uForest: { value: groundCols.forest.color }, uTown: { value: groundCols.town.color },
     uSlope: { value: groundCols.slope.color }, uPref: { value: pref.tex }, uPrefGrid: { value: pref.grid }, uPaint: PAINT, uAutumn: { value: groundCols.autumn.color }, ...shoreUniforms(), ...waterUniforms(),
     // the mountains' small ridges and gullies, and their bare rock (relief.js detailTexture; none without the finer data)
+    ...(() => { const far = FAR_DETAIL.on ? farReliefTexture(FAR_DETAIL.large.near, FAR_DETAIL.large.wide) : null; // (the far view's lighting, map-surface-nodes.js)
+      return far ? { uFarRelief: { value: far.tex }, uFarReliefGrid: { value: far.grid }, uFarReliefScale: { value: far.scale }, uFarReliefWide: { value: far.wideScale }, uFarSun: DAY_UNIFORMS.uLightDir } : {}; })(),
     uDetail: { value: det ? det.tex : null }, uDetailGrid: { value: det ? det.grid : new THREE.Vector4(0, 0, 1, 1) }, uDetailOn: { value: det ? 1 : 0 }, uDetailLean: MOUNTAIN.lean, uRock: MOUNTAIN.rock,
     // the pilot's woods as the ground sees them (mountain.js): under the trees close by, their colour from afar
     ...woodUniforms(), uTreeTypify: TREE_FORM_UNIFORMS.uTreeTypify, ...terrainUniforms(),
     uHouseTypify: CITY_VIEW_UNIFORMS.uHouseTypify, uShowFocal: CITY_VIEW_UNIFORMS.uCityViewPixelScale, // CSS pixels per map unit at depth 1 (show-law.js)
     uSettled: { value: SETTLED.tex }, uSettledGrid: { value: SETTLED.grid },
     uLights: DAY_UNIFORMS.uLights, // towns glow at night (daytime.js)
+    uWoodsNight: DAY_UNIFORMS.uWoodsNight, // the woods' own share of the dark night (map-surface-nodes.js; daytime.js)
+    uPaperLight: DAY_UNIFORMS.uPaperLight, // the paper beyond the border by day and by night (daytime.js)
     uFieldNear: FIELD_NEAR, // (in a close-up scene the open ground takes the close-up grass's colour as the camera comes: near-scenes.js)
     // (the light scene's ground detail, ground-detail.js, its crowns lit by the scene's own sun)
     ...(LITE ? { ...groundDetailUniforms(), uCrownSun: DAY_UNIFORMS.uLightDir, uCrownDirect: DAY_UNIFORMS.uDirect,
       uLiteRelief: LITE_RELIEF.tex, uLiteReliefGrid: LITE_RELIEF.grid, uLiteRidge: LITE_RELIEF.ridge, uLiteTop: LITE_RELIEF.top, uLiteReliefBlend: LITE_RELIEF.blend } : {}) // (the baked relief: ground-detail.js)
   };
+  if (topMat.isNodeMaterial) {
+    const options = { surf: SURF, woods: LITE_WOODS, grass: GRASS_CARPET, model: ART.model, stands: ART.model && !LITE };
+    U.uTopColour = { value: topMat.color };
+    setGroundNodes(topMat, U, options);
+    topMat.needsUpdate = true;
+    // where the grass gives way round the camera (ground-wear.js), repainted as the view moves
+    if (ART.model && !LITE && typeof requestAnimationFrame !== 'undefined') {
+      const updateColour = groundColourCache(scene, camera, renderer, topMat, U, options);
+      const tick = () => {
+        syncGrassSeason(); updateGroundWear(controls, camera);
+        updateColour?.();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    return;
+  }
   topMat.defaultAttributeValues = { ...topMat.defaultAttributeValues, aRelief: [0], aRidge: [0], aTerrainMacro: [0,0,0,0] };
   topMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -646,7 +676,14 @@ ${RIVER_FLOW_GLSL}
   // light (the night grade keeps warm, bright colour)
   if ( uLights > 0. ) {
     float tw = waterKinds.z * ( 1. - waterKinds.w ), n = vnoise( vGround.xz * 7. ) * .6 + vnoise( vGround.xz * 23. + 5. ) * .4;
-    outgoingLight += vec3( 1., .5, .17 ) * uLights * tw * ( .04 + 1.7 * smoothstep( .6, .86, n ) );
+    ${ ART.model && MODEL_NIGHT.on ? (L => `// (the model's night, art.js MODEL_NIGHT.pool: the light lies where the houses stand, as map-surface-nodes.js draws it)
+    float lit = smoothstep( ${ L.range[0] }, ${ L.range[1].toFixed(1) }, texture2D( uSettled, ( vGround.xz - uSettledGrid.xy ) / uSettledGrid.zw ).r );
+    float farK = 1. + ${ (L.farGain - 1).toFixed(2) } * smoothstep( ${ L.farPx[0] }, ${ L.farPx[1] }, max( length( groundDx ), length( groundDy ) ) );
+    vec2 lampCell = vGround.xz / ${ L.near.cell }; float lampHash = fract( sin( dot( floor( lampCell ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+    float ring = 1. - smoothstep( 0., ${ (L.near.ring * .5).toFixed(3) }, length( fract( lampCell ) - .5 - ( vec2( lampHash, fract( lampHash * 7.31 ) ) - .5 ) * .4 ) );
+    float nearK = mix( 1., ring * ring * ${ L.near.gain.toFixed(2) } + ${ L.near.base }, 1. - smoothstep( ${ L.near.px[0] }, ${ L.near.px[1] }, max( length( groundDx ), length( groundDy ) ) ) );
+    outgoingLight += vec3( ${ L.colour.map(v => v.toFixed(3)).join(', ') } ) * uLights * ( 1. - waterKinds.w ) * max( lit * lit * ${ L.gain } * farK * nearK, tw * ${ L.far } );`)(MODEL_NIGHT.pool)
+    : 'outgoingLight += vec3( 1., .5, .17 ) * uLights * tw * ( .04 + 1.7 * smoothstep( .6, .86, n ) );' }
   }
   // Broad hollow occlusion / crest light survives the painted-light pass. Baked
   // horizon visibility is intentionally gentle; this is not black dirt in seams.

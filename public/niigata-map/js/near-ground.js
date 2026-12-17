@@ -24,12 +24,13 @@ import { updateNearDetail } from './near-detail.js';
 
 export const NEAR_GROUND = Object.freeze({
   step: MEADOW ? .0075 : .005,   // map units between two tufts of the lawn (the meadow's tufts are fewer and larger: near-models.js MEADOW)
-  grow: MEADOW ? 1.5 : 1,        // how much larger a tuft is
+  grow: MEADOW ? .8 : 1,         // how much larger a tuft is (the meadow: times 1.0–2.8 each, so a mean of about 1.5 as before)
   bare: MEADOW ? .25 : 1,        // how much of the bare ground stays bare: in the model a village's ground is mostly grass, worn through in places
   cell: .6, reach: 1.1, edge: .35, // laid in squares of `cell` within `reach` of where the camera looks; thins out over the last `edge`
   clear: { house: .004, road: .003, verge: .014, path: .005 }, // kept free round each; `verge`: how far the grass stays short beside a road
   ridgeStep: .0019, trackStep: .0021
 });
+const radical = k => { let v = 0, f = .5; for (; k; k >>= 1, f /= 2) if (k & 1) v += f; return v; }; // (the Hammersley set's second coordinate)
 const CELL = NEAR_GROUND.cell, cellKey = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
 const edges = new Map(); let edgeCount = 0; // the ridges and tracks, by the square their middle is in
 if (NEAR_ENABLED) FIELD_HOOKS.edge = (quad, kind, heightAt) => { const k = cellKey((quad[0][0] + quad[2][0]) / 2, (quad[0][1] + quad[2][1]) / 2); (edges.get(k) || edges.set(k, []).get(k)).push({ quad, kind, heightAt }); edgeCount++; noteTrack(quad, kind, heightAt); };
@@ -51,10 +52,17 @@ function build(i, j) {
   const r = rngFor('near-ground', i, j), lawn = [], tall = [], verge = [], G = NEAR_GROUND, ground = survey(x0, z0, CELL, rngFor('near-surface', i, j));
   // (the meadow: one kind of grass, the variety is in each tuft's own tone over broad drifts of yellow-green and deep green)
   const tuft = MEADOW
-    ? (x, z, y, s, patch) => ({ x, z, y, s: s * G.grow, tall: .7 + .7 * r() * r(), turn: r() * 6.283, lot: r(), tone: (.8 + .4 * r()) * (.84 + .3 * patch), warm: 1 + .26 * (patch - .5) + .1 * (r() - .5) })
+    // (12-09: each tuft scaled 1.0–2.8 across and 0.70–1.86 times a random number squared in height — most short, a few
+    // tall — the art lab's grass study, 原; `grow` keeps the lawn's mean spread where it was)
+    ? (x, z, y, s, patch) => ({ x, z, y, s: s * G.grow * (1 + 1.8 * r()), tall: (.7 + 1.16 * r()) * Math.max(.12, r() * r()), turn: r() * 6.283, lot: r(), tone: (.8 + .4 * r()) * (.84 + .3 * patch), warm: 1 + .26 * (patch - .5) + .1 * (r() - .5) })
     : (x, z, y, s, patch) => ({ x, z, y, s, tall: .8 + .4 * r(), turn: r() * 6.283, lot: r(), tone: (.9 + .2 * r()) * (.9 + .16 * patch), warm: 1 + .1 * (patch - .5) + .05 * (r() - .5) });
-  for (let z = z0; z < z0 + CELL - 1e-6; z += G.step) for (let xa = x0; xa < x0 + CELL - 1e-6; xa += G.step) {
-    const x = xa + r() * G.step, zz = z + r() * G.step, flag = ground.flagAt(x, zz), pick = r(), size = r();
+  // (the meadow, 12-09: tufts placed by a Hammersley set, evenly spread with no clumping and no bald patches, shifted by a
+  // random offset per square so neighbouring squares do not repeat — the art lab's grass study, 原; elsewhere a jittered grid)
+  const spots = [], side = Math.round(CELL / G.step);
+  if (MEADOW) { const n = side * side, ox = r(), oz = r(); for (let k = 0; k < n; k++) spots.push([x0 + ((k + .5) / n + ox) % 1 * CELL, z0 + (radical(k) + oz) % 1 * CELL]); }
+  else for (let z = z0; z < z0 + CELL - 1e-6; z += G.step) for (let xa = x0; xa < x0 + CELL - 1e-6; xa += G.step) spots.push([xa + r() * G.step, z + r() * G.step]);
+  for (const [x, zz] of spots) {
+    const flag = ground.flagAt(x, zz), pick = r(), size = r();
     // (near-surface.js: where the lawn's land is, off the water and the railway; what is bare; how high the ground stands)
     if (!flag) { kept.other = (kept.other || 0) + 1; continue; }
     const o = ground.at(x, zz); if (flag === 1 && o.plot > .03 && wave(x * 1.9 + 5, zz * 1.9) < .62) { kept.city = (kept.city || 0) + 1; continue; }

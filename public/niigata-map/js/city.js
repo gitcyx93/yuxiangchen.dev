@@ -12,9 +12,8 @@ import { HOUSE_FOOTPRINTS } from './house-footprints.js';
 import { seedFor } from './random.js';
 import { VIEW } from './render-policy.js';
 import { CITY_ENABLED, CITY_GRID, inCity, inCityCore, inBounds, rectDistance, segmentDistance, segmentRectDistance,
-  visibleUntil, houseShrink, stationScale, citySpotGrow, fittedScale, clamp, CITY_RAIL_SCALE, cityRailWeight } from './city-layout.js';
+  visibleUntil, houseShrink, stationScale, lineStationScale, citySpotGrow, fittedScale, clamp, CITY_RAIL_SCALE, cityRailWeight } from './city-layout.js';
 import { NIIGATA_REGION, registerCityRegion } from './city-regions.js';
-import { FURUMACHI_ON, furumachiHouses, inFurumachi } from './furumachi.js';
 
 const feet = [], roads = [], homes = [];
 let ready = false;
@@ -85,7 +84,7 @@ export function prepareCity() {
     fitSymbol(g, g.userData.k);
     footprint(g, d => houseShrink(d) * g.userData.k);
   }
-  for (const g of traffic.stations) footprint(g, stationScale);
+  for (const g of traffic.stations) footprint(g, g.userData.sides ? lineStationScale : stationScale);
   const airport = scene.getObjectByName('niigataAirport');
   if (airport) { // pieces rather than an airport-sized circle: runway, apron and terminal
     const root = airport.position.clone();
@@ -268,13 +267,6 @@ export function cityBlocks() {
         if (!house) continue;
         homes.push({ ...house, infill: true, frontage: true }); break;
       }
-    }
-  }
-  // 古町: the houses its close-up scene stands for (furumachi.js), in the place of the city's own there
-  if (FURUMACHI_ON) {
-    for (let i = homes.length - 1; i >= 0; i--) if (inFurumachi(homes[i].x, homes[i].z, homes[i].r ?? .03)) homes.splice(i, 1);
-    for (const it of furumachiHouses(HOUSE_FOOTPRINTS, heightAtXZ(...P(139.04285, 37.92225)))) {
-      const house = houseEnvelope(it); house.cityRegion = 0; /* (not merged into the city's far roof blocks: each stays the house its scene stands on) */ house.cityLimit = Math.max(4.5, visibleUntil(blockers(house.x, house.z, house.r, house), CORE_NEAR)); homes.push(house);
     }
   }
   registerCityRegion(homes.filter(h => h.cityRegion), {

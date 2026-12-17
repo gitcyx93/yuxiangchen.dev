@@ -24,6 +24,8 @@ export function woodlandLod(mesh,places,height,role) {
   mesh.onBeforeRender=(r,s,c)=>select(r,c);
   mesh.onBeforeShadow=(r,o,c)=>select(r,c);
   for(const m of [mesh.material,mesh.customDepthMaterial]) {
+    // The map's native renderer reads the same band from here (asset-surface-nodes.js); the stage ignores it.
+    m.userData.oakLod={role,coarse,cutoff,far,near}; m.userData.nativeFirst=true;
     const prior=m.onBeforeCompile.bind(m), key=m.customProgramCacheKey();
     m.customProgramCacheKey=()=>key+'-oak-'+role;
     m.onBeforeCompile=(s,r)=>{

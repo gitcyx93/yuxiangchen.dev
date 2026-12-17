@@ -17,7 +17,7 @@ import { pieceMaterial, pieceDepthMaterial } from '../piece-material.js';
 import { pieceTemplate } from '../piece-types.js';
 import { groundTemplate } from '../piece-ground.js';
 import { indexTownPiece } from './town-geometry.js';
-import { buildTreeSet, TREE_U } from '../../app/pilots/piecewise/trees.js';
+import { seasonalTrees, toStems } from './scene-trees.js';
 import { buildAsset, makeContext } from '../assets/index.js';
 import { buildFlora, paddyPigment } from './hoshitoge-flora.js';
 
@@ -124,6 +124,7 @@ async function buildGround(rest, libraryFlora) {
 const WIND = { uTime: { value: 0 } };
 export function sway(material, amount) {
   material.onBeforeCompile = shader => { shader.uniforms.uWindTime = WIND.uTime;
+    shader.hoshitogeNodes?.sway(shader, amount);
     shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       { float ph = instanceMatrix[3].x * .19 + instanceMatrix[3].z * .14, wave = sin( uWindTime * 1.25 - ph ) + .45 * sin( uWindTime * 2.9 - ph * 2.3 );
@@ -184,6 +185,7 @@ async function buildPlants(r, rest, libraryFlora) {
   // (flower spikes standing over the grass, in drifts along the bunds: irises in summer, spider lilies in autumn)
   const bloomMat = sway(new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide }), .5), swayCompile = bloomMat.onBeforeCompile;
   bloomMat.onBeforeCompile = sh => { swayCompile(sh); // (the stem and leaves keep their green: only the petals take the flower's colour)
+    sh.hoshitogeNodes?.flowerColour(sh);
     sh.vertexShader = 'attribute float aStem; varying float vStem;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vStem = aStem;');
     sh.fragmentShader = 'varying float vStem;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb * ( .78 + .22 * ( 1. - vStem ) ), vec3( .13, .2, .07 ), step( .5, vStem ) );'); };
   bloomMat.customProgramCacheKey = () => 'hoshi-flower';
@@ -211,25 +213,10 @@ function treeLayout(r) {
   for (let i = 0; i < 7; i++) { const a = i * .9 + .4; place(POND.x + Math.cos(a) * (POND.r + 3.5 + r() * 3), POND.z + Math.sin(a) * (POND.r + 2.5 + r() * 3) / 1.25, 'broad', 5.5 + r() * 4); }
   return cells;
 }
-async function buildTrees(cells, rest) {
-  // the leaves that turn with the year (the town scene's rule: young green in spring, the autumn's colours, bare in winter)
-  const leafU = { uAutumn: { value: 0 }, uSpring: { value: 0 } };
-  const yearly = src => { const m = src.clone(); m.onBeforeCompile = (sh, rd) => { src.onBeforeCompile(sh, rd); Object.assign(sh.uniforms, leafU);
-      sh.fragmentShader = 'uniform float uAutumn, uSpring;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float lfL = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.2, .82) + vec3(.03, .05, 0.), uSpring * .8);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(lfL * 2.5, lfL * 1.35, lfL * .3), vec3(lfL * 2.4, lfL * .62, lfL * .28), smoothstep(.2, .5, lfL)), uAutumn * .92); }
-#include <roughnessmap_fragment>`); };
-    m.customProgramCacheKey = () => 'hoshi-yearly-leaves'; return m; };
-  const group = new THREE.Group(), leaves = [], materials = []; group.name = 'trees'; let count = 0;
-  for (const { i, j, list } of cells.values()) {
-    await rest();
-    const cx = (i + .5) * CELL, cz = (j + .5) * CELL, sphere = new THREE.Sphere(new THREE.Vector3(cx, heightAt(cx, cz) + 8, cz), CELL * .72 + 22);
-    const set = buildTreeSet(list, 4100 + i * 71 + j * 13, { sphere }), dm = yearly(set.material); materials.push(set.material, set.depth, dm); count += list.length;
-    for (const m of set.group.children) if (m.userData.deciduous) { m.material = dm; leaves.push(m); }
-    group.add(set.group);
-  }
-  group.userData.trees = count;
-  return { group, materials, setSeason(k) { leafU.uSpring.value = k === 0 ? 1 : 0; leafU.uAutumn.value = k === 2 ? 1 : 0; for (const m of leaves) m.visible = k !== 3; } };
+// ?flora=old keeps the old layout's broadleaves and cedars, but as the asset library's trees (scene-trees.js, b5-scenetrees:
+// the study's GLSL trees stood bare in WebGPU); the grass and the rice stay the old ones.
+function buildTrees(cells, wood) {
+  return seasonalTrees({ stems: toStems([...cells.values()].flatMap(c => c.list)), seed: 4100, ...wood, name: 'trees' });
 }
 
 // The buildings are the map's own piece-built houses (piece-types.js: every roof tile, board, post and stone its own
@@ -426,11 +413,12 @@ async function buildScene(resources, initialSeason, renderer) {
   const plants = await buildPlants(r, rest, LIBRARY_FLORA);
   if (plants.riceMesh) group.add(plants.riceMesh, plants.grassMesh);
   group.add(plants.bloomMesh, plants.padMesh);
-  const cells = treeLayout(r), trees = LIBRARY_FLORA ? null : await buildTrees(cells, rest);
+  const oldSnow = { value: 0 }, oldWind = { strength: { value: .65 }, direction: { value: new THREE.Vector2(.8, .6) }, time: { value: 0 } };
+  const cells = treeLayout(r), trees = LIBRARY_FLORA ? null : buildTrees(cells, { gain: { value: LIBRARY_GAIN }, snow: oldSnow, wind: oldWind });
   const flora = LIBRARY_FLORA && await buildFlora({ cells, siteAt, ground:ground.meshHeightAt, houses:FARM_HOUSES(), yard:YARD,
     hash:hash2, season:initialSeason, gain:{ value:LIBRARY_GAIN }, rest, resources });
   if (flora) group.add(flora.root);
-  else { group.add(trees.group); materials.push(...trees.materials); }
+  else { group.add(trees.group); trees.set(initialSeason); }
   const farm = buildFarm(r);
   const houses = LIBRARY_FARM ? buildLibraryFarm(ground.meshHeightAt, initialSeason) : await buildPieces(FARM_HOUSES(), rest);
   const stones = buildStones(r), life = buildLife(r, farm);
@@ -453,7 +441,6 @@ async function buildScene(resources, initialSeason, renderer) {
     }
     plants.bloomMesh.visible = k !== 3; tint(plants.bloomMesh, (o, c) => c.copy(o.two ? LOOK.bloom2[k] : LOOK.bloom[k]));
     plants.padMesh.visible = k === 1 || k === 2;
-    trees?.setSeason(k);
     for (const b of farm.sheaves) b.visible = k === 2;
   }
   setSeason(SEASONS.indexOf(season));
@@ -467,9 +454,9 @@ async function buildScene(resources, initialSeason, renderer) {
         flora.snow.value = (env?.snowLies ?? 1) * (env?.roofSnow ?? 0); }
       if (env?.season && env.season !== season && SEASONS.includes(env.season)) {
         season = env.season; setSeason(SEASONS.indexOf(season)); houses.setSeason?.(season);
-        if (flora) replaced = flora.setSeason(season);
+        if (flora) replaced = flora.setSeason(season); else replaced = trees.set(season);
       }
-      TREE_U.uTime.value = t || 0; TREE_U.uEye.value.copy(eye); TREE_U.uFocalPx.value = focal; if (env?.sunDir) TREE_U.uSunW.value.copy(env.sunDir);
+      if (!flora) { oldWind.time.value = t || 0; oldSnow.value = (env?.snowLies ?? 1) * (env?.roofSnow ?? 0); }
       if (houses.U) { houses.U.uPieceTime.value = 10 + (t || 0); houses.U.uRoofSnow.value = env?.roofSnow ?? 0; houses.U.uSnowLies.value = env?.snowLies ?? 0; houses.U.uLights.value = env?.night ?? 0; }
       else { houses.snow.value = env?.roofSnow ?? 0; houses.wind.time.value = t || 0; }
       life.update(t || 0, env);

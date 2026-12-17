@@ -1,3 +1,4 @@
+import { freezeStaticMatrices } from './static-matrices.js';
 import { assetURL } from './asset-url.js';
 import { fetchResource, resourceFailure, withDeadline } from './resource-loader.js';
 import { TERRAIN_INSET, sampleElevation, sampleSurface, sampleGroundHeight, boundaryVertices, stitchBoundary, surfaceBorderWeights, blendSurfaceBorder, inheritSurfaceContext, linearizeBoundary, auditBoundary } from './terrain-surface.js';
@@ -11,7 +12,13 @@ import { TERRAIN_INSET, sampleElevation, sampleSurface, sampleGroundHeight, boun
 // nothing toward the shore. Built landmarks use local level ground; landscape
 // sites retain the slope, with only small arrival courts and paths shaped into it.
 import * as THREE from 'three';
-import { scene, P, lonOf, latOf, SURF } from './scene.js';
+import { scene, renderer, camera, sun, P, lonOf, latOf, SURF } from './scene.js';
+import { LITE } from './quality.js';
+import { ART } from './art.js';
+import { staticSurfaceRegistration } from './native-static-surface.js';
+import { NATIVE_MAP_REQUESTED } from './native-map/registry.js';
+import { registerNativeGround } from './native-map/land-source.js';
+import { W100 } from './water-map.js';
 import { D, SPOTS, anchorOf } from './data.js';
 import { inPref, onLand, spotRadius, topMat } from './world.js';
 import { OUTSIDE_PEAKS, peakHeight } from './terrain-peaks.js';
@@ -79,6 +86,15 @@ export async function loadDetail() {
   } catch (error) { HI.e = null; resourceFailure(raster, error); }
   finally { img?.close(); }
 }
+// The finer ground's height in metres at a place (bilinear between the cells), or null without the data or off it: what
+// a ski hill's runs read the slope from (ski-runs.js).
+export function detailHeightAt(lon, lat) {
+  if (!HI.e) return null;
+  const m = HI.meta, fx = (lon - m.west) / m.step - .5, fy = (m.north - lat) / m.step - .5, i = Math.floor(fx), j = Math.floor(fy);
+  if (i < 0 || j < 0 || i + 1 >= HI.w || j + 1 >= HI.h) return null;
+  const u = fx - i, v = fy - j, e = HI.e, w = HI.w, at = (a, b) => e[b * w + a];
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+}
 // A texture over the mainland, from the finer ground: the small ridges and gullies (the slope of the ground minus the
 // slope of the same ground smoothed over about a kilometre, which the drawn shape already has), to bend the light by,
 // and how steep the ground really is there, for bare rock. Heights as demShape makes them.
@@ -123,6 +139,41 @@ export function detailTexture() {
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; // row 0 = north at v = 0
   const [x0, z0] = P(m.west, m.north), [x1, z1] = P(m.east, m.south);
   return (detailMade = { tex, data, W, H, grid: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0), scale: gmax });
+}
+// The land's large form, for lighting the far view (far-detail.js FAR_DETAIL.relief): the slopes of the height field
+// smoothed over about `metres`, as (dh/dx, dh/dz) in r and g around .5, `scale` the slope at 0 and 1. None without the
+// finer elevation. Made once, from what is already loaded: about a megabyte in memory, nothing on disk.
+// wider: the same smoothed again over about this many metres, its slopes in b and a (`wideScale`): winter's large
+// light and shade (FAR_DETAIL.winter), on the ranges rather than the ridges.
+let farReliefMade;
+export function farReliefTexture(metres, wider = 0) {
+  if (farReliefMade !== undefined) return farReliefMade;
+  if (!HI.e) return (farReliefMade = null);
+  const m = HI.meta, W = HI.w, H = HI.h, hm = new Float32Array(W * H);
+  for (let i = 0; i < hm.length; i++) hm[i] = metresToHeight(HI.e[i]);
+  const KX = P(m.west + 1, 0)[0] - P(m.west, 0)[0], KZ = P(0, m.north - 1)[1] - P(0, m.north)[1], dx = m.step * KX, dz = m.step * KZ;
+  const cell = dz * 2800 /* a map unit is about 2.8 km, scene.js */, r = Math.max(1, Math.round(metres / cell / 2));
+  const tmp = new Float32Array(W * H);
+  const smoothed = (src, r) => { for (let pass = 0; pass < 2; pass++) { const out = new Float32Array(W * H);
+    for (let j = 0; j < H; j++) { let acc = 0; for (let i = -r; i <= r; i++) acc += src[j * W + Math.min(W - 1, Math.max(0, i))];
+      for (let i = 0; i < W; i++) { tmp[j * W + i] = acc / (2 * r + 1); acc += src[j * W + Math.min(W - 1, i + r + 1)] - src[j * W + Math.max(0, i - r)]; } }
+    for (let i = 0; i < W; i++) { let acc = 0; for (let j = -r; j <= r; j++) acc += tmp[Math.min(H - 1, Math.max(0, j)) * W + i];
+      for (let j = 0; j < H; j++) { out[j * W + i] = acc / (2 * r + 1); acc += tmp[Math.min(H - 1, j + r + 1) * W + i] - tmp[Math.max(0, j - r) * W + i]; } }
+    src = out; } return src; };
+  const slopes = src => { const g = (i, j) => src[Math.min(H - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))];
+    const sx = new Float32Array(W * H), sz = new Float32Array(W * H); let scale = 1e-6;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i;
+      sx[k] = (g(i + 1, j) - g(i - 1, j)) / (2 * dx); sz[k] = (g(i, j + 1) - g(i, j - 1)) / (2 * dz); scale = Math.max(scale, Math.abs(sx[k]), Math.abs(sz[k])); }
+    return { sx, sz, scale }; };
+  const near = smoothed(hm, r), { sx, sz, scale } = slopes(near);
+  const wide = wider > metres ? slopes(smoothed(near, Math.max(1, Math.round(Math.sqrt(Math.max(0, wider * wider - metres * metres)) / cell / 2)))) : null;
+  const data = new Uint8Array(W * H * 4), enc = (v, s) => Math.round((.5 + .5 * v / s) * 255);
+  for (let k = 0; k < W * H; k++) { data[k * 4] = enc(sx[k], scale); data[k * 4 + 1] = enc(sz[k], scale);
+    data[k * 4 + 2] = wide ? enc(wide.sx[k], wide.scale) : 128; data[k * 4 + 3] = wide ? enc(wide.sz[k], wide.scale) : 128; }
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); tex.colorSpace = THREE.NoColorSpace;
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const [x0, z0] = P(m.west, m.north), [x1, z1] = P(m.east, m.south);
+  return (farReliefMade = { tex, W, H, radius: r, cellMetres: cell, grid: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0), scale, wideScale: wide ? wide.scale : 1 });
 }
 // elevation in metres at a point, bilinear
 function elevation(lon, lat, o = DEM) {
@@ -205,7 +256,19 @@ export function buildRelief() {
   // Fine residuals shape the surrounding terrain, before these fixed pads and
   // landforms are applied. Models therefore share their plan with the bake.
   const scenic = prepareScenicTerrain(SPOTS, P, naturalHeight);
-  const cached = buildCachedSurface({ scene, material: topMat, project: P, surface: SURF });
+  const registerTile = !LITE ? staticSurfaceRegistration(renderer, scene, camera, topMat, sun) : null;
+  // The dry ground stays on this path by default (as the fields do, user 12-11): the native tiles are painted flat, without
+  // the land use or the colour under the woods, and stood out as green squares in the autumn hills. ?nativeground=1 hands
+  // them to the native layer again (its code, its shadow and its light are kept).
+  const query = new URLSearchParams(globalThis.location?.search);
+  const nativeGround = NATIVE_MAP_REQUESTED && renderer.backend?.isWebGPUBackend && !LITE && query.get('nativeground') === '1';
+  const nativeTile = nativeGround
+    ? (mesh, full, shadow) => { registerTile?.(mesh, full, shadow); registerNativeGround(scene, mesh, full, W100, (x, z) => inPref(lonOf(x), latOf(z))); }
+    : registerTile;
+  // Only native ground ownership needs individual tiles. The model's cached ground can share 2×2 pages.
+  const batch=!!registerTile&&!nativeGround&&(!NATIVE_MAP_REQUESTED||ART.model)&&query.get('terrainBatch')!=='off'&&
+    !query.has('gpuPath')&&!query.has('nativeCuts')&&!query.has('staticTrace');
+  const cached = buildCachedSurface({ scene, material: topMat, project: P, surface: SURF, registerTile: nativeTile, batch });
   if (cached) { gridSpecs = cached; grids.push(...cached); return; }
   const coarseMain = { ...D.relief.grids.find(g => g.dem && !g.fine) };
   // Small arrival courts are levelled where they stand. Their surrounding
@@ -395,7 +458,7 @@ export function buildRelief() {
     if (fine) stitchBoundary(grid, parent, ['normal']);
     grid.parent = parent; grids[fine ? 'unshift' : 'push'](grid);
     const m = new THREE.Mesh(geo, topMat); m.name = 'terrain:' + name;
-    m.receiveShadow = m.castShadow = true; scene.add(m); // the ranges throw shadows into their valleys (art-v2)
+    m.receiveShadow = m.castShadow = true; scene.add(m); freezeStaticMatrices(m); // the ranges throw shadows into their valleys (art-v2)
   });
   buildBeyond(bakingTerrain ? coarseMain : main, grids.find(g => g.west === main.west && g.nx === main.nx));
 }
@@ -449,7 +512,7 @@ function buildBeyond(main, mg) {
   stitchBoundary(grid, mg, ['h', 'tint', 'cav', 'normal'], main);
   for (const k of boundaryVertices(grid, main)) pos[k * 3 + 1] = SURF - TERRAIN_INSET + h[k];
   grid.parent = mg; grid.seamBounds = main; grids.push(grid);
-  const m = new THREE.Mesh(geo, topMat); m.name = 'terrain:Beyond'; m.receiveShadow = m.castShadow = true; scene.add(m);
+  const m = new THREE.Mesh(geo, topMat); m.name = 'terrain:Beyond'; m.receiveShadow = m.castShadow = true; scene.add(m); freezeStaticMatrices(m);
 }
 
 // height of the ground above the land's top face at a point (0 where there is no relief)

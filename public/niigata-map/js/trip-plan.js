@@ -18,6 +18,7 @@ export function chosenTrip(search = '', packaged = '') {
 export function checkTrip(trip) {
   const problems = [];
   if (!trip || !Array.isArray(trip.stops) || !Array.isArray(trip.days) || !trip.days.length) return ['no stops or days'];
+  if (trip.wake !== undefined && !['alarm', 'rooster'].includes(trip.wake)) problems.push('wake: use alarm or rooster');
   const ids = new Set();
   for (const s of trip.stops) {
     if (!s.id || ids.has(s.id)) problems.push(`stop id ${s.id}`); ids.add(s.id);
@@ -33,7 +34,8 @@ export function checkTrip(trip) {
   const ll = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
   (trip.legs || []).forEach((l, i) => {
     if (!ids.has(l.from) || !ids.has(l.to)) problems.push(`leg ${i + 1}: unknown stop`);
-    if (!Array.isArray(l.via) || !l.via.every(ll)) problems.push(`leg ${i + 1}: via`);
+    if (l.by !== undefined && !['walk', 'car'].includes(l.by)) problems.push(`leg ${i + 1}: by must be walk or car`);
+    if (l.via !== undefined && (!Array.isArray(l.via) || !l.via.every(ll))) problems.push(`leg ${i + 1}: via`);
   });
   (trip.areas || []).forEach((a, i) => { if (!a.name?.en || !Array.isArray(a.stops) || a.stops.some(id => !ids.has(id))) problems.push(`area ${i + 1}`); });
   (trip.tips || []).forEach((t, i) => { if (!t.title?.en || !t.text?.en) problems.push(`tip ${i + 1}`); });

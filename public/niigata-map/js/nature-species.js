@@ -19,7 +19,8 @@ export const TREE_ATLAS = Object.freeze({ size: 576, sprites: 12 }); // 48 px pe
 export const TREE_TILE = 8;
 // A .11-unit tree is only about 10–20 screen pixels at 10 units in the review
 // viewport. Restore branches in the foreground, not on tiny background crowns.
-export const TREE_LOD = Object.freeze({ start: 6, end: 10 });
+import { QUALITY_BUILD } from './quality.js';
+export const TREE_LOD = Object.freeze({ start: 6*QUALITY_BUILD.vegetationLod, end: 10*QUALITY_BUILD.vegetationLod });
 export const treeDetailScale = size => Math.max(.2, Math.min(1.2, size / .11));
 const families = [0, 1].map(kind => NATURE_SPECS.map((entry, index) => ({ ...entry, index })).filter(e => !e.scrub && e.kind === kind));
 const scrubIndex = NATURE_SPECS.findIndex(entry => entry.scrub);

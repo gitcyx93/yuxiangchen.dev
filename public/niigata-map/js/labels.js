@@ -5,12 +5,12 @@ import { placeGlyph } from './glyphs.js';
 import { icon } from './icons.js';
 import { glyph } from './glyphs.js';
 import * as THREE from 'three';
-import { camera, controls, lift, SURF, SEA } from './scene.js';
+import { camera, controls, lift, SURF, SEA, KM_PER_UNIT, lonOf, latOf } from './scene.js';
 import { D, SPOTS, bindPlaceView } from './data.js';
 import { mapPlaceId, mapPlaceKind, stationPlaceId } from './place-registry.js';
 import { MAP_SIGHT_COLOUR, splitIcon } from './place-form.js';
 import { S, OPT, $, L, on, emit } from './state.js';
-import { RULER_LABEL_AT } from './world.js';
+import { layoutRuler, resetRuler } from './ruler.js';
 import { heightAt } from './relief.js';
 import { DETAIL_DIST } from './details.js';
 import { BEACH_LABELS, BEACH_DIST } from './shore.js';
@@ -20,11 +20,13 @@ import { inSeason, offSeason, SEASONS } from './seasons.js';
 import { flyTo, offset, stopCameraMotion } from './camera.js';
 import { CITY_LANDMARK, cityLandmarkFocus, objectPose } from './city-landmark.js';
 import { STATION_NAME, isHub } from './transport.js';
+import { trafficItems } from './traffic.js';
 import { stationDisplayName } from './station-names.js';
 import { spotVisibleUntil, WITHIN, pixelsOf, flagForm } from './show-law.js';
 import { CITY_VIEW } from './city-view.js';
 import { renderer } from './scene.js';
 import { getGeographicLabels, geoLabelPose } from './geographic-labels.js';
+import { FAR_VIEW } from './far-view.js';
 
 const labels = $('labels'), card = $('card');
 const INFO_DIST = WITHIN.placeInfo; // camera distance
@@ -32,6 +34,63 @@ const tagEls = [], cityEls = [], placeEls = [], geographicEls = [];
 const geography = getGeographicLabels();
 const namedRivers = new Set(geography.filter(x => x.kind === 'river').map(x => x.name.ja));
 let rulerEl;
+// the screen box of each of the city's three landmarks (city-landmark.js keeps their bounds), and whether a label's box meets one
+const corner = new THREE.Vector3(), DISTRICT_NUDGE = 70, RIVER_SLIDE = 8; // px: a river's name tries places this far apart along its reach
+function underCityLandmark(pose, W, H) {
+  if (!CITY_LANDMARK.active) return null;
+  for (const m of Object.values(CITY_LANDMARK.members || {})) {
+    const b = m?.bounds; if (!b || b.isEmpty()) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
+      const x = (corner.x * .5 + .5) * W, y = (-corner.y * .5 + .5) * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (pose.x + pose.width / 2 > x0 && pose.x - pose.width / 2 < x1 && pose.y + pose.height / 2 > y0 && pose.y - pose.height / 2 < y1) return [x0, y0, x1, y1];
+  }
+  return null;
+}
+// The same for the other things a river's or a district's name must not lie on (12-12: only the city's three landmarks
+// were known): the sights rebuilt from the asset library (sight-fine.js) and the Shinkansen stations beside the line.
+// Each is a screen box made once a frame, the first time a name asks: a sight's from its foot, top and reach (the box
+// it is tapped by, spotAt), a station's from its own bounds.
+const stationBox = new WeakMap(), box3 = new THREE.Box3();
+let modelBoxes = null;
+function screenBoxOf(b, W, H) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
+    if (corner.z > 1 || corner.z < -1) return null;
+    const x = (corner.x * .5 + .5) * W, y = (-corner.y * .5 + .5) * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1, y1];
+}
+function otherModelBoxes(W, H) {
+  if (modelBoxes) return modelBoxes;
+  modelBoxes = [];
+  for (const s of SPOTS) {
+    if (!s.fine || !s.model?.visible || !s.top || !((s._fv ?? 1) > .5)) continue;
+    const foot = s.nativeFocus || s.model.position, depth = camera.position.distanceTo(foot);
+    hit.set(foot.x, (foot.y + s.top.y) / 2, foot.z).project(camera); if (hit.z > 1 || hit.z < -1) continue;
+    const x = (hit.x * .5 + .5) * W, y = (-hit.y * .5 + .5) * H;
+    const reach = pixelsOf(Math.max(s.radius || .3, (s.top.y - foot.y) / 2), depth, CITY_VIEW.pixelScale);
+    modelBoxes.push([x - reach, y - reach, x + reach, y + reach]);
+  }
+  for (const g of trafficItems().stations || []) {
+    if (g.name === 'niigataStation' || !g.visible) continue; // (Niigata's is one of the city's landmarks, above)
+    let local = stationBox.get(g);
+    if (!local) {
+      g.updateWorldMatrix(true, true); local = new THREE.Box3().setFromObject(g).applyMatrix4(g.matrixWorld.clone().invert());
+      stationBox.set(g, local);
+    }
+    const b = screenBoxOf(box3.copy(local).applyMatrix4(g.matrixWorld), W, H); if (b) modelBoxes.push(b);
+  }
+  return modelBoxes;
+}
+function underLandmark(pose, W, H) {
+  const city = underCityLandmark(pose, W, H); if (city) return city;
+  const l = pose.x - pose.width / 2, r = pose.x + pose.width / 2, t = pose.y - pose.height / 2, b = pose.y + pose.height / 2;
+  return otherModelBoxes(W, H).find(q => r > q[0] && l < q[2] && b > q[1] && t < q[3]) || null;
+}
 let compactCityLabels = false;
 const labelOwners = new WeakMap();
 let cardBounds = null, cardBoundsDirty = true, cardAnimating = false;
@@ -42,9 +101,20 @@ const sizes = new ResizeObserver(entries => entries.forEach(({ target }) => {
 function watchSize(o) { labelOwners.set(o.el, o); sizes.observe(o.el, { box: 'border-box' }); }
 function invalidateSizes() {
   for (const group of [SPOTS, tagEls, cityEls, placeEls, geographicEls]) group.forEach(o => o._w = 0);
-  invalidateCardBounds();
+  invalidateCardBounds(); uiReadAt = -Infinity;
 }
 export function invalidateCardBounds() { cardBoundsDirty = true; }
+// The controls on the edges of the screen (the dials, the buttons, the compass) lie over the label layer. A label that
+// would end up under one of them steps back, as it does under the open card: half a flag behind a dial says nothing.
+// Their boxes are read again about once a second, since buttons are added after the map starts and panels open and close.
+const UI_PARTS = '.wdial,.side .srow>:not(.wctl),.side .perf-panel>summary,#legend,.nav>*', UI_GAP = 6, UI_NUDGE = 90, EDGE = 6;
+let uiBounds = [], uiReadAt = -Infinity;
+function readUiBounds(t) {
+  if (Math.abs(t - uiReadAt) < 1) return uiBounds;
+  uiReadAt = t;
+  uiBounds = [...(document.querySelectorAll?.(UI_PARTS) || [])].map(el => el.getBoundingClientRect()).filter(b => b.width > 0 && b.height > 0);
+  return uiBounds;
+}
 function readCardBounds() {
   if (card.hidden) { cardBounds = null; return null; }
   if (!cardBounds || cardBoundsDirty || cardAnimating) {
@@ -83,8 +153,11 @@ export function initLabels() {
     if (cityLandmark) {
       e.type = 'button'; e.dataset.cityLandmark = 'niigata'; e.onclick = focusNiigataCity;
     }
-    cityEls.push({ el: e, n: c.name, cityLandmark, pos: lift(...c.lonlat, SURF + heightAt(...c.lonlat) + .1) });
+    cityEls.push({ el: e, n: c.name, cityLandmark, major: FAR_VIEW.on && FAR_VIEW.names.major.includes(c.name.ja), pos: lift(...c.lonlat, SURF + heightAt(...c.lonlat) + .1) });
   });
+  // (far view, ?far=1: far-view.js FAR_VIEW.names) the four parts of the county, named from afar: words printed on the
+  // model like the city names, with no mark of their own
+  if (FAR_VIEW.on) FAR_VIEW.names.regions.forEach(r => cityEls.push({ el: el('div', 'city region'), n: r.name, region: true, pos: lift(...r.lonlat, SURF + heightAt(...r.lonlat) + .1) }));
   D.map.places.forEach(p => {
     // The river's visible segment now chooses its label anchor; keep other place data unchanged.
     if (p.kind === 'river' && namedRivers.has(p.name.ja)) return;
@@ -175,18 +248,21 @@ function placeText(x) {
 export function renderLabelText() {
   tagEls.forEach(x => { x.el.innerHTML = `${L(x.t.title)}<b>${L(x.t.time)}</b>`; x._w = 0; });
   cityEls.forEach(x => {
-    x.el.innerHTML = (x.cityLandmark ? '' : '<i></i>') + esc(L(x.n));
+    x.el.innerHTML = (x.cityLandmark || x.region ? '' : '<i></i>') + esc(L(x.n));
     if (x.cityLandmark) x.el.setAttribute('aria-label', L(x.n));
     x._w = 0;
   });
   placeEls.forEach(x => { placeText(x); x._w = 0; });
   geographicEls.forEach(x => { x.el.textContent = L(x.label.name); x._w = 0; });
-  rulerEl.innerHTML = L(D.T.ruler);
+  resetRuler(rulerEl);
   renderPins();
 }
 
 // From afar a destination's flag says where to go (the destination's name); close up, which place it is.
-const flagName = (s, dist) => L(s.signature && dist > WITHIN.sight && s.destination ? s.destination.name : s.shortName || s.name);
+// (the tag under a standing place's oval names the place by its own name as sketch C did, shortened as it was:
+// far-view.js FAR_VIEW.stand.tag.names, which are the Chinese name's)
+const tagName = s => { const n = L(s.name); return n === s.name.zh ? FAR_VIEW.stand.tag.names.reduce((a, [re, to]) => a.replace(re, to), n) : L(s.shortName || s.name); };
+const flagName = (s, dist) => s._disc ? tagName(s) : L(s.signature && dist > WITHIN.sight && s.destination ? s.destination.name : s.shortName || s.name);
 // The place whose model is under a point of the screen, for tapping a model itself (its flag may have stepped back).
 const hit = new THREE.Vector3();
 function spotAt(x, y) {
@@ -235,10 +311,10 @@ export function layoutLabels(dist, t) {
   const opacity = labels.style.opacity;
   if (opacity !== '' && Number(opacity) === 0 && !document.body.classList.contains('map-arriving')
     && !document.body.classList.contains('in-scene')) return;
-  let items = []; const W = innerWidth, H = innerHeight, lean = OPT.lbl === 'lean';
+  let items = []; const W = innerWidth, H = innerHeight, lean = OPT.lbl === 'lean'; modelBoxes = null;
   const cityMemberSelected = S.current?.id === 'piabandai'
     || S.selectedPlaceId === 'spot:piabandai' || S.selectedPlaceId === 'station:新潟';
-  const cb = readCardBounds(), positioned = [];
+  const cb = readCardBounds(), ui = readUiBounds(t), positioned = [];
   const gone = el => el.classList.add('gone');
   const add = (o, el, p, prio, anchor, dy = 0) => {
     v.copy(p).project(camera); if (v.z > 1 || v.z < -1) { gone(el); return; }
@@ -267,7 +343,13 @@ export function layoutLabels(dist, t) {
       const nm = s.el.querySelector('.nm'); if (nm) nm.textContent = flagName(s, dist); s._w = 0;
     }
     if (form === 'none' && pr < 100) { gone(s.el); return; }
-    const it = add(s, s.el, anchor, pr, 'bottom', Math.sin(t * 2 + i) * 1.5); if (it) it.spot = s;
+    // (far-view.js FAR_VIEW.stand) a place standing on its oval is named by sketch C's tag under the oval, no tail: the
+    // oval already says where it is, and the tag names the place itself (弥彦神社, not the destination 弥彦), in the
+    // season's ink. The open place keeps its flag overhead.
+    const onDisc = !!s.onPlate && pr < 100;
+    if (onDisc !== !!s._disc) { s._disc = onDisc; s.el.classList.toggle('ondisc', onDisc); const nm = s.el.querySelector('.nm'); if (nm) nm.textContent = flagName(s, dist); s._w = 0; }
+    if (onDisc && s._ink !== S.season) { s._ink = S.season; s.el.style.setProperty('--tag-ink', FAR_VIEW.stand.tag.ink[S.season] || FAR_VIEW.stand.tag.ink.summer); }
+    const it = onDisc ? add(s, s.el, s.plateFoot, pr, 'top') : add(s, s.el, anchor, pr, 'bottom', Math.sin(t * 2 + i) * 1.5); if (it) it.spot = s;
   });
   // (flags are no longer merged by nearness on screen: a destination is the group, and close up a crowded flag steps back)
   if (!trip) SPOTS.forEach(s => {
@@ -288,11 +370,17 @@ export function layoutLabels(dist, t) {
   });
   cityEls.forEach(x => {
     if (x.cityLandmark && CITY_LANDMARK.active) {
-      if (!compactCityLabels || cityMemberSelected) { gone(x.el); return; }
+      // (the city's name stands over its landmarks in both arrangements: until 12-11 only over the group)
+      if (cityMemberSelected) { gone(x.el); return; }
       add(x, x.el, CITY_LANDMARK.labelPosition, 31, 'center'); return;
     }
+    // (far view) the parts of the county are named only from afar; the three main cities are set a size larger there
+    // and keep their place among the other labels
+    const farNames = FAR_VIEW.on && dist > FAR_VIEW.names.from;
+    if (x.region) { if (!farNames) { gone(x.el); return; } add(x, x.el, x.pos, 30, 'center'); return; }
+    if (x.major && x.far !== farNames) { x.far = farNames; x.el.classList.toggle('major', farNames); x._w = 0; }
     if (!S.showCities || dist > (lean ? WITHIN.cityNameLean : WITHIN.cityName)) { gone(x.el); return; }
-    add(x, x.el, x.pos, 1, 'center');
+    add(x, x.el, x.pos, x.major && farNames ? 20 : 1, 'center');
   });
   // Geographic context participates in the same decluttering as pins, stations
   // and cards. The AABB includes the river name's screen-space rotation.
@@ -305,9 +393,22 @@ export function layoutLabels(dist, t) {
     if (!o._w) { o._w = o.el.offsetWidth; o._h = o.el.offsetHeight; }
     const pose = geoLabelPose(o.label, projectGeo, { distance: dist, width: W, height: H, textWidth: o._w, textHeight: o._h });
     if (!pose) { gone(o.el); return; }
+    // a river's name lies on water that can be seen: where one of the city's landmarks stands over this reach, the
+    // name is left to another reach of the same river. A district's name under a landmark steps back the same way.
+    // (a district's name moves to the nearest clear side of the landmark instead, when that is close by: 万代城 beside
+    // the station from zoom 5 inward; under the whole group from afar it steps back)
+    const under = underLandmark(pose, W, H);
+    if (under) {
+      if (o.label.kind !== 'district') { gone(o.el); return; }
+      const [x0, y0, x1, y1] = under, hw = pose.width / 2 + 4, hh = pose.height / 2 + 4;
+      const ways = [[x0 - hw - pose.x, 0], [x1 + hw - pose.x, 0], [0, y0 - hh - pose.y], [0, y1 + hh - pose.y]].sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+      const way = ways.find(([dx, dy]) => Math.hypot(dx, dy) <= DISTRICT_NUDGE && !underLandmark({ ...pose, x: pose.x + dx, y: pose.y + dy }, W, H));
+      if (!way) { gone(o.el); return; }
+      pose.x += way[0]; pose.y += way[1];
+    }
     o.el.style.setProperty('--geo-angle', `${pose.angle}rad`);
     const it = { o, el: o.el, x: pose.x, y: pose.y, dy: 0, prio: o.label.priority, anchor: 'center',
-      boxWidth: pose.width, boxHeight: pose.height, geoRank: pose.rank,
+      boxWidth: pose.width, boxHeight: pose.height, geoRank: pose.rank, reach: o.label.kind === 'river' && !under ? pose.reach : null,
       geoGroup: pose.groupKey || o.label.groupKey || o.label.id };
     items.push(it); positioned.push(it);
   });
@@ -332,11 +433,73 @@ export function layoutLabels(dist, t) {
   const placed = [], geographicGroups = new Set();
   items.forEach(it => {
     if (it.geoGroup && geographicGroups.has(it.geoGroup)) { gone(it.el); return; }
-    const w = it.boxWidth || it.o._w || 60, h = it.boxHeight || it.o._h || 24, r = it.anchor === 'bottom' ? [it.x - (it.o._ax ?? w / 2), it.y - h, w, h - 9] : [it.x - w / 2, it.y - h / 2, w, h];
+    const w = it.boxWidth || it.o._w || 60, h = it.boxHeight || it.o._h || 24, r = it.anchor === 'bottom' ? [it.x - (it.o._ax ?? w / 2), it.y - h, w, h - 9] : it.anchor === 'top' ? [it.x - w / 2, it.y + 4, w, h] : [it.x - w / 2, it.y - h / 2, w, h];
     // top-tier pins only yield to other top-tier pins;
     // hysteresis: a hidden label needs extra clearance to come back, so edges don't flicker
     const m = it.el.classList.contains('gone') ? 6 : 1;
-    const hit = placed.some(q => (it.prio < 26 || q.prio >= 26) && r[0] < q[0] + q[2] + m && r[0] + r[2] + m > q[0] && r[1] < q[1] + q[3] + m && r[1] + r[3] + m > q[1]);
+    const under = (dx, dy) => ui.some(q => r[0] + dx < q.right + UI_GAP + m && r[0] + dx + r[2] + m > q.left - UI_GAP && r[1] + dy < q.bottom + UI_GAP + m && r[1] + dy + r[3] + m > q.top - UI_GAP);
+    // A paper tag cut by the screen's edge comes in, and one under a control moves clear of it by the shortest way
+    // (down, left or right), no further than UI_NUDGE in all; only one that cannot steps back. A printed word belongs
+    // to its place and is not moved. The open place's flag stays where it is.
+    const paper = it.prio < 100 && (it.spot || it.o.pin || it.o.t), flag = it.spot || it.o.pin, tail = flag && it.anchor === 'bottom' ? 9 : 0;
+    let nx = 0, ny = 0;
+    if (paper) {
+      nx = r[0] < EDGE ? EDGE - r[0] : r[0] + r[2] > W - EDGE ? W - EDGE - r[0] - r[2] : 0;
+      ny = r[1] < EDGE ? EDGE - r[1] : r[1] + r[3] + tail > H - EDGE ? H - EDGE - r[1] - r[3] - tail : 0;
+      if (Math.hypot(nx, ny) > UI_NUDGE) { gone(it.el); return; }
+    }
+    if (it.prio < 100 && under(nx, ny)) {
+      let best = null;
+      if (paper) for (const q of ui) {
+        const x = r[0] + nx, y = r[1] + ny;
+        if (!(x < q.right + UI_GAP + m && x + r[2] + m > q.left - UI_GAP && y < q.bottom + UI_GAP + m && y + r[3] + m > q.top - UI_GAP)) continue;
+        for (const [dx, dy] of [[nx, q.bottom + UI_GAP + m + 1 - r[1]], [q.left - UI_GAP - m - 1 - r[0] - r[2], ny], [q.right + UI_GAP + m + 1 - r[0], ny]]) {
+          const far = Math.hypot(dx, dy);
+          if (far > UI_NUDGE || (best && far >= best[2]) || r[0] + dx < EDGE || r[0] + dx + r[2] > W - EDGE || r[1] + dy + r[3] + tail > H - EDGE || under(dx, dy)) continue;
+          best = [dx, dy, far];
+        }
+      }
+      if (!best) { gone(it.el); return; }
+      nx = best[0]; ny = best[1];
+    }
+    // (far-view.js FAR_VIEW.stand) a name tag under its plate that would lie on a tag already placed tries the next places round the
+    // plate's near edge — a line lower, lower left, lower right — by the same rules as the moves above (UI_NUDGE, the
+    // screen's edge, the controls); only one that fits nowhere steps back
+    if (it.anchor === 'top' && it.prio < 100) {
+      const clash = (dx, dy) => placed.some(q => (it.prio < 26 || q.prio >= 26) && r[0] + dx < q[0] + q[2] + m && r[0] + dx + r[2] + m > q[0] && r[1] + dy < q[1] + q[3] + m && r[1] + dy + r[3] + m > q[1]);
+      if (clash(nx, ny)) for (const [dx, dy] of [[nx, ny + r[3] + 3], [nx - r[2] * .6, ny + r[3] * .7], [nx + r[2] * .6, ny + r[3] * .7]]) {
+        if (Math.hypot(dx, dy) > UI_NUDGE || r[0] + dx < EDGE || r[0] + dx + r[2] > W - EDGE || r[1] + dy + r[3] > H - EDGE || under(dx, dy) || clash(dx, dy)) continue;
+        nx = dx; ny = dy; break;
+      }
+    }
+    it.nx = nx; it.ny = ny; r[0] += nx; r[1] += ny;
+    if (flag) {
+      // the tail keeps pointing at the place: slid back along the flag as far as its round end allows; on top when the
+      // flag now hangs just below its place; none when it can do neither
+      const reach = Math.max(0, (it.o._w || 0) / 2 - 14), below = ny - (it.o._h || 0), flip = ny > 0 && below > -8 && below < 34;
+      // The flag's tail is one state on the element, data-tail: 'point' (below the flag, at the place; also when the
+      // attribute is absent), 'flip' (on top, the flag hangs below its place) or 'none' (no tail). --tx is how far the
+      // tail is slid along the flag. css/map.css draws each; a new form of flag adds its own value here.
+      const state = it.anchor === 'top' ? 'disc' : Math.abs(nx) > reach || (ny > 4 && !flip) || ny < -12 ? 'none' : flip ? 'flip' : 'point', key = state + Math.round(-nx); // ('disc': the tag under a standing place's plate, far-view.js FAR_VIEW.stand)
+      if (it.o._tail !== key && (it.o._tail || key !== 'point0')) {
+        it.o._tail = key; it.el.setAttribute('data-tail', state);
+        it.el.style.setProperty('--tx', `${Math.round(-nx)}px`);
+      }
+    }
+    const clashAt = (dx, dy) => placed.some(q => (it.prio < 26 || q.prio >= 26) && r[0] + dx < q[0] + q[2] + m && r[0] + dx + r[2] + m > q[0] && r[1] + dy < q[1] + q[3] + m && r[1] + dy + r[3] + m > q[1]);
+    let hit = clashAt(0, 0);
+    // (12-12) a river's name that would lie on a label slides along its own reach of water to the nearest clear place,
+    // keeping its middle on the reach (geographic-labels.js `along`); at zoom 22 the 信浓川 lay under 新潟故乡村's flag
+    if (hit && it.reach) {
+      const [ux, uy, lo, hi] = it.reach;
+      for (let k = 1; k * RIVER_SLIDE <= Math.max(-lo, hi); k++) for (const s of [k * RIVER_SLIDE, -k * RIVER_SLIDE]) {
+        if (!hit || s < lo || s > hi) continue;
+        const dx = ux * s, dy = uy * s;
+        if (r[0] + dx < EDGE || r[0] + dx + r[2] > W - EDGE || r[1] + dy < EDGE || r[1] + dy + r[3] > H - EDGE || under(dx, dy) || clashAt(dx, dy)) continue;
+        if (underLandmark({ x: it.x + dx, y: it.y + dy, width: r[2], height: r[3] }, W, H)) continue;
+        hit = false; it.nx = (it.nx || 0) + dx; it.ny = (it.ny || 0) + dy; r[0] += dx; r[1] += dy;
+      }
+    }
     if (hit && it.prio < 100) it.el.classList.add('gone'); else {
       it.el.classList.remove('gone'); r.prio = it.prio; placed.push(r);
       if (it.geoGroup) geographicGroups.add(it.geoGroup);
@@ -344,6 +507,12 @@ export function layoutLabels(dist, t) {
   });
   // Pixel movement is independent of the CSS percentage anchors and never changes layout.
   // Keep faded/clustering labels positioned too, so their fade-out still follows the map.
-  positioned.forEach(it => { it.el.style.translate = `${it.x}px ${it.y + it.dy}px`; });
-  v.copy(RULER_LABEL_AT).project(camera); rulerEl.style.translate = `${(v.x * .5 + .5) * W}px ${(-v.y * .5 + .5) * H}px`;
+  positioned.forEach(it => { it.el.style.translate = `${it.x + (it.nx || 0)}px ${it.y + it.dy + (it.ny || 0)}px`; });
+  // The scale bar (ruler.js): in the lower left, measured on the ground under it, stepping between round lengths.
+  // It keeps clear of the controls and of the labels already placed.
+  layoutRuler(rulerEl, { camera, W, H, t, kmPerUnit: KM_PER_UNIT, edge: EDGE,
+    groundY: (x, z) => SURF + heightAt(lonOf(x), latOf(z)),
+    words: km => L(D.T.ruler[km] || D.T.ruler[50]),
+    taken: (l, r, top, b) => top < EDGE || b > H - EDGE || ui.some(q => l < q.right + UI_GAP && r > q.left - UI_GAP && top < q.bottom + UI_GAP && b > q.top - UI_GAP)
+      || placed.some(p => l < p[0] + p[2] && r > p[0] && top < p[1] + p[3] + 9 && b > p[1]) });
 }

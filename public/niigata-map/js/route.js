@@ -134,7 +134,7 @@ function placePanel() {
   const phone = innerWidth <= 820, nav = document.querySelector('.nav'), b = phone && nav ? innerHeight - nav.getBoundingClientRect().top + 12 : 16;
   panel.style.bottom = b + 'px'; panel.style.maxHeight = Math.max(160, innerHeight - b - (phone ? 170 : 80)) + 'px';
 }
-function clear() { dimTransport(false); drawn.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); drawn = []; mats.length = 0; marks.forEach(m => m.el.remove()); marks = []; }
+function clear() { dimTransport(false); drawn.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); drawn = []; marks.forEach(m => m.el.remove()); marks = []; }
 // labels in the map's bubble style (like the place flags): white, rounded, a coloured rim, the rounded font, a hard
 // drop shadow; where you get on and off carries the leg's colour and icon, start and end have the flags' little tail
 function mark(lonlat, text, cls, c, ic) {
@@ -149,7 +149,8 @@ function mark(lonlat, text, cls, c, ic) {
   $('labels').appendChild(el);
   const [x, z] = P(...lonlat); marks.push({ el, ll: lonlat, text, via: cls === 'via', pos: new THREE.Vector3(x, groundY(x, z), z) });
 }
-const mats = [];
+// Line2 inherits LineSegments2.onBeforeRender: each draw sets resolution from
+// renderer.getViewport(), including passes where the viewport differs from getSize().
 function lineOf(pts, color, width, dashed) { // dashed: true, or a dash length in map units
   const pos = [];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -159,7 +160,6 @@ function lineOf(pts, color, width, dashed) { // dashed: true, or a dash length i
   const [lx, lz] = P(...pts[pts.length - 1]); pos.push(lx, groundY(lx, lz), lz);
   const g = new LineGeometry(); g.setPositions(pos);
   const m = new LineMaterial({ color, linewidth: width, worldUnits: false, depthTest: false, transparent: true, dashed: !!dashed, dashSize: typeof dashed === 'number' ? dashed : .12, gapSize: typeof dashed === 'number' ? dashed * .8 : .1 });
-  mats.push(m);
   const l = new Line2(g, m); l.computeLineDistances(); l.renderOrder = 50 + (width < 6 ? 1 : 0); l.frustumCulled = false; scene.add(l); drawn.push(l);
 }
 
@@ -693,14 +693,27 @@ export function initRoute() {
   addEventListener('keyup', e => { if (e.code === 'Space') S.spaceDown = false; });
 }
 
-const v = new THREE.Vector3(), size = new THREE.Vector2();
+const v = new THREE.Vector3();
 export function updateRoute(dist) {
   lastDist = dist; if (stroke) inkSoon();
-  if (mats.length) { renderer.getSize(size); mats.forEach(m => m.resolution.copy(size)); }
-  marks.forEach(m => {
+  if (!marks.length) return;
+  const width = innerWidth, height = innerHeight, far = dist > 22;
+  for (const m of marks) {
     v.copy(m.pos).project(camera);
-    const vis = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2; m.el.style.display = vis ? '' : 'none';
-    if (vis && m.via) m.el.classList.toggle('far', dist > 22);
-    if (vis) m.el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) ${m.via ? 'translate(-5px,-50%)' : 'translate(-50%,-100%)'}`;
-  });
+    const vis = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
+    if (m.visible !== vis) {
+      m.el.style.display = vis ? '' : 'none';
+      m.visible = vis;
+    }
+    if (!vis) continue;
+    if (m.via && m.far !== far) {
+      m.el.classList.toggle('far', far);
+      m.far = far;
+    }
+    const x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
+    if (m.screenX === x && m.screenY === y) continue;
+    m.el.style.transform = `translate(${x}px,${y}px) ${m.via ? 'translate(-5px,-50%)' : 'translate(-50%,-100%)'}`;
+    m.screenX = x;
+    m.screenY = y;
+  }
 }

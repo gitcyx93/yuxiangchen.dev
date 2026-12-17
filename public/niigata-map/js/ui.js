@@ -3,7 +3,6 @@ import { icon, heroOf } from './icons.js';
 import { LITE, QUALITY, QUALITY_NAMES, setQuality, setSceneProfile } from './quality.js';
 import { ART, setArt } from './art.js';
 import { LENS, setLensBlur } from './cozy-lens.js';
-import { STREET_MODE_AVAILABLE, streetModeEnabled, setStreetMode, onStreetModeChange } from './street-mode.js';
 import { glyph } from './glyphs.js';
 import { inSeason, SEASONS } from './seasons.js';
 import { splitIcon } from './place-form.js';
@@ -76,7 +75,6 @@ export function renderUI() {
     <button type="button" class="lmore" id="bShare">${glyph('share')}<span>${L(D.ui.discovery.share)}</span></button><input class="share-link" id="shareLink" readonly hidden aria-label="${L(D.ui.discovery.shareLink)}">
     <button type="button" class="lsw${!LITE ? ' on' : ''}" data-scene-profile aria-pressed="${!LITE}" title="${L(D.ui.quality.note)}"><span>${L(D.ui.quality.full)}</span><i></i></button>
     ${(LITE ? [] : QUALITY_NAMES).map(name => `<button type="button" class="lsw${QUALITY[name] ? ' on' : ''}" data-quality="${name}" aria-pressed="${QUALITY[name]}" title="${L(D.ui.quality.note)}"><span>${L(D.ui.quality[name])}</span><i></i></button>`).join('')}
-    <button type="button" class="lsw${streetModeEnabled() ? ' on' : ''}" data-street-mode aria-pressed="${streetModeEnabled()}"${STREET_MODE_AVAILABLE ? '' : ' disabled'} title="${L(D.ui.quality.streetNote)}"><span>${L(D.ui.quality.street)}</span><i></i></button>
     <button type="button" class="lsw${ART.mini ? ' on' : ''}" data-art aria-pressed="${ART.mini}" title="${L(D.ui.quality.artNote)}"><span>${L(D.ui.quality.art)}</span><i></i></button>
     <label class="lrange" title="${L(D.ui.quality.blurNote)}"><span>${L(D.ui.quality.blur)}</span><input type="range" id="lensBlur" min="0" max="1" step="0.05" value="${LENS.blur}"></label>
     <details class="ltrip"${tripsOpen ? ' open' : ''}><summary>${L(N.trips)}</summary><div class="ltrips" id="tripList"></div></details>
@@ -230,10 +228,6 @@ export function openPlaceById(id, { quiet = false } = {}) {
 }
 
 export function initUI() {
-  onStreetModeChange(enabled => {
-    const button = document.querySelector('[data-street-mode]'); if (!button) return;
-    button.classList.toggle('on', enabled); button.setAttribute('aria-pressed', String(enabled));
-  });
   // a place was tapped: add/remove it in the trip calculator, or open its card
   on('pick', s => openPlaceById(s.placeId || `spot:${s.id}`));
   on('pick-place', x => x.placeId ? openPlaceById(x.placeId) : openPlaceCard(x));
@@ -258,7 +252,10 @@ export function initUI() {
   // the legend hides behind a small settings button (user 11-06: fewer white boxes; 11-11: the settings picture, not a ?);
   // the rarely used pieces live inside it
   const legend = $('legend'), showLegend = open => { legend.hidden = !open; $('bLegend').setAttribute('aria-expanded', String(open)); $('bLegend').classList.toggle('on', open); watchMotion(); };
-  $('bLegend').onclick = () => showLegend(legend.hidden);
+  $('bLegend').onclick = () => {
+    if(legend.hidden&&$('perfPanel'))$('perfPanel').open=false;
+    showLegend(legend.hidden);
+  };
   $('bLite').onclick = () => setSceneProfile(LITE); // visible without opening settings
   legend.addEventListener('input', e => { if (e.target.id === 'lensBlur') setLensBlur(e.target.value); }); // close-view blur: at once, and kept (cozy-lens.js)
   legend.addEventListener('click', e => {
@@ -266,7 +263,6 @@ export function initUI() {
     if (b.id === 'bShare') void shareView(b);
     else if (b.hasAttribute('data-scene-profile')) setSceneProfile(LITE);
     else if (b.dataset.quality) setQuality(b.dataset.quality, !QUALITY[b.dataset.quality]); // saves and loads the page again (quality.js)
-    else if (b.hasAttribute('data-street-mode')) setStreetMode(!streetModeEnabled());
     else if (b.hasAttribute('data-art')) setArt(!ART.mini, LITE); // saves and loads the page again (art.js)
     if (b.parentElement.id === 'motionSpeed') { MOTION.speed = +b.dataset.v; showMotion(); }
   });

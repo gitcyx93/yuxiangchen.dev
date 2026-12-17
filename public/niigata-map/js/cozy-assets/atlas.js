@@ -1,3 +1,4 @@
+import { atlasCardNodes } from '../near-nature-nodes.js';
 import * as T from 'three';
 const AZIMUTHS=8, ELEVATIONS=[25,50,75].map(a=>a*Math.PI/180),TILE=256;
 // All tiles are rendered from the derived mid model, with one existing renderer and restored state.
@@ -15,10 +16,11 @@ export function bakeVillageAtlas(renderer,source,lightSource){
  }catch(error){rt.dispose();throw error;}finally{renderer.setPixelRatio(previous.ratio);renderer.setRenderTarget(previous.target);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(previous.test);renderer.setClearColor(clear,previous.alpha);renderer.autoClear=previous.auto;renderer.toneMapping=previous.tone;renderer.shadowMap.enabled=previous.shadows;}
  return{target:rt,center,extent,azimuths:AZIMUTHS,elevations:ELEVATIONS};
 }
-export function createAtlasBillboard(atlas,range){
+export function createAtlasBillboard(atlas,range,native=false){
  // This whole-neighbourhood card is only used in elevated distant views. It does not
  // write a fictitious flat depth across the terrain; low views retain the 3D mid model.
- const material=new T.ShaderMaterial({uniforms:{uAtlas:{value:atlas.target.texture},uAngles:{value:new T.Vector4()},uRange:range,uGain:{value:1},...T.UniformsUtils.clone(T.UniformsLib.fog)},transparent:false,depthWrite:false,depthTest:false,side:T.DoubleSide,fog:true,
+ const bindings={uAtlas:{value:atlas.target.texture},uAngles:{value:new T.Vector4()},uRange:range,uGain:{value:1}};
+ const material=native?atlasCardNodes(bindings,T.DoubleSide):new T.ShaderMaterial({uniforms:{...bindings,...T.UniformsUtils.clone(T.UniformsLib.fog)},transparent:false,depthWrite:false,depthTest:false,side:T.DoubleSide,fog:true,
  vertexShader:`varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
  fragmentShader:`uniform sampler2D uAtlas;uniform vec4 uAngles;uniform vec2 uRange;uniform float uGain;varying vec2 vUv;\n#include <fog_pars_fragment>\nvec4 tile(float x,float y){vec2 uv=(vec2(mod(x,8.),y)+clamp(vUv,vec2(.003),vec2(.997)))/vec2(8.,3.);return texture2D(uAtlas,uv);}
  void main(){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(n<uRange.x||n>=uRange.y)discard;float a=floor(uAngles.x),e=floor(uAngles.y);vec4 c=mix(mix(tile(a,e),tile(a+1.,e),fract(uAngles.x)),mix(tile(a,min(2.,e+1.)),tile(a+1.,min(2.,e+1.)),fract(uAngles.x)),fract(uAngles.y));if(c.a<.25)discard;gl_FragColor=vec4(c.rgb/max(c.a,.01)*uGain,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}`});

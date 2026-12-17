@@ -1,3 +1,12 @@
+import { paintStands } from './yahiko-stands.js';
+import { plant, updateGrove, groveStats } from './yahiko-grove.js';
+import { freezeStaticMatrices } from './static-matrices.js';
+import { rockSnowNodes } from './map-surface-nodes.js';
+import { forestMaterial, prepareNearWood, invalidateNearWood } from './forest-nodes.js';
+import { syncForestPrepass } from './forest-prepass.js';
+import { perfSwitchOn } from './perf-switches.js';
+import { spotPropBlocked } from './spot-clearance.js';
+import { ART, MODEL_TINT } from './art.js';
 // County-wide woodland, including Sado: shared CC0 trees, gradual glade edges,
 // understory and rocks. Production reads offline positions and atlas PNGs.
 //   · woods: CC0 low-poly trees nearby, the same geometry baked into octahedral atlases farther away;
@@ -9,7 +18,6 @@
 // The former PILOT remains only as the old detail-map footprint. Background
 // toy woods step aside across the county; generation is retained for rebaking.
 import * as THREE from 'three';
-import { cozyReserved } from './cozy-pilot-policy.js';
 import { scene, camera, P, lonOf, latOf, SURF } from './scene.js';
 import { SHRINK } from './fade.js';
 import { LOWLAND_TREE_GROW } from './scale-law.js';
@@ -20,26 +28,34 @@ import { isPlaceSite } from './place-layout.js';
 import { SPOTS } from './data.js';
 import { SEASON_GLSL, seasonUniforms } from './season-blend.js';
 import { rngFor } from './random.js';
-import { renderer } from './scene.js';
+import { renderer, sun, invalidateShadows } from './scene.js';
 import { DAY_UNIFORMS } from './daytime.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bakeImpostor, IMPOSTOR_VS, IMPOSTOR_FS } from './impostor.js';
 import { NATURE, ROCKS } from './nature-models.js';
-import { forestRoadGap } from './forest-road.js';
+import { forestRoadGap, forestRoadClear } from './forest-road.js';
 import { siteGroundAt } from './site-ground.js';
 import { FOREST_BOUNDS, forestBakeMode, cachedForest, cachedAtlases, releaseForestLayout } from './forest-cache.js';
-import { LITE } from './quality.js';
+import { LITE, QUALITY_BUILD } from './quality.js';
+import { keepForestTree } from './graphics-options.js';
 import { optionalBake, unpackArray } from './baked-data.js';
 import { surfaceCacheKey } from './fine-surface.js';
-import { speciesAt, TREE_ATLAS, TREE_TILE, TREE_LOD, TREE_SHAPE_GLSL } from './nature-species.js';
-import { LOD_GLSL, TREE_FORM_GLSL, TREE_FORM_UNIFORMS, nearMaterial, addNearTrees, updateNearTrees, nearTreeStats } from './tree-lod.js';
+import { speciesAt, TREE_ATLAS, TREE_TILE, TREE_LOD, TREE_SHAPE_GLSL, TREE_CHERRY_GLSL } from './nature-species.js';
+import { LOD_GLSL, TREE_FORM_GLSL, TREE_FORM_UNIFORMS, nearMaterial, addNearTrees, updateNearTrees, nearTreeStats,
+  forestPrefix, publishForestPrefix, addGPUNearSource, selectGPUNearTrees, publishGPUNearTrees, NEAR_TREE_HOOKS } from './tree-lod.js';
+import { CARD_SPECIES, CARD_VARIANTS, cardTemplate } from './card-trees.js';
 import { TREE_TYPIFY_MAX, TREES_FULL_WITHIN } from './scale-law.js';
 import { markKind, PIXELS } from './show-law.js';
 import { enqueueSceneBuild } from './scene-builds.js';
 import { nameLayer } from './far-layers.js';
+import { forestMainPassCovers, rejectNativeForestPlacement, registerNativeForestMember } from './native-map/forest/forest-source.js';
+import { NATIVE_OWNERSHIP_CPU,newForestShadowMemo,refreshForestShadow } from './native-map/ownership-cpu.js';
+import { NATIVE_PREFIX_DEPTH_REQUESTED } from './native-map/sun-layer.js';
+import { registerNativeForestTile } from './native-map/forest/register.js';
 import { CLEAR, cleared } from './details.js'; // (used only while planting, after both modules have loaded)
 import { VILLAGE_PLAN } from './settle.js'; // (read only, after the settlements are laid: plantVillageGroves)
 import { HOUSE_FOOTPRINTS } from './house-footprints.js';
+import { TREE_BLEND, blendForest } from './ground-blend-trees.js';
 
 // (11-07, user: from Niigata city northward, all of it: woods, plain trees, houses and places together)
 export const PILOT = [138.95, 140.0, 37.8, 38.6]; // west, east, south, north
@@ -86,18 +102,21 @@ function villageYardTree(x, z, size, kind, grove = false) {
   if (!grove && kind === 'cedar' && !(house.type === 'farm' && fabric !== 'town' && fabric !== 'city' && (north || west))) kind = YARD_SOFT[Math.floor(r * YARD_SOFT.length)];
   // a windbreak's cedars may stand up to about twice the eaves (a farm's eaves are about .6 of its height); a yard tree
   // that stands for the yard, a third more than its house
-  const cap = house.height * (grove === 'windbreak' && kind === 'cedar' ? 1.25 : grove ? 1.3 : kind === 'cedar' ? 1.45 : 1.05);
+  // (a windbreak's cedars 屋敷林 are 12–18 m whatever the house: niigata-art-lab scene-desc/DESIGN.md 「四」; settle.js
+  // gives the house's metre. Without it, as before: a quarter over the house)
+  const cap = grove === 'windbreak' && kind === 'cedar' && house.metre ? 18 * house.metre
+    : house.height * (grove === 'windbreak' && kind === 'cedar' ? 1.25 : grove ? 1.3 : kind === 'cedar' ? 1.45 : 1.05);
   return { size: Math.min(size, cap * (.85 + .15 * r)), kind };
 }
-export function yardTree(x, y, z, size, kind = 'broad', grove = false) {
+export function yardTree(x, y, z, size, kind = 'broad', grove = false, turn = 0) {
   if (Q.has('nopilot') || Q.has('bakeTerrain') || forestBakeMode || !inPilot(lonOf(x), latOf(z))) return false;
   const v = villageYardTree(x, z, size, kind, grove); if (!v) return true; size = v.size; kind = v.kind;
-  if (forestRoadGap(x, z, size * .12, .05) < 0 || clearOfRailUntil(x, z, .01) < TREES_FULL_WITHIN) return true; // (the Shinkansen widens with the zoom: a tree it reaches while every tree still stands is left out)
+  if ((!ART.model && forestRoadGap(x, z, size * .12, .05) < 0) || clearOfRailUntil(x, z, .01) < TREES_FULL_WITHIN) return true; // (the Shinkansen widens with the zoom: a tree it reaches while every tree still stands is left out)
   const rnd = rngFor('yard-tree', x.toFixed(5), z.toFixed(5)), files = YARD_KINDS[kind] || YARD_KINDS.broad, file = files[Math.floor(rnd() * files.length)];
   // (a cherry is one of the trees that turn pink in spring, nature-species.js TREE_CHERRY_GLSL; no other tree of its build is)
   let tone = rnd(); for (let i = 0; i < 40 && (tone * 91.7 % 1 < .45) !== (kind === 'cherry'); i++) tone = rnd();
   yardTrees.push({ x, y: y - size * .02, z, size: size * (.92 + .16 * rnd()), kind: kind === 'cedar' || kind === 'pine' ? 0 : 1, tone, band: Math.min(1, Math.max(0, .2 + (rnd() - .5) * .5)),
-    nrm: new THREE.Vector3(0, .95, 0), low: 0, species: NATURE.findIndex(entry => entry.file === file) });
+    nrm: new THREE.Vector3(0, .95, 0), low: 0, yard: true, turn, windbreak: grove==='windbreak', cherry: kind === 'cherry', species: NATURE.findIndex(entry => entry.file === file) });
   return true;
 }
 // The tree masses a hamlet has besides each plot's own few (review, round 7: the village was bare), by rule from the
@@ -143,7 +162,7 @@ function plantVillageGroves() {
 function plantYardTrees() {
   if (!yardTrees.length) return; const tiles = new Map();
   for (const t of yardTrees) pushForestTree(tiles, Math.floor(t.x / TREE_TILE) + ',' + Math.floor(t.z / TREE_TILE), t);
-  trees += yardTrees.length; yardTrees.length = 0; drawForestTiles(tiles);
+  trees += yardTrees.length; yardTrees.length = 0; plantForest(tiles);
 }
 export const TREES = { size: +(Q.get('tree') || .11), thick: +(Q.get('thick') || 1), cards: Q.get('trees') === 'cards' };
 const [PX0, PZ0] = P(FOREST_BOUNDS[0], FOREST_BOUNDS[3]), [PX1, PZ1] = P(FOREST_BOUNDS[1], FOREST_BOUNDS[2]);
@@ -160,6 +179,10 @@ const WW = Math.ceil((PX1 - PX0) / WG), WH = Math.ceil((PZ1 - PZ0) / WG);
 const woodsData = new Uint8Array(WW * WH * 4);
 export const woodsTex = new THREE.DataTexture(woodsData, WW, WH, THREE.RGBAFormat);
 woodsTex.colorSpace = THREE.NoColorSpace; woodsTex.magFilter = woodsTex.minFilter = THREE.LinearFilter; woodsTex.generateMipmaps = false;
+// The near understorey uses blue for small crown relief. The regional colour
+// pass needs the original autumn band instead; never overwrite that survey.
+const surveyWoods = ART.model && !LITE ? new THREE.DataTexture(new Uint8Array(woodsData.length), WW, WH, THREE.RGBAFormat) : null;
+if (surveyWoods) surveyWoods.minFilter = surveyWoods.magFilter = THREE.LinearFilter;
 export async function loadLiteWoods() {
   await optionalBake('data/woods-lite.json', async d => {
     if (d.width !== WW || d.height !== WH) throw Error('Unexpected overview forest dimensions');
@@ -170,12 +193,8 @@ export const woodsGrid = new THREE.Vector4(PX0, PZ0, WW * WG, WH * WG);
 
 // the trees' colours through the year (lit side; the shade side is the same leaning cool and dark)
 // broadleaf autumn runs by height: green-gold at the foot, gold, orange, red near the tops
-const C = hex => new THREE.Color(hex);
-export const WOOD_COLOURS = {
-  conifer: { value: [C(0x4a6e50), C(0x3d6448), C(0x435f45), C(0x34514c)] },
-  broad: { value: [C(0x93b468), C(0x6c9450), C(0xc0954a), C(0x5c5257)] },
-  fall: { value: [C(0x8f9a52), C(0xc5a04a), C(0xc77a3c), C(0xa8503a)] } // autumn ramp, foot → top: olive, ochre, rust, madder
-};
+import { WOOD_COLOURS } from './look-wgsl/tables.js';
+export { WOOD_COLOURS };
 export const WOOD_GLSL = `
 uniform vec3 uConifer[4], uBroad[4], uFall[4];
 vec3 fallAt( float b ) { b = clamp( b, 0., 1. ) * 3.; return b < 1. ? mix( uFall[0], uFall[1], b ) : b < 2. ? mix( uFall[1], uFall[2], b - 1. ) : mix( uFall[2], uFall[3], b - 2. ); }
@@ -186,7 +205,7 @@ vec3 woodColour( float kind, float band, vec4 w ) {
   return mix( con, br, kind );
 }`;
 export const woodUniforms = () => ({ uConifer: WOOD_COLOURS.conifer, uBroad: WOOD_COLOURS.broad, uFall: WOOD_COLOURS.fall,
-  uWoods: { value: woodsTex }, uWoodsGrid: { value: woodsGrid } });
+  uWoods: { value: woodsTex }, uSurveyWoods: { value: surveyWoods }, uWoodsGrid: { value: woodsGrid } });
 
 // ---------- the trees: one quad each, facing the camera ----------
 const TREE_VS = `
@@ -268,7 +287,7 @@ void main() {
 }`;
 
 export const SUN_DIR = DAY_UNIFORMS.uLightDir.value; // the light's direction, moved by daytime.js
-const dayUniforms = () => ({ uSunDir: DAY_UNIFORMS.uLightDir, uDirect: DAY_UNIFORMS.uDirect, uDayLight: DAY_UNIFORMS.uDayLight });
+const dayUniforms = () => ({ uSunDir: DAY_UNIFORMS.uLightDir, uDirect: DAY_UNIFORMS.uDirect, uDayLight: DAY_UNIFORMS.uDayLight, uWoodsDay: DAY_UNIFORMS.uWoodsDay }); // (uWoodsDay: WebGPU's forest-nodes.js)
 let treeMat, trees = 0, lowTrees = 0, scrub = 0, groves = 0;
 
 // the ground's slope under a tree: the drawn shape plus the finer folds (relief.js detailTexture), as the ground is lit
@@ -398,6 +417,7 @@ void main() {
   if ( alpha < .5 || noise < nearTree( vWorld, vInfo.x ) ) discard;
   gl_FragColor = packDepthToRGBA( gl_FragCoord.z );
 }`;
+const modelForestTint = channel => ART.mini ? ` * vec3( ${MODEL_TINT[channel].map(v => v.toFixed(3)).join(', ')} )` : '';
 const IMP_FS = `
 ${SEASON_GLSL}
 ${WOOD_GLSL}
@@ -437,12 +457,13 @@ void main() {
   vec3 green = mix( uBroad[1], uBroad[0], .3 ) * vec3( .95, .92, .8 );
   base = mix( base, green * ( .9 + .2 * fract( tone * 5. ) ) * sunk, sw.z * kind * lag );
   base = mix(base, vec3(.13, .17, .055) * sunk, step(1.5, tone) * .48);
+${TREE_CHERRY_GLSL}
   float lum = dot( base, vec3( .3, .59, .11 ) );
   base = mix( vec3( lum ), base, .7 ) * .86;
   base *= kind < .5 ? 1.3 : 1.; // the conifers' dark green still shows its light and shade
-  // in shade a colour goes greyer and cooler, not just darker; in sun a little warmer and lighter
-  vec3 shade = mix( base, vec3( lum * .86 ), .45 ) * vec3( .46, .52, .66 );
-  vec3 sunlit = base * vec3( 1.12, 1.06, .92 ) * ( kind < .5 ? 1.25 : 1. ) + vec3( .03, .02, 0. ) * kind;
+  // Match the landscape light in the miniature view, without changing the classic palette or the snow caps.
+  vec3 shade = mix( base, vec3( lum * .86 ), .45 ) * vec3( .46, .52, .66 )${modelForestTint('shade')};
+  vec3 sunlit = base * vec3( 1.12, 1.06, .92 )${modelForestTint('lit')} * ( kind < .5 ? 1.25 : 1. ) + vec3( .03, .02, 0. ) * kind;
   vec3 col = mix( shade, sunlit, lit ) * ( .66 + .34 * ic.r );
   col = mix( col, vec3( .2, .16, .13 ) * ( .6 + .4 * lit ), 1. - leaf );
   // snow only on the tops of the crowns and tiers, so a snowy wood stays dark green and grey under white caps
@@ -476,16 +497,25 @@ function bakeTrees() {
 function treeImpostors() {
   if (impostorMats) return impostorMats;
   let baked;
-  try { baked = cachedAtlases() || bakeTrees(); }
+  // (the model draws its far trees from the card trees' far tier, trees.js installNatureTrees: their pictures are baked
+  // here from that shape, not read from the offline atlases of the downloaded models)
+  try { baked = (ART.model ? null : cachedAtlases()) || bakeTrees(); }
   catch (error) { console.warn('Mountain atlas unavailable; using tree cards', error); return null; }
   impostorMats = baked.map((b, i) => {
-    const m = new THREE.ShaderMaterial({ defines: NATURE[i].scrub ? { SCRUB: '' } : {},
+    // (the model: the round-crowned cherries are pink in spring in every form, as the close card trees are)
+    let m = new THREE.ShaderMaterial({ defines: { ...(NATURE[i].scrub ? { SCRUB: '' } : {}), ...(ART.model && NATURE[i].file === 'tree_default' ? { TREE_CHERRY: '' } : {}) },
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSunDir: { value: SUN_DIR },
         uSprites: { value: b.sprites }, uCentreY: { value: b.centre.y }, uRadius: { value: b.radius } }]),
       vertexShader: IMP_VS, fragmentShader: IMP_FS, fog: true, alphaToCoverage: true
     });
     const shared = { uNearEnabled: { value: NATURE[i].geometry && !Q.has('atlasOnly') ? 1 : 0 }, uImpColour: { value: b.colour }, uImpNormal: { value: b.normal }, uShrink: SHRINK, uLowGrow: LOW_GROW, uViewPos: { value: camera.position }, ...TREE_FORM_UNIFORMS };
     Object.assign(m.uniforms, seasonUniforms, woodUniforms(), dayUniforms(), shared);
+    if (renderer.isWebGPURenderer) {
+      const native = forestMaterial(m.uniforms,'atlas',m.defines);
+      m.dispose(); m=native;
+      m.userData.bake=b;
+      return m;
+    }
     m.userData.bake = b;
     m.userData.depth = new THREE.ShaderMaterial({ defines: { ...m.defines, DEPTH: '' }, vertexShader: IMP_VS, fragmentShader: IMP_DEPTH_FS,
       uniforms: { ...shared, ...seasonUniforms, uSprites: m.uniforms.uSprites, uCentreY: m.uniforms.uCentreY, uRadius: m.uniforms.uRadius } });
@@ -505,7 +535,7 @@ function treeImpostors() {
     catch (error) {
       console.warn('Mountain atlas restore failed; using tree cards', error);
       impostorMats.forEach(m => { m.uniforms.uNearEnabled.value = 0; });
-      impostorMeshes.forEach(({ mesh }) => { mesh.material = treeMat; mesh.geometry.setAttribute('position', treeCardPosition); });
+      impostorMeshes.forEach(entry => setTreeForm(entry, treeMat, treeCardPosition));
       return;
     }
     restored.forEach((b, i) => {
@@ -513,14 +543,135 @@ function treeImpostors() {
       m.uniforms.uImpColour.value = b.colour; m.uniforms.uImpNormal.value = b.normal;
       m.uniforms.uSprites.value = b.sprites; m.uniforms.uCentreY.value = b.centre.y; m.uniforms.uRadius.value = b.radius;
       m.userData.bake = b; previous.target?.dispose();
-      impostorMeshes.forEach(({ mesh, kind, corners }) => {
-        if (kind === i) { mesh.material = m; mesh.geometry.setAttribute('position', corners); }
+      impostorMeshes.forEach(entry => {
+        if (entry.kind === i) setTreeForm(entry, m, entry.corners);
       });
     });
   });
   return impostorMats;
 }
 
+function setTreeForm({ mesh, pool }, material, position) {
+  mesh.material = material;
+  if (pool) {
+    pool.shape.setAttribute('position', position);
+    // Keep the pool's owned attribute (and GPU allocation) even on restoration.
+    const dst = mesh.geometry.attributes.position;
+    if (dst) { dst.array.set(position.array); dst.needsUpdate = true; }
+  } else mesh.geometry.setAttribute('position', position);
+}
+
+function gpuForestDraws() {
+  const far = new Map(), near = new Set(), view = new THREE.Frustum(), shadowView = new THREE.Frustum();
+  const projection = new THREE.Matrix4(), visibleTiles = [];
+  const memo=NATIVE_OWNERSHIP_CPU&&NATIVE_PREFIX_DEPTH_REQUESTED?newForestShadowMemo(projection):null;
+  let hasShadowView = false, nearChanged = false, nearRevision=0;
+  function publishShadow(){for(const species of near)publishGPUNearTrees(species,shadowView,true);}
+  const before = scene.onBeforeRender, after = scene.onAfterRender;
+  function register(mesh) { scene.add(mesh); freezeStaticMatrices(mesh); nameLayer(mesh, 'forest'); }
+  function showShadow(on) {
+    for (const { shadow } of near) shadow.mesh.visible = on && shadow.mesh.geometry.instanceCount > 0;
+  }
+  function showMain(on) {
+    for (const { pool } of far.values()) pool.mesh.visible = on && pool.mesh.geometry.instanceCount > 0;
+    for (const { main } of near) main.mesh.visible = on && main.mesh.geometry.instanceCount > 0;
+  }
+  scene.onBeforeRender = function (r, s, cam, target) {
+    if (r !== renderer) return before.call(this, r, s, cam, target);
+    if(!NATIVE_OWNERSHIP_CPU||cam===sun.shadow.camera)projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    if (cam === sun.shadow.camera) {
+      // ShadowNode calls this recursively, with an already positioned sun camera.
+      // Select using the original tile spheres, not the main camera's batch membership.
+      if(!memo||!memo.matrix.equals(projection)||memo.system!==cam.coordinateSystem||memo.reversed!==cam.reversedDepth)
+        shadowView.setFromProjectionMatrix(projection,cam.coordinateSystem,cam.reversedDepth);
+      hasShadowView = true;
+      if(memo){refreshForestShadow(memo,projection,nearRevision,cam.coordinateSystem,cam.reversedDepth,publishShadow);nearChanged=false;}
+      else publishShadow();
+      showMain(false); showShadow(true);
+      before.call(this, r, s, cam, target);
+      return;
+    }
+    if (cam === camera && hasShadowView && nearChanged) {
+      // Make real membership changes visible to the existing bounded caster audit.
+      if(memo)refreshForestShadow(memo,memo.matrix,nearRevision,memo.system,memo.reversed,publishShadow);
+      else publishShadow();
+      nearChanged = false;
+    }
+    showShadow(true);
+    before.call(this, r, s, cam, target);
+    if(forestMainPassCovers(scene,cam,target)){showShadow(false);showMain(false);return;}
+    if(NATIVE_OWNERSHIP_CPU)projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    const clip = view.setFromProjectionMatrix(projection, cam.coordinateSystem, cam.reversedDepth);
+    for (const { pool, sources } of far.values()) {
+      if (!pool.mesh.layers.test(cam.layers)) continue;
+      visibleTiles.length = 0;
+      for (const tile of sources) if (clip.intersectsSphere(tile.geometry.boundingSphere)) visibleTiles.push(tile);
+      publishForestPrefix(pool, visibleTiles);
+    }
+    const jobs=[];
+    const prepass = r.backend?.isWebGPUBackend && cam === camera && !scene.overrideMaterial && perfSwitchOn('forestDepth');
+    for (const species of near) if (species.main.mesh.layers.test(cam.layers)) {
+      publishGPUNearTrees(species, clip, false);
+      if (r.backend?.isWebGPUBackend) prepareNearWood(species.main, jobs, r.backend.device);
+      syncForestPrepass(species.main, prepass);
+    }
+    // One ordered compute pass, only when the main prefix actually changes.
+    if (jobs.length) {
+      try { r.compute(jobs); }
+      catch (error) {
+        for (const species of near) invalidateNearWood(species.main);
+        throw error;
+      }
+    }
+    showShadow(false); showMain(true);
+  };
+  scene.onAfterRender = function (r, s, cam, target) {
+    if (r === renderer && cam === sun.shadow.camera) { showShadow(false); showMain(true); }
+    after.call(this, r, s, cam, target);
+  };
+  const preparedCards = new Map();
+  return {
+    *prepare(kind) {
+      if (kind < 0 || !NEAR_TREE_HOOKS.added) return;
+      const position = NATURE[kind].geometry?.attributes.position;
+      if (!position) return;
+      // Match the close-form hook's species lookup (aliases can share a position attribute).
+      const file = NATURE.find(entry => entry.geometry?.attributes.position === position)?.file;
+      if (!CARD_SPECIES[file] || preparedCards.get(file) === CARD_VARIANTS) return;
+      // First near registration used to generate all variants synchronously. Fill the
+      // same cache one variant at a time without registering anything in the scene.
+      yield;
+      while ((preparedCards.get(file) ?? 0) < CARD_VARIANTS) {
+        const variant = preparedCards.get(file) ?? 0;
+        cardTemplate(file, variant);
+        preparedCards.set(file, variant + 1);
+        yield;
+      }
+    },
+    add(geometry, shape, material, kind) {
+      let species = far.get(material);
+      if (!species) {
+        const ownShape = new THREE.BufferGeometry();
+        ownShape.index = shape.index; ownShape.setAttribute('position', shape.attributes.position);
+        const pool = forestPrefix(ownShape, material);
+        species = { pool, sources: [] }; far.set(material, species);
+        register(pool.mesh);registerNativeForestMember(scene,pool.mesh);
+        if (kind >= 0) impostorMeshes.push({ mesh: pool.mesh, pool, kind, corners: shape.attributes.position });
+      }
+      species.sources.push({ geometry });
+      if (kind >= 0 && NATURE[kind].geometry) {
+        const first = scene.children.length;
+        const species=addGPUNearSource(scene, geometry, NATURE[kind].geometry, nearMats[kind], register);
+        near.add(species);nearRevision++;registerNativeForestMember(scene,species.main.mesh);
+        for (let i = first; i < scene.children.length; i++) nameLayer(scene.children[i], 'forest');
+      }
+      registerNativeForestTile(scene,geometry);
+      invalidateShadows();
+    },
+    update() { if(selectGPUNearTrees(camera)){nearChanged=true;nearRevision++;} },
+  };
+}
+let gpuForest = null;
 let bakeTiles = null, bakeRocks = null, usingLayoutCache = false;
 export const forestBakeData = () => ({ tiles: bakeTiles, rocks: bakeRocks, woods: woodsData, width: WW, height: WH, trees, lowTrees, scrub });
 function trackForestTree(list, item, packed = null) {
@@ -530,21 +681,31 @@ function trackForestTree(list, item, packed = null) {
   if(z<b.z0)b.z0=z;if(z>b.z1)b.z1=z;if(size>b.size)b.size=size;
 }
 function pushForestTree(tiles, key, item, packed = null) {
-  if (cozyReserved(packed ? packed[item] : item.x, packed ? packed[item + 2] : item.z, .035)) return;
+  const x=packed?packed[item]:item.x, z=packed?packed[item+2]:item.z;
+  const size=packed?packed[item+3]:item.size;
+  if (spotPropBlocked(x,z,size*.62,item.yard?'院树':'山林树')) {
+    rejectNativeForestPlacement(scene,'spot-clearance');return;
+  }
   if (!tiles.has(key)) tiles.set(key, []);
   const list = tiles.get(key); list.push(item); trackForestTree(list, item, packed);
 }
 function plantTrees() {
   const saved = cachedForest();
   if (saved && saved.width === WW && saved.height === WH && saved.surfaceKey && saved.surfaceKey === surfaceCacheKey() && saved.settings?.size === TREES.size && saved.settings?.thick === TREES.thick) {
-    const tiles = new Map(), a = saved.trees;
+    const tiles = new Map();
+    // (?blend=1, ground-blend-trees.js) the woods thinning out past the land-use line, over the same baked layout
+    const blend = TREE_BLEND.on ? blendForest(saved.trees, { T: TREES.size, step: TREES.size * .42 / Math.sqrt(TREES.thick), SURF,
+      normal: terrainNormal, cleared: (x, z) => CLEAR.length > 0 && cleared(x, z) }) : null;
+    const a = blend ? blend.trees : saved.trees;
     for (let i = 0; i < a.length; i += 11) {
-      if (CLEAR.length && cleared(a[i], a[i + 2])) continue; // ground kept free at run time too (a guest trip's places, trip-models.js)
+      if (CLEAR.length && cleared(a[i], a[i + 2])) {
+        rejectNativeForestPlacement(scene,'runtime-clearance');continue;
+      } // ground kept free at run time too (a guest trip's places, trip-models.js)
       const key=Math.floor(a[i]/TREE_TILE)+','+Math.floor(a[i+2]/TREE_TILE);
       pushForestTree(tiles,key,i,a);
     }
-    woodsData.set(saved.woods);woodsTex.needsUpdate=true;trees=saved.count;lowTrees=saved.lowTrees;scrub=saved.scrub;usingLayoutCache=true;
-    drawForestTiles(tiles,a);return;
+    woodsData.set(saved.woods);if(blend)blend.cover(woodsData,{W:WW,H:WH,WG,X0:PX0,Z0:PZ0});woodsTex.needsUpdate=true;trees=saved.count+(blend?blend.stats.after-blend.stats.before:0);lowTrees=saved.lowTrees;scrub=saved.scrub;usingLayoutCache=true;
+    plantForest(tiles,a);return;
   }
   const T = TREES.size, step = T * .42 / Math.sqrt(TREES.thick), cover = new Float32Array(WW * WH * 3), cnt = new Float32Array(WW * WH);
   const sites = SPOTS.filter(s => (s.site || isPlaceSite(s)) && inPilot(...s.lonlat)).map(s => {
@@ -648,7 +809,18 @@ function plantTrees() {
   }
   woodsTex.needsUpdate = true;
   if (forestBakeMode) bakeTiles = tiles;
-  drawForestTiles(tiles);
+  plantForest(tiles);
+}
+// Black pines grow from the same plan as the old windbreaks. They have broader
+// crowns than sugi, but keep their cool evergreen colour even in autumn.
+export function plantPineBelt(pines) {
+  const stems = pines.map(t => ({x:t.x,z:t.z, y:SURF+t.y, size:t.s*t.h*.57, kind:0,
+    tone:t.a/(2*Math.PI), band:.24, nrm:{y:1}, belt:true, yard:true}));
+  plant(new Map([['coastal', stems]]), null, siteGroundAt, forestRoadClear, nearRiver, true);
+}
+function plantForest(tiles, packed = null) {
+  if (ART.model && !forestBakeMode) return plant(tiles, packed, siteGroundAt, forestRoadClear, nearRiver);
+  return drawForestTiles(tiles, packed);
 }
 function drawForestTiles(tiles, packed = null) {
   const quad = new THREE.BufferGeometry();
@@ -659,21 +831,32 @@ function drawForestTiles(tiles, packed = null) {
     vertexShader: TREE_VS, fragmentShader: TREE_FS, fog: true, alphaToCoverage: true, transparent: false
   });
   Object.assign(treeMat.uniforms, seasonUniforms, woodUniforms(), dayUniforms(), TREE_FORM_UNIFORMS);
+  if (renderer.isWebGPURenderer) {
+    const native = forestMaterial(treeMat.uniforms,'card'); treeMat.dispose(); treeMat=native;
+  }
   const mats = TREES.cards ? null : treeImpostors(), corner = new THREE.BufferGeometry();
+  const pools = renderer.isWebGPURenderer ? (gpuForest ||= gpuForestDraws()) : null;
   corner.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); corner.setIndex([0, 1, 2, 0, 2, 3]);
   const batchOf = (list, mat, shape) => ({ list, mat, shape, box: new THREE.Box3(), size: 0 });
   const growth = Math.max(1, LOW_GROW.value);
   const envelope = mats ? Math.max(...mats.map(m => 3 * m.userData.bake.radius + Math.abs(m.userData.bake.centre.y))) : 3;
   // Pick once, independently of autumn tone / yaw. Larger render tiles offset
   // extra silhouette families; the CPU still culls near trees individually.
-  tiles.forEach(list => {
+  tiles.forEach(input => {
+    // Both draw paths take this list. Thinning here preserves ground cover,
+    // cached layout and stable IDs; the native forest must not thin it again.
+    const density=QUALITY_BUILD.vegetationDensity;
+    const list=density===1?input:input.filter(t=>keepForestTree(packed?packed[t]:t.x,packed?packed[t+2]:t.z,density));
     if (!list.length) return;
     if (!list.forestBounds) list.forEach(t => trackForestTree(list,t,packed));
     const b = list.forestBounds;
     const bounds = new THREE.Box3(new THREE.Vector3(b.x0,b.y0,b.z0),new THREE.Vector3(b.x1,b.y1,b.z1))
       .expandByScalar(b.size*TREE_TYPIFY_MAX*growth*envelope+.2).getBoundingSphere(new THREE.Sphere());
     // (the cards draw the tile's own list: it keeps off the places' ground here, before it is queued)
-    if (!mats) { let w = 0; for (const t of list) if (!siteGroundAt(packed ? packed[t] : t.x, packed ? packed[t + 2] : t.z, .01)) list[w++] = t; list.length = w; if (!w) return; }
+    if (!mats) { let w = 0; for (const t of list) {
+      if (!siteGroundAt(packed ? packed[t] : t.x, packed ? packed[t + 2] : t.z, .01)) list[w++] = t;
+      else rejectNativeForestPlacement(scene,'site-ground');
+    } list.length = w; if (!w) return; }
     const groups = mats ? mats.map(mat => batchOf([], mat, corner)) : [batchOf(list, treeMat, quad)], probe={};
     let cursor = 0;
     enqueueSceneBuild(bounds, () => {
@@ -681,7 +864,9 @@ function drawForestTiles(tiles, packed = null) {
       for (; cursor < end; cursor++) {
         const t = list[cursor];
         // the places' ponds, courts and lawns joined the land after the woods were baked (site-ground.js): keep off them
-        if (mats && siteGroundAt(packed ? packed[t] : t.x, packed ? packed[t + 2] : t.z, .01)) continue;
+        if (mats && siteGroundAt(packed ? packed[t] : t.x, packed ? packed[t + 2] : t.z, .01)) {
+          rejectNativeForestPlacement(scene,'site-ground');continue;
+        }
         if(packed){probe.x=packed[t];probe.z=packed[t+2];probe.kind=packed[t+4];probe.tone=packed[t+5];}
         const batch = groups[mats ? (!packed && t.species >= 0 ? t.species : speciesAt(packed ? probe : t)) : 0];
         if (mats) batch.list.push(t);
@@ -701,31 +886,33 @@ function drawForestTiles(tiles, packed = null) {
     const bake = mat.userData.bake;
     const margin = size * TREE_TYPIFY_MAX * growth * (3 * (bake?.radius ?? 1) + Math.abs(bake?.centre?.y ?? 0));
     const bounds = box.clone().expandByScalar(margin).getBoundingSphere(new THREE.Sphere());
-    let g, pos, nrm, info, low, cursor = 0;
-    enqueueSceneBuild(bounds, () => {
-      if (!g) {
-        g = new THREE.InstancedBufferGeometry(); g.index = shape.index; g.setAttribute('position', shape.attributes.position);
-        pos=new Float32Array(list.length*3);nrm=new Float32Array(list.length*3);info=new Float32Array(list.length*4);low=new Float32Array(list.length);
-      }
-      const end = Math.min(list.length, cursor + 256);
-      for(;cursor<end;cursor++){
-        const i=cursor;
+    const work = buildBatch();
+    enqueueSceneBuild(bounds, () => work.next().done || (pools ? { done: false, shadowImpact: 'none' } : false),
+      { minPixels: PIXELS.mark[0], objectRadius: size * growth / 2 });
+    function* buildBatch() {
+      const g = new THREE.InstancedBufferGeometry(); g.index = shape.index; g.setAttribute('position', shape.attributes.position);
+      const pos=new Float32Array(list.length*3),nrm=new Float32Array(list.length*3),info=new Float32Array(list.length*4),low=new Float32Array(list.length);
+      for(let i=0;i<list.length;i++){
+        if (i && i % 256 === 0) yield;
         const t=list[i],x=packed?packed[t]:t.x,z=packed?packed[t+2]:t.z,size=packed?packed[t+3]:t.size,tone=packed?packed[t+5]:t.tone;
         // The bake grounds already-quantized XY, so startup just copies XYZ;
         // no per-tree height searches, objects or temporary flatMap arrays.
         const y=packed?packed[t+1]:t.y;
         pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z;
-        nrm[i*3]=packed?packed[t+7]:t.nrm.x;nrm[i*3+1]=packed?packed[t+8]:t.nrm.y;nrm[i*3+2]=packed?packed[t+9]:t.nrm.z;
+        nrm[i*3]=packed?packed[t+7]:t.nrm.x;
+        // Existing pool/LOD uploads already carry aNrm; below -1 is reserved for a live yard tree (WebGPU only).
+        nrm[i*3+1]=packed?packed[t+8]:t.nrm.y-(pools && t.yard ? 2 : 0);nrm[i*3+2]=packed?packed[t+9]:t.nrm.z;
         info[i*4]=size;info[i*4+1]=packed?packed[t+4]:t.kind;info[i*4+2]=tone;info[i*4+3]=packed?packed[t+6]:t.band;low[i]=packed?packed[t+10]:t.low||0;
       }
-      if (cursor < list.length) return false;
+      if (pools) yield* pools.prepare(mats ? mats.indexOf(mat) : -1);
       g.setAttribute('aPos',new THREE.InstancedBufferAttribute(pos,3));g.setAttribute('aNrm',new THREE.InstancedBufferAttribute(nrm,3));
       g.setAttribute('aInfo',new THREE.InstancedBufferAttribute(info,4));g.setAttribute('aLow',new THREE.InstancedBufferAttribute(low,1));g.instanceCount=list.length;
       g.boundingBox = box;
       g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+      if (pools) { pools.add(g, shape, mat, mats ? mats.indexOf(mat) : -1); return true; }
       const m = markKind(new THREE.Mesh(g, mat), 'tree'); m.userData.aloft = false; m.userData.pilotWoods = true;
       if (mat.userData.depth) { m.castShadow = true; m.customDepthMaterial = mat.userData.depth; }
-      scene.add(m); nameLayer(m, 'forest');
+      scene.add(m); freezeStaticMatrices(m); nameLayer(m, 'forest');
       if (mats) {
         const kind = mats.indexOf(mat);
         impostorMeshes.push({ mesh: m, kind, corners: shape.attributes.position });
@@ -735,8 +922,7 @@ function drawForestTiles(tiles, packed = null) {
           for (let i = first; i < scene.children.length; i++) nameLayer(scene.children[i], 'forest');
         }
       }
-      return true;
-    }, { minPixels: PIXELS.mark[0], objectRadius: size * growth / 2 });
+    }
   }
 }
 
@@ -771,6 +957,7 @@ function placeRocks() {
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ color: 0x8a8580, roughness: 1, flatShading: true });
   mat.onBeforeCompile = sh => {
+    rockSnowNodes(sh);
     Object.assign(sh.uniforms, seasonUniforms);
     sh.vertexShader = 'varying vec3 vRockW, vRockN;\n' + sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
       vRockW = ( modelMatrix * instanceMatrix * vec4( transformed, 1. ) ).xyz; vRockN = normalize( mat3( modelMatrix * instanceMatrix ) * objectNormal );`);
@@ -788,7 +975,7 @@ function placeRocks() {
   for (const { variant, list } of batches.values()) {
     const im = new THREE.InstancedMesh(ROCKS[variant].geometry || geo, mat, list.length);
     list.forEach((it, i) => { m.compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(up, it.a), new THREE.Vector3(it.s, it.s * (1 + it.t), it.s)); im.setMatrixAt(i, m); });
-    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); freezeStaticMatrices(im);
   }
   if (ROCKS.every(e => e.geometry)) geo.dispose();
   rocks = items.length;
@@ -797,10 +984,15 @@ function placeRocks() {
 export function buildMountainPilot() {
   if (Q.has('nopilot') || Q.has('bakeTerrain')) return;
   plantTrees(); groves = plantVillageGroves(); plantYardTrees(); placeRocks();
+  if (ART.model && !forestBakeMode) {
+    if (surveyWoods) { surveyWoods.image.data.set(woodsData); surveyWoods.needsUpdate=true; }
+    paintStands({bytes:woodsData,w:WW,h:WH,step:WG,x0:PX0,z0:PZ0,wooded:(x,z)=>luAt(x,z)===LU.FOREST});
+    woodsTex.needsUpdate=true;
+  }
   if (!forestBakeMode) releaseForestLayout();
   console.log('mountain pilot: village groves', groves, 'trees', trees, '(plain', lowTrees + ', scrub', scrub + ')', 'rocks', rocks);
 }
-export const updateMountainPilot = () => updateNearTrees(camera);
-export const pilotStats = () => ({ trees, rocks, cachedLayout: usingLayoutCache, cachedAtlas: !!cachedAtlases(), near: nearTreeStats(), atlas: { ...TREE_ATLAS, count: NATURE.length },
+export const updateMountainPilot = () => ART.model ? updateGrove() : gpuForest ? gpuForest.update() : updateNearTrees(camera);
+export const pilotStats = () => ({ trees, rocks, grove: ART.model ? groveStats : undefined, cachedLayout: usingLayoutCache, cachedAtlas: !!cachedAtlases(), near: nearTreeStats(), atlas: { ...TREE_ATLAS, count: NATURE.length },
   models: NATURE.map(e => ({ file: e.file, triangles: e.geometry ? e.geometry.attributes.position.count / 3 : null })) });
 export const pilotImpostors = () => impostorMats; // (dev: the baked atlases)

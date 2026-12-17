@@ -1,3 +1,4 @@
+import { fadeNodes } from './map-material-nodes.js';
 // Dithered fade: things appear and disappear in place, at full size, by filling in (or thinning out) a fine
 // pattern of pixels — the way games hide detail changing, instead of stretching or popping. No transparency, so no
 // sorting cost. Each object carries a fade 0..1; instanced meshes may also give every instance its own delay
@@ -85,12 +86,13 @@ const cityViewStart = `
 #endif
 `;
 
-export function fadeMat(m, fade = { value: 1 }) {
+export function fadeMat(m, fade = { value: 1 },objectFade=false) {
   if (patched.has(m)) return m; patched.add(m);
   m.userData.fade = fade; const hole = m.userData.hole;
   const prev = m.onBeforeCompile, previousKey = m.customProgramCacheKey.call(m);
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
+    fadeNodes(sh,{rise:RISE_BACK,veil:STAGE_ENTRY.veil,swap:SWAP_BAND,region:cityRegion,mark:PIXELS.mark,houseSize:HOUSE_SIZE,holeCount:PLACE_HOLES,objectFade});
     sh.uniforms.uFade = fade; sh.uniforms.uShrink = SHRINK; sh.uniforms.uCityDistance = CITY_DISTANCE; if (hole) Object.assign(sh.uniforms, hole);
     Object.assign(sh.uniforms, CITY_VIEW_UNIFORMS);
     Object.assign(sh.uniforms, CITY_REGION_UNIFORMS);
@@ -175,7 +177,7 @@ export function fadeMat(m, fade = { value: 1 }) {
     }
   #endif`);
   };
-  m.customProgramCacheKey = () => 'fade:city-regions:marks:typify:holes:rise:near:inverse:scene:' + previousKey;
+  m.customProgramCacheKey = () => 'fade:city-regions:marks:typify:holes:rise:near:inverse:scene:' + (objectFade?'object:':'') + previousKey;
   m.needsUpdate = true;
   return m;
 }
@@ -212,25 +214,58 @@ const flags = (c, o) => {
   }
   return c;
 };
-const own = (m, o) => { const c = m.clone(); c.color = m.color; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return fadeMat(flags(c, o)); }; // keeps any shader patch (water.js)
+const fadeSources = new WeakMap();
+export const plainPlaceFadeSource = material => fadeSources.get(material);
+const own = (m, o, objectFade=false) => { const c = m.clone(); c.color = m.color; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; fadeMat(flags(c, o),undefined,objectFade);
+  if (!objectFade && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && Object.keys(c.defines ?? {}).every(k=>['STANDARD','FADE_RISE','FADE_INVERSE'].includes(k)) && !c.userData.hole) {
+    fadeSources.set(c, {source:m, version:c.version, compile:c.onBeforeCompile});
+  }
+  return c; }; // keeps any shader patch (water.js)
 const SHARE_HOUSE_MATERIALS = !!globalThis.location && new URLSearchParams(location.search).get('housematerials') !== 'off';
-const staticFades = new WeakMap(), staticDepths = new WeakMap();
-function staticFade(m, o) {
-  const made = own(m, o); // computes the correct per-mesh culling envelope, too
+const staticFades = new WeakMap(), staticDepths = new WeakMap(), tileFades=new WeakMap();
+function staticFade(m,o,objectFade=false) {
+  const map=objectFade?tileFades:staticFades;
+  const made = own(m,o,objectFade); // computes the correct per-mesh culling envelope, too
   const key = JSON.stringify(made.defines);
-  let variants = staticFades.get(m);
-  if (!variants) staticFades.set(m, variants = new Map());
+  let variants = map.get(m);
+  if (!variants) map.set(m,variants=new Map());
   if (!variants.has(key)) variants.set(key, made);
   else made.dispose();
   return variants.get(key);
 }
+// Ordinary pieces of one landmark have one fade clock. Share one converted
+// material per source *within that group*, not across landmarks. Stock Three
+// still separates geometry layouts, and each mesh still supplies its matrix.
+const landmarkFades = new WeakMap(), landmarkOwners = new WeakMap();
+function canShareLandmarkFade(o, m) {
+  const u = o.userData, a = o.geometry?.attributes;
+  return m?.isMaterial && !m.isNodeMaterial && !m.transparent && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh &&
+    !o.customDepthMaterial && !o.customDistanceMaterial && u.seasonWeight === undefined && !u.hole && !u.shrink && !u.rise &&
+    !u.nearSwap && !u.nearScene && !u.sceneOwn && !u.fadeInverse && !u.cityViewRole && !u.cityRegionalRole &&
+    !m.userData.cityViewRole && !m.userData.cityRegionalRole && !a?.aCityLimit && !a?.aCityRegion && !a?.aCityDetailHeight;
+}
+function landmarkFade(root, source, mesh) {
+  let materials = landmarkFades.get(root);
+  if (!materials) landmarkFades.set(root, materials = new WeakMap());
+  let material = materials.get(source);
+  if (!material) materials.set(source, material = own(source, mesh));
+  landmarkOwners.set(mesh, { root, source });
+  return material;
+}
+export function setLandmarkFade(root, v) { setFade(root, v, root); }
+
 // Permanent tiles use one material per shader variant. Any later request to
 // change fade/season clones back to private materials before writing uniforms.
-export function setFade(obj, v) {
+export function setFade(obj, v, landmark = null) {
   obj.visible = v > 0 && (obj.userData.seasonWeight ?? 1) > 0;
   obj.traverse(o => {
     if (!o.isMesh) return;
-    const sourceMaterial = o.userData.fixedFadeSource || o.material;
+    const owned = landmarkOwners.get(o);
+    const sourceMaterial = o.userData.fixedFadeSource || owned?.source || o.material;
+    const shareLandmark = landmark && canShareLandmarkFade(o, sourceMaterial);
+    if (owned && (!shareLandmark || owned.root !== landmark)) {
+      o.material = owned.source; delete o.userData.fade; landmarkOwners.delete(o);
+    }
     const share = SHARE_HOUSE_MATERIALS && v === 1 && o.isInstancedMesh && o.userData.tier === 'always' &&
       sourceMaterial?.userData?.cityViewRole === 'house' && o.userData.seasonWeight === undefined && !o.userData.hole;
     if (o.userData.fixedFadeSource && !share) {
@@ -238,6 +273,8 @@ export function setFade(obj, v) {
     }
     if (o.userData.fade === undefined) {
       if (share) { o.userData.fixedFadeSource = o.material; o.material = staticFade(o.material, o); }
+      else if (o.userData.tileObjectFade) o.material=staticFade(o.material,o,true);
+      else if (shareLandmark) o.material = landmarkFade(landmark, sourceMaterial, o);
       else o.material = Array.isArray(o.material) ? o.material.map(m => own(m, o)) : own(o.material, o);
       o.userData.shadow ??= o.castShadow;
       // the shadow follows too: thinned with the fade, cut by the hole, shrunk with SHRINK (else it is cast at full size)
@@ -245,14 +282,15 @@ export function setFade(obj, v) {
       if (o.userData.hole || o.userData.shrink || o.userData.rise || o.userData.nearScene || o.geometry?.attributes.aCityLimit || o.userData.cityViewRole || o.geometry?.attributes.aCityDetailHeight) {
         let depth = share ? staticDepths.get(source) : null;
         if (!depth) {
-          depth = fadeMat(flags(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), o), source.userData.fade);
+          depth = fadeMat(flags(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), o),source.userData.fade,!!o.userData.tileObjectFade);
           if (share) staticDepths.set(source, depth);
         }
         o.customDepthMaterial = depth;
       }
     }
     o.userData.fade = v; const visible = v * (o.userData.seasonWeight ?? 1);
-    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.userData.fade.value = visible; });
+    if(o.userData.tileObjectFade)o.userData.tileFadeDraw=visible;
+    else (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.userData.fade.value = visible; });
     o.castShadow = o.userData.shadow && visible > .6;
   });
   obj.userData.fade = v;

@@ -54,7 +54,7 @@ export const CITY_GRID = { at: [139.052, 37.918], angle: .42, step: .032 }; // p
 export const inBounds = (lon, lat, [w, e, s, n]) => lon >= w && lon <= e && lat >= s && lat <= n;
 export const inCity = (lon, lat) => CITY_ENABLED && inBounds(lon, lat, CITY_WATER_BOUNDS);
 export const inCityCore = (lon, lat) => CITY_ENABLED && inBounds(lon, lat, CITY_CORE_BOUNDS);
-export { clamp, houseScale as houseShrink, stationScale, citySpotGrow, CITY_RAIL_SCALE } from './scale-law.js';
+export { clamp, houseScale as houseShrink, stationScale, lineStationScale, citySpotGrow, CITY_RAIL_SCALE } from './scale-law.js';
 import { clamp } from './scale-law.js';
 export const fittedScale = (wanted, maximum = Infinity) => Math.min(wanted, maximum);
 

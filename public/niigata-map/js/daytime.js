@@ -19,8 +19,9 @@
 // The sun-and-moon dial at the top right (when.js) lets people carry the sun to another time; it then stays there.
 // For checking: ?time=morning|day|dusk|night, or an hour (?time=17.2) that then stands still; ?moon=14.8 fixes the
 // moon's age in days (0 new, 7.4 first quarter, 14.8 full, 22.1 last quarter).
-import { ART, MODEL_LIGHT } from './art.js';
+import { ART, MODEL_LIGHT, MODEL_NIGHT } from './art.js';
 import * as THREE from 'three';
+import { createStarParticles } from './particle-nodes.js';
 import { scene, sun, hemi, camera, renderer, NEAR_LIGHT } from './scene.js';
 import { seasonWeights } from './season-blend.js';
 import { WATER_LIGHT } from './water-light.js';
@@ -29,11 +30,30 @@ import { DAY_MOTION, easeStep, reducedMotion, nowMoving } from './motion-law.js'
 import { GRADE } from './night-grade.js';
 import { lightDirection, shownLightDirection, litDirection, lightingLevels, moonAge, moonPhase, SYNODIC } from './daylight-model.js';
 import { createSkyDome, createSkyBackdrop, skyBackdropUniforms } from './sky-dome.js';
+import { skyShellCanShow } from './sky-cover.js';
+import { MIST } from './haze-nodes.js';
+import { SEASON_AIR, seasonAmount, seasonRow } from './season-air.js';
 import { updateSeaLights } from './sea-lights.js';
+import { updatePlaceLights } from './place-lights.js';
 
 const RAD = Math.PI / 180, LAT = 37.9 * RAD;
 const DECL = [10, 21, -10, -21].map(d => d * RAD); // the middle of each season shown: spring, summer, autumn, winter
 export const PERIODS = ['morning', 'day', 'dusk', 'night'];
+// The model's sun on the land is never higher than about 36° (12-09 b4-shadow). MODEL_LIGHT (art.js) was solved for a
+// field under a 35° sun and the study's reference stands at about 27° (docs/art-baseline: low light shows the miniature),
+// but a summer afternoon here put it at 43.6°: short shadows tucked under their trees and houses. Above `from` the height
+// eases toward `from + span`, and the sun is given as much more strength as a flat field loses by it (sin before ÷ sin
+// after), so the lit land keeps its value, the shade beside it is a little deeper and every shadow about a quarter longer.
+// Winter's and the mornings' and evenings' suns are under `from` and untouched.
+export const MODEL_SUN = Object.freeze({ from: 30, span: 7 });
+function modelCeiling(d) {
+  const e = Math.asin(THREE.MathUtils.clamp(d[1], -1, 1)) / RAD; if (e <= MODEL_SUN.from) return 1;
+  const to = (MODEL_SUN.from + MODEL_SUN.span * Math.tanh((e - MODEL_SUN.from) / MODEL_SUN.span)) * RAD, h = Math.hypot(d[0], d[2]) || 1;
+  d[0] = d[0] / h * Math.cos(to); d[1] = Math.sin(to); d[2] = d[2] / h * Math.cos(to);
+  return Math.sin(e * RAD) / Math.sin(to);
+}
+// how deep the model's shadows are at a low sun, as a share of the afternoon's (daylight-model.js: .6 for the map)
+export const MODEL_SHADOW = Object.freeze({ low: .92 });
 export const DAY = { hour: 14, speed: 0, period: 'day' }; // speed: hours per second (review only)
 let lightingMix = 1;
 const dayInteractions = new Set();
@@ -59,6 +79,12 @@ export const DAY_UNIFORMS = {
   uDirect: { value: 1 },
   uDayLight: WATER_LIGHT.uDayLight,
   uLights: { value: 0 }, // 0 by day … 1 at night: windows and town glow (houses.js, ground.js)
+  // what the unpainted paper is multiplied by (paper.js; ground.js, tabletop.js): the day's tint, and at night the model's
+  // paper falls back into the dim (art.js MODEL_NIGHT.paper)
+  uPaperLight: { value: new THREE.Color(1, 1, 1) },
+  // the woods by night (art.js MODEL_NIGHT.deep.woods): how many times the rest of the dark land they are (1 by day), and
+  // uDayLight times that, for the trees that light themselves (forest-nodes.js, the native forest)
+  uWoodsNight: { value: 1 }, uWoodsDay: { value: new THREE.Color(1, 1, 1) },
 };
 
 // Where the sun and the moon are drawn in the sky: the light's own direction, but low over the horizon (at most about
@@ -91,7 +117,10 @@ const SUN_COLOUR = [[-2, C(0xffc49a)], [3, C(0xffd0a8)], [10, C(0xffdab6)], [20,
 // the sun's own disc, and the glow it leaves along the horizon (sky-dome.js)
 const DISC_COLOUR = [[-3, C(0xff8a48)], [1, C(0xff9a50)], [5, C(0xffb45e)], [11, C(0xffd27a)], [24, C(0xfff0b4)]];
 const HORIZON_COLOUR = [[-10, C(0x9a80a8)], [-4, C(0xf0a488)], [1, C(0xffb880)], [8, C(0xffcf96)], [16, C(0xffe2b4)]];
-const MOON_COLOUR = C(0xa8bcff); // a bright, cool moon: night is told by colour, not by darkness (user 11-07)
+// the model's night (art.js MODEL_NIGHT): a paler moon, a slate sky, a warm bounce; they come in with the night's share
+const NIGHT = ART.model && MODEL_NIGHT.on ? { sky: C(MODEL_NIGHT.sky), ground: C(MODEL_NIGHT.ground), day: C(MODEL_NIGHT.day), paper: new THREE.Color(...MODEL_NIGHT.paper), gain: MODEL_NIGHT.moonGain,
+  deep: MODEL_NIGHT.deepOn ? MODEL_NIGHT.deep.light : 1, woods: MODEL_NIGHT.deepOn ? MODEL_NIGHT.deep.woods : 1, deepPaper: new THREE.Color(...(MODEL_NIGHT.deepOn ? MODEL_NIGHT.deep.paper : [1, 1, 1])) } : null; // (deep: the dark night, the default; ?night=bright is without it)
+const MOON_COLOUR = C(NIGHT ? MODEL_NIGHT.moon : 0xa8bcff); // a bright, cool moon: night is told by colour, not by darkness (user 11-07)
 
 function ramp(stops, el, out) { // stops: [el, Color]
   if (el <= stops[0][0]) return out.copy(stops[0][1]);
@@ -124,6 +153,8 @@ const sky = createSkyDome(), SKY = sky.uniforms;
 scene.add(sky.mesh);
 // the close view's own sky (sky-dome.js createSkyBackdrop): faded in with the close view's light
 const BACK = skyBackdropUniforms(); let backdrop = null;
+// what the time of day asks for; placeSky leaves them out of a view where the shell cannot show (sky-cover.js)
+let skyWanted = sky.mesh.visible, starsWanted = false;
 
 // Stars: most are small soft points, a few are larger, warm or cool, with a soft halo, and all of them twinkle a
 // little. They fade in after dusk and are seen only where a low camera shows the sky.
@@ -138,30 +169,7 @@ const stars = (() => {
     col.set([t[0] * b, t[1] * b, t[2] * b], i * 3);
     look.set([big ? 8 + 5 * rnd() : 2 + 2.4 * rnd(), rnd() * 6.283, .6 + 1.8 * rnd()], i * 3); // size (px), twinkle phase and speed
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('look', new THREE.BufferAttribute(look, 3));
-  const m = new THREE.Points(geo, new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uOpacity: { value: 0 }, uScale: { value: 1 } },
-    transparent: true, depthWrite: false, fog: false, toneMapped: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec3 color, look; uniform float uT, uScale; varying vec3 vColour; varying float vBig, vK;
-      void main() {
-        float tw = .5 + .5 * sin( uT * look.z + look.y );
-        vColour = color; vBig = step( 8., look.x ); vK = mix( .55 + .45 * tw, .8 + .2 * tw, vBig );
-        gl_PointSize = look.x * uScale * ( .85 + .15 * tw );
-        gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. );
-      }`,
-    fragmentShader: `uniform float uOpacity; varying vec3 vColour; varying float vBig, vK;
-      void main() {
-        float r = length( gl_PointCoord - .5 ) * 2.;
-        float small = 1. - smoothstep( .2, 1., r );
-        // a larger star: a bright heart and a soft halo
-        float big = ( 1. - smoothstep( .14, .32, r ) ) + .3 * exp( - r * 3.4 ) * ( 1. - smoothstep( .7, 1., r ) );
-        float k = mix( small, min( big, 1. ), vBig ) * vK * uOpacity;
-        gl_FragColor = vec4( vColour * k, k * .9 );
-      }`
-  }));
+  const m = createStarParticles({ positions: p, colors: col, looks: look });
   m.renderOrder = -3; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
 
@@ -180,7 +188,7 @@ function dimLabels(night) {
 // ---------- every frame ----------
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3(), tmp = new THREE.Color();
 const sunShown = new THREE.Vector3(), moonShown = new THREE.Vector3();
-const top = new THREE.Color(), bot = new THREE.Color(), fog = new THREE.Color();
+const top = new THREE.Color(), bot = new THREE.Color(), fog = new THREE.Color(), tmp2 = new THREE.Color(), mistWarm = [1, 1, 1];
 const root = document.documentElement.style;
 let skyTime = 0, lastHour = NaN, lastDecl = NaN, lastVersion = -1, lastMix = NaN, lastMoon = NaN, lastTop = '', lastBot = '';
 const NIGHT_UP = Math.sin(40 * RAD);
@@ -237,11 +245,21 @@ function relight(decl) {
   const light = lightingLevels(el, mel, lightingMix, lightSample), { sun: sunK, night, moon: moonK } = light;
   DAY_STATE.night = night;
   sun.shadow.intensity = light.shadow;
+  // (the model, 12-09 b4-shadow: a morning's and an evening's long shadows are where the miniature reads most, so they
+  // stay nearly as deep as the afternoon's — MODEL_SHADOW.low of it at a low sun, where the map has .6; the moon's and the
+  // crossing at twilight as before)
+  if (ART.model) { const day = MODEL_SHADOW.low + (1 - MODEL_SHADOW.low) * THREE.MathUtils.smoothstep(el, 6, 28);
+    sun.shadow.intensity = (day + (.5 - day) * night) * (1 - 4 * sunK * night); }
   // (the light on the land keeps a height the plain can use: daylight-model.js litDirection)
   nightLight(decl, nightDir);
-  litDir.fromArray(litDirection(sunDir.toArray(shownSample), shownSample)).multiplyScalar(sunK).addScaledVector(nightDir, 1 - sunK);
+  litDirection(sunDir.toArray(shownSample), shownSample);
+  const raise = ART.model ? modelCeiling(shownSample) : 1;
+  litDir.fromArray(shownSample).multiplyScalar(sunK).addScaledVector(nightDir, 1 - sunK);
   if (litDir.lengthSq() < 1e-4) litDir.set(0, 1, 0); litDir.normalize();
-  const total = light.sunIntensity + light.moonIntensity, share = total > 0 ? light.sunIntensity / total : sunK;
+  // (the dark night comes after the dusk's colour and the lamps: art.js MODEL_NIGHT.deep.dusk)
+  const dark = NIGHT ? 1 - THREE.MathUtils.smoothstep(el, ...MODEL_NIGHT.deep.dusk) : 0;
+  if (NIGHT) light.moonIntensity *= NIGHT.gain * (1 + (NIGHT.deep - 1) * dark);
+  const total = light.sunIntensity * (1 + (raise - 1) * sunK) + light.moonIntensity, share = total > 0 ? light.sunIntensity / total : sunK;
   sun.userData.dir = litDir; ramp(SUN_COLOUR, el, tmp); sun.color.copy(MOON_COLOUR).lerp(tmp, share); sun.intensity = total;
   DAY_UNIFORMS.uLightDir.value.copy(litDir); DAY_UNIFORMS.uDirect.value = sunK + light.moonDirect;
   WATER_LIGHT.uSunColour.value.copy(MOON_COLOUR).multiplyScalar(.55 * moonK).lerp(tmp, sunK);
@@ -249,16 +267,42 @@ function relight(decl) {
   // the sky light, and the sky behind the map
   keyRamp('sky', el, DAY_BASE.hemiSky, hemi.color); hemi.intensity = keyNumber('skyI', el) * Math.PI * light.skyScale;
   keyRamp('gnd', el, DAY_BASE.hemiGround, hemi.groundColor);
+  if (NIGHT) { hemi.color.lerp(NIGHT.sky, night); hemi.groundColor.lerp(NIGHT.ground, night); hemi.intensity *= 1 + (NIGHT.deep - 1) * dark; }
   // the model's light (art.js): by day the sun carries more of the light and the sky less, warm against cool
-  if (ART.mini) { const k = sunK, g = (v, i) => 1 + (v[i] - 1) * k, L = MODEL_LIGHT; // (mini: also the light scene, art.js)
-    sun.color.setRGB(sun.color.r * g(L.sun, 0), sun.color.g * g(L.sun, 1), sun.color.b * g(L.sun, 2)); sun.intensity *= 1 + (L.sunGain - 1) * k;
-    hemi.color.setRGB(hemi.color.r * g(L.sky, 0), hemi.color.g * g(L.sky, 1), hemi.color.b * g(L.sky, 2)); hemi.intensity *= 1 + (L.skyGain - 1) * k;
-    { const b = 1 + (L.bounce - 1) * k; hemi.groundColor.setRGB(hemi.groundColor.r * g(L.ground, 0) * b, hemi.groundColor.g * g(L.ground, 1) * b, hemi.groundColor.b * g(L.ground, 2) * b); } }
+  // (sun : sky about 7 : 1, all the indirect light tilted warm, the bounce greyed then warmed: art.js MODEL_LIGHT)
+  if (ART.mini) { const k = sunK, g = (v, i) => 1 + (v[i] - 1) * k, L = MODEL_LIGHT, w = seasonWeights[3]; // (mini: also the light scene, art.js)
+    const sunTint = L.sun.map((v, i) => v + (L.winter.sun[i] - v) * w), tilt = L.indirect.map((v, i) => v + (L.winter.indirect[i] - v) * w);
+    sun.color.setRGB(sun.color.r * g(sunTint, 0), sun.color.g * g(sunTint, 1), sun.color.b * g(sunTint, 2)); sun.intensity *= 1 + (L.sunGain - 1) * k;
+    if (ART.model) { // (12-09, b5-shadow: the sky's share keeps some of its blue, the bounce is a pale grey: art.js MODEL_LIGHT.shade)
+      const S = L.shade, sky = S.sky.tint, bt = S.bounce.tint;
+      hemi.color.setRGB(hemi.color.r * g(sky, 0), hemi.color.g * g(sky, 1), hemi.color.b * g(sky, 2)); hemi.intensity *= 1 + (L.skyGain * S.sky.gain - 1) * k;
+      const gc = hemi.groundColor, grey = .2126 * gc.r + .7152 * gc.g + .0722 * gc.b, b = S.bounce.gain;
+      gc.setRGB(gc.r + (grey * bt[0] * b - gc.r) * k, gc.g + (grey * bt[1] * b - gc.g) * k, gc.b + (grey * bt[2] * b - gc.b) * k);
+    } else {
+    hemi.color.setRGB(hemi.color.r * g(tilt, 0), hemi.color.g * g(tilt, 1), hemi.color.b * g(tilt, 2)); hemi.intensity *= 1 + (L.skyGain - 1) * k;
+    const gc = hemi.groundColor, grey = (.2126 * gc.r + .7152 * gc.g + .0722 * gc.b) * L.groundGrey * k, keep = 1 - L.groundGrey * k, b = 1 + (L.bounce - 1) * k;
+    gc.setRGB((gc.r * keep + grey) * g(tilt, 0) * b, (gc.g * keep + grey) * g(tilt, 1) * b, (gc.b * keep + grey) * g(tilt, 2) * b); } }
   keyRamp('top', el, DAY_BASE.skyTop, top); keyRamp('bot', el, DAY_BASE.skyBottom, bot);
-  fog.copy(bot).lerp(top, .8); scene.fog.color.copy(fog);
+  // the far air: the sky toward the horizon. The model's (12-09) leans to the horizon's colour, not the sky above, so the
+  // far land pales toward a warm haze, not toward blue; its low mist takes the horizon's colour warmed by the sunlit
+  // land under it (haze-nodes.js MIST; the study: the ground mist takes the ground's light)
+  fog.copy(bot).lerp(top, ART.model ? .45 : .8); scene.fog.color.copy(fog);
+  // (12-09, b2-look: how much mist follows the season — thin in summer, thick in winter, and winter's is not warmed: the
+  // study's winter cold comes from its mist, not from a blue grade. 12-15: each of the four seasons its own amount, start
+  // and warmth, season-air.js SEASON_AIR.mist, mixed by the season's weights)
+  if (ART.model) { const air = SEASON_AIR.mist, warm = seasonRow(air.warm, seasonWeights, mistWarm);
+    MIST.colour.value.copy(bot).lerp(top, .15).multiply(tmp.setRGB(warm[0], warm[1], warm[2]).lerp(tmp2.setRGB(1, 1, 1), 1 - sunK));
+    MIST.amount.value = seasonAmount(air.amount, seasonWeights); MIST.start.value = seasonAmount(air.start, seasonWeights); }
   BACK.uTop.value.copy(top); BACK.uHorizon.value.copy(fog); BACK.uClouds.value = THREE.MathUtils.smoothstep(el, -6, 4);
   keyRamp('day', el, tmp.setRGB(1, 1, 1), DAY_UNIFORMS.uDayLight.value);
+  if (NIGHT) DAY_UNIFORMS.uDayLight.value.lerp(NIGHT.day, night).multiplyScalar(1 + (NIGHT.deep - 1) * dark);
   DAY_UNIFORMS.uDayLight.value.multiplyScalar(light.unlitScale);
+  // (not under winter's snow: the white hills already stand well above the paper there, and lifted they glowed)
+  DAY_UNIFORMS.uWoodsNight.value = NIGHT ? 1 + (NIGHT.woods - 1) * dark * (1 - seasonWeights[3]) : 1;
+  DAY_UNIFORMS.uWoodsDay.value.copy(DAY_UNIFORMS.uDayLight.value).multiplyScalar(DAY_UNIFORMS.uWoodsNight.value);
+  DAY_UNIFORMS.uPaperLight.value.copy(DAY_UNIFORMS.uDayLight.value);
+  // (the dark night: the paper takes half of the land's further dimming in stops, so it stays a sheet and not a black hole)
+  if (NIGHT) DAY_UNIFORMS.uPaperLight.value.multiply(tmp2.setRGB(1, 1, 1).lerp(NIGHT.paper, night)).multiply(tmp2.setRGB(1, 1, 1).lerp(NIGHT.deepPaper, dark));
   const t = top.getStyle(), b = bot.getStyle();
   if (t !== lastTop) { root.setProperty('--sky-top', t); lastTop = t; }
   if (b !== lastBot) { root.setProperty('--sky-bot', b); lastBot = b; }
@@ -290,10 +334,10 @@ function relight(decl) {
   const moonSeen = THREE.MathUtils.smoothstep(mel, -5, -1) * (.7 + .3 * night); // (paler while the sky is still light)
   SKY.uMoon.value = moonSeen; SKY.uMoonSize.value = THREE.MathUtils.lerp(.018, .022, night); // a little larger at night
   SKY.uEarthshine.value = .5 * night; SKY.uMoonHalo.value = moonSeen * night * (.5 + .5 * phase.lit);
-  sky.mesh.visible = SKY.uSun.value > 0 || moonSeen > 0 || SKY.uHorizon.value.r > .002;
+  skyWanted = SKY.uSun.value > 0 || moonSeen > 0 || SKY.uHorizon.value.r > .002;
   paintBadgeMoon(phase);
   stars.material.uniforms.uOpacity.value = THREE.MathUtils.smoothstep(-el, 4, 14);
-  stars.visible = stars.material.uniforms.uOpacity.value > .01;
+  starsWanted = stars.material.uniforms.uOpacity.value > .01;
 }
 
 // From above the sky is out of sight, so the sun and the moon are drawn the way an illustrated map draws them: a
@@ -344,14 +388,16 @@ function placeBadge() {
 }
 
 function placeSky() {
-  const R = camera.far * .85;
+  const R = camera.far * .85, open = (skyWanted || starsWanted || NEAR_LIGHT.amount > .002) && skyShellCanShow(scene, camera, R);
+  sky.mesh.visible = skyWanted && open; stars.visible = starsWanted && open;
   if (sky.mesh.visible) { sky.mesh.position.copy(camera.position); sky.mesh.scale.setScalar(R); }
   BACK.uAmount.value = NEAR_LIGHT.amount;
   if (!backdrop && NEAR_LIGHT.amount > .002) { backdrop = createSkyBackdrop(BACK); scene.add(backdrop.mesh); }
-  if (backdrop) backdrop.mesh.visible = NEAR_LIGHT.amount > .002;
+  if (backdrop) backdrop.mesh.visible = NEAR_LIGHT.amount > .002 && open;
   if (backdrop?.mesh.visible) { backdrop.mesh.position.copy(camera.position); backdrop.mesh.scale.setScalar(R * .99); }
   placeBadge();
   updateSeaLights(DAY_UNIFORMS.uLights.value, skyTime, renderer.getPixelRatio?.() ?? 1);
+  if (NIGHT) updatePlaceLights(DAY_UNIFORMS.uLights.value, skyTime, renderer.getPixelRatio?.() ?? 1);
   if (stars.visible) {
     stars.position.copy(camera.position); stars.scale.setScalar(R * .98);
     stars.material.uniforms.uT.value = skyTime; stars.material.uniforms.uScale.value = renderer.getPixelRatio?.() ?? 1;

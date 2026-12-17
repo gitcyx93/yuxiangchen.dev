@@ -6,16 +6,19 @@
 //                                finds (show-law.js kindOf), so the files that build them stay as they are.
 //   2. GroundPass                on the finished picture, from its depth alone: a short shadow traced toward the sun
 //                                where a thing meets the ground (the shadow map leaves a gap there), a light
-//                                darkening in corners (wall foot, under eaves, under trees), both tinted cool, and
+//                                darkening in corners (wall foot, under eaves, under trees), both near grey, and
 //                                a gentler range of tones (darks lifted, brights held back).
 //   3. the shadow map is refined near the camera (scene.js updateNearShadows), without changing the shared sun or sky fill.
 // ?nearlight=off disables these close-view refinements.
 import * as THREE from 'three';
+import { nearFootNodes } from './map-material-nodes.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { scene, camera, sun, controls, NEAR_LIGHT } from './scene.js';
 import { kindOf } from './show-law.js';
 import { ART } from './art.js';
 import { LENS } from './cozy-lens.js';
+import { SUN_DEPTH, updateSkyShadowMatrix } from './ground-post-nodes.js';
+import { liveOcclusion, liveDof } from './quality.js';
 
 // ---------- 1. the shared shading of a kind ----------
 // reach: up to this height above the thing's own foot (map units) it is darker; dark: by how much at the foot
@@ -44,6 +47,7 @@ export function nearLit(material, kind) {
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     shader.uniforms.uNearLight = uNearLight;
+    if(spec)nearFootNodes(shader,spec);
     if (ground) {
       const at = shader.fragmentShader.lastIndexOf('#include <opaque_fragment>'); if (at < 0) return;
       shader.uniforms.uNearShade = uNearShade;
@@ -94,27 +98,68 @@ const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4( posit
 // The costly part is the number of looks at the depth: 5 for the surface's facing, then these two counts.
 const AO_TAPS = 8, SUN_STEPS = 8;
 const FIRST_CONTACT = new URLSearchParams(globalThis.location?.search || '').get('streetcontact') === 'first';
+// (12-09, tg-light: the study's contact shadow is a short ray of 0.3 m toward the sun, 2–3 steps, 0.5 m thick, only for
+// the ring at a thing's foot; a house there is about 7 m tall, here about .1, so 0.3 m is about .0045 here. Until 12-09
+// the ray reached .055, half a house: a second, smudged cast shadow rather than the ring that seats a thing. The
+// corners keep their reach (the study's ambient occlusion holds the sun at 60–100%: at most about 35% darker here).
+// The darkening was cool, (.50, .57, .78): with the warm shade light (art.js MODEL_LIGHT) it turned the shade it fell in
+// teal. Now it is near grey, a hair less in the red, so a lit wall's foot and a shaded corner both stay red > green > blue.)
 export const GROUND = {
   ao: .7,          // corners: how dark at most (a small weight: it only seats things, it must not dirty the picture)
   radius: .03,     // … and how far they reach, map units (a house is about .1 tall)
   contact: .7,     // the short shadow toward the sun: how dark
-  reach: .055,     // … and how long, map units
-  shade: [.50, .57, .78], // what the darkening leaves of the colour: cool, never black
+  reach: .0045,    // … and how long, map units (0.3 m at a house's scale)
+  thick: 1.67,     // … and how thick what it meets may be, × reach (the study's 0.5 m to its 0.3 m)
+  shade: [.50, .52, .54], // what the darkening leaves of the colour: near grey, never black
   groundShade: [.5, .58, .8], // the sun's shadow on the painted ground: what it leaves of the colour
   range: .03,       // tones: 0 as lit … higher brings darks up and brights down toward the middle
   pivot: .3,       // the brightness that stays where it is
-  colour: .92      // how much of the colour is kept
+  colour: .92,     // how much of the colour is kept
+  // (12-09, b4-shadow) the sky's share under things, WebGPU (ground-post-nodes.js skyCover): how dark at most, and how far
+  // round a point its cover is looked for, map units (a tree is about .11 tall, a house .1). The model only.
+  // (12-09, b5-shadow: the darkening is now the real share of the sky lost, ground-post-nodes.js skyCover; under a crown
+  // about .5–.7 of it, so `sky` 1 takes the shade there to about 0.6–0.7 of its value, the study's lawn ambient occlusion
+  // of 0.78–0.86 out in the open is reached a crown's width off. skyReach: about a tree's height and a half (a crown and
+  // the slant of its shadow); skyFar: how far it may grow from the middle distance out, × that.)
+  sky: 1,
+  skyReach: .08,
+  skyFar: 4
 };
+export function updateGroundUniforms(u) {
+  u.uProj.value.copy(camera.projectionMatrix); u.uInvProj.value.copy(camera.projectionMatrixInverse);
+  const dir=u.uSun.value;
+  if(sun.userData.dir)dir.copy(sun.userData.dir);else dir.subVectors(sun.position,sun.target.position).normalize();
+  dir.transformDirection(camera.matrixWorldInverse);
+  // (the short shadow follows the cast ones: lighter in the morning and at dusk, gone while the light changes sides)
+  // The model (art.js): the corners' darkening and the short shadow reach as far on screen from any distance. Their
+  // lengths are a house's, so from the middle distance out they were under a pixel and woods and villages lay on the
+  // land without touching it; beyond the close view's distance (near-site.js NEAR.swap[0], 2.2) they grow with it.
+  const wide = ART.model ? Math.max(1, camera.position.distanceTo(controls.target) / 2.2) : 1;
+  const occlusion=liveOcclusion()>0;
+  u.uK.value = NEAR_LIGHT.post; u.uAo.value = occlusion?GROUND.ao:0; u.uRadius.value = GROUND.radius * wide; u.uContact.value = occlusion?GROUND.contact * Math.min(1, NEAR_LIGHT.shadow):0; u.uReach.value = GROUND.reach * wide; u.uThick.value = GROUND.thick;
+  u.uShade.value.fromArray(GROUND.shade); u.uRange.value = GROUND.range; u.uPivot.value = GROUND.pivot; u.uColour.value = GROUND.colour;
+  if (u.uSky) { // (WebGPU's pass only: the sun's own depth picture)
+    const map = sun.shadow.map, cam = sun.shadow.camera, on = ART.model && !!map?.depthTexture && sun.castShadow;
+    SUN_DEPTH.set(on ? map.depthTexture : null);
+    u.uSky.value = on && occlusion ? GROUND.sky : 0;
+    if (u.uSky.value === 0) return; // only this branch of the shader reads the shadow uniforms
+    // (12-09, b5-shadow: the reach grows with the view's distance as the square root of `wide`, up to skyFar, so from the
+    // middle distance a village or a wood's edge gathers one soft pool and the reach stays a few of the sun picture's cells)
+    u.uSkyReach.value = GROUND.skyReach * Math.min(GROUND.skyFar, Math.sqrt(wide));
+    u.uViewToWorld.value.copy(camera.matrixWorld); updateSkyShadowMatrix(u,sun.shadow.matrix);
+    u.uSunRes.value = sun.shadow.mapSize.x; u.uSunWide.value = cam.right - cam.left; u.uSunDeep.value = cam.far - cam.near;
+  }
+}
 class GroundPass {
   constructor() {
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     this.material = new THREE.ShaderMaterial({
       uniforms: { tColor: { value: null }, tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uSun: { value: new THREE.Vector3(0, 1, 0) },
-        uPx: { value: new THREE.Vector2() }, uK: { value: 0 }, uAo: { value: 0 }, uRadius: { value: 0 }, uContact: { value: 0 }, uReach: { value: 0 }, uShade: { value: new THREE.Vector3() },
+        uPx: { value: new THREE.Vector2() }, uK: { value: 0 }, uAo: { value: 0 }, uRadius: { value: 0 }, uContact: { value: 0 }, uReach: { value: 0 }, uThick: { value: 1 }, uShade: { value: new THREE.Vector3() },
         uRange: { value: 0 }, uPivot: { value: .3 }, uColour: { value: 1 }, tDark: { value: null }, tContact: { value: null } },
       vertexShader: VERT,
       fragmentShader: `varying vec2 vUv; uniform sampler2D tColor, tDepth, tDark, tContact; uniform mat4 uProj, uInvProj; uniform vec3 uSun, uShade; uniform vec2 uPx;
-        uniform float uK, uAo, uRadius, uContact, uReach, uRange, uPivot, uColour;
+        uniform float uK, uAo, uRadius, uContact, uReach, uThick, uRange, uPivot, uColour;
         float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }
         vec3 at( vec2 uv ) { vec4 p = uInvProj * vec4( uv * 2. - 1., texture2D( tDepth, uv ).x * 2. - 1., 1. ); return p.xyz / p.w; } // in the camera's space
         #if defined( GROUND_RESOLVE ) || defined( GROUND_AO_RESOLVE )
@@ -169,6 +214,7 @@ class GroundPass {
         }
         #else
         float cornerAt( vec2 uv, vec3 p, vec3 n, float toUv, float jit ) {
+          if ( uAo == 0. ) return 0.;
           float occ = 0.;
           for ( int i = 0; i < ${AO_TAPS}; i ++ ) {
             float fi = float( i ), a = ( fi + jit ) * 2.39996323, rr = sqrt( ( fi + .5 ) / ${AO_TAPS}. ) * uRadius;
@@ -242,7 +288,7 @@ class GroundPass {
                 float t = ( float( i ) + jit ) / ${SUN_STEPS}.; vec3 q = from + uSun * t * uReach; vec4 s = uProj * vec4( q, 1. ); vec2 uv = s.xy / s.w * .5 + .5;
                 if ( uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. ) break;
                 float over = at( uv ).z - q.z; // above 0: what is drawn there is nearer the camera than the ray
-                if ( over > pixel * 1.2 && over < uReach * .6 ) ${FIRST_CONTACT ? '{ shadow = 1. - t * .75; break; }' : 'shadow = max( shadow, 1. - t * .75 );'}
+                if ( over > pixel * 1.2 && over < uReach * uThick ) ${FIRST_CONTACT ? '{ shadow = 1. - t * .75; break; }' : 'shadow = max( shadow, 1. - t * .75 );'}
               }
             }
             #ifdef GROUND_CONTACT_ONLY
@@ -266,7 +312,7 @@ class GroundPass {
           col *= mix( 1., pow( max( lum, 1e-3 ) / uPivot, - uRange ), uK );
           lum = dot( col, vec3( .2126, .7152, .0722 ) );
           col = mix( vec3( lum ), col, mix( 1., uColour, uK ) );
-          col += vec3( .006, .010, .020 ) * uK * ( 1. - smoothstep( 0., .25, lum ) );
+          col += vec3( .016, .0128, .0078 ) * uK * ( 1. - smoothstep( 0., .25, lum ) ); // (the darks take a little of the warm bounce, art.js MODEL_LIGHT.indirect; until 12-09 a little blue sky)
           gl_FragColor = vec4( col * c.a, c.a );
         }` });
     this.quad = new FullScreenQuad(this.material);
@@ -277,15 +323,7 @@ class GroundPass {
   }
   render(renderer, color, depth, out, mode = '') {
     const u = this.material.uniforms; u.tColor.value = color; u.tDepth.value = depth;
-    u.uProj.value.copy(camera.projectionMatrix); u.uInvProj.value.copy(camera.projectionMatrixInverse);
-    u.uSun.value.copy(sun.userData.dir || sun.position.clone().sub(sun.target.position).normalize()).transformDirection(camera.matrixWorldInverse);
-    // (the short shadow follows the cast ones: lighter in the morning and at dusk, gone while the light changes sides)
-    // The model (art.js): the corners' darkening and the short shadow reach as far on screen from any distance. Their
-    // lengths are a house's, so from the middle distance out they were under a pixel and woods and villages lay on the
-    // land without touching it; beyond the close view's distance (near-site.js NEAR.swap[0], 2.2) they grow with it.
-    const wide = ART.model ? Math.max(1, camera.position.distanceTo(controls.target) / 2.2) : 1;
-    u.uK.value = NEAR_LIGHT.post; u.uAo.value = GROUND.ao; u.uRadius.value = GROUND.radius * wide; u.uContact.value = GROUND.contact * Math.min(1, NEAR_LIGHT.shadow); u.uReach.value = GROUND.reach * wide;
-    u.uShade.value.fromArray(GROUND.shade); u.uRange.value = GROUND.range; u.uPivot.value = GROUND.pivot; u.uColour.value = GROUND.colour;
+    updateGroundUniforms(u);
     if (!mode) { this.quad.material = this.material; renderer.setRenderTarget(out); this.quad.render(renderer); return; }
     if (!this.half) {
       this.half = new THREE.WebGLRenderTarget(Math.ceil(this.target.width / 2), Math.ceil(this.target.height / 2), { type: THREE.HalfFloatType, depthBuffer: false });
@@ -330,11 +368,12 @@ export function groundLens(lensPass) {
   const ground = new GroundPass(), setSize = lensPass.setSize.bind(lensPass), own = lensPass.target.texture;
   lensPass.setSize = (w, h) => { setSize(w, h); ground.setSize(w, h); };
   lensPass.render = function (renderer, writeBuffer) {
-    const blur = LENS.amount > .002, grounded = NEAR_LIGHT.post > .002, out = this.renderToScreen ? null : writeBuffer;
+    const blur = !!liveDof() && LENS.amount > .002, grounded = NEAR_LIGHT.post > .002, out = this.renderToScreen ? null : writeBuffer;
     this.update();
     renderer.setRenderTarget(this.target); renderer.clear(); if (SCENE_DRAW.fn) { SCENE_DRAW.fn(renderer, this.scene, this.camera); this.update(); } else renderer.render(this.scene, this.camera); // (update again: the depth left is the last part's, measured with its near and far)
     if (grounded) ground.render(renderer, own, this.target.depthTexture, blur ? ground.target : out, fastStreetPost() ? LOW_GROUND : '');
-    if (blur || !grounded) this.renderBlur(renderer, grounded ? ground.target.texture : own, out, fastStreetPost());
+    if (blur) this.renderBlur(renderer, grounded ? ground.target.texture : own, out, fastStreetPost());
+    else if (!grounded) { this.material.uniforms.aperture.value=0; this.renderBlur(renderer,own,out,fastStreetPost()); }
   };
   return ground;
 }

@@ -5,6 +5,8 @@
 // vertex maths are theirs. Changes here: plain JS; the bake writes the model's own (object-space) normals, so the quad
 // is lit by the scene's real sun; instances only move, scale and turn about the vertical, so no matrix inverse.
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { attribute, normalGeometry, outputStruct, vec4 } from 'three/tsl';
 
 // a direction in the upper hemisphere <-> a point on the grid (both 0..1)
 export function hemiGridToDir(gx, gy, target = new THREE.Vector3()) {
@@ -31,11 +33,14 @@ void main() { gColour = vec4( vC, 1. ); gNormal = vec4( normalize( vN ) * .5 + .
 export function bakeImpostor(renderer, geometry, { size = 1024, sprites = 12 } = {}) {
   geometry.computeBoundingSphere();
   const sphere = geometry.boundingSphere, r = sphere.radius;
-  const mat = new THREE.RawShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, glslVersion: THREE.GLSL3, side: THREE.DoubleSide });
+  const native = renderer.isWebGPURenderer === true;
+  const mat = native ? new MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false, toneMapped: false,
+    fragmentNode: outputStruct(vec4(attribute('color','vec3'),1),vec4(normalGeometry.normalize().mul(.5).add(.5),1)) }) : new THREE.RawShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, glslVersion: THREE.GLSL3, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, mat), scene = new THREE.Scene(); scene.add(mesh);
   const cam = new THREE.OrthographicCamera(-r, r, r, -r, .001, r * 2 + .001);
-  const rt = new THREE.WebGLRenderTarget(size, size, { count: 2, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  rt.textures.forEach(t => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; });
+  const Target = native ? THREE.RenderTarget : THREE.WebGLRenderTarget;
+  const rt = new Target(size, size, { count: 2, generateMipmaps: native, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  rt.textures.forEach(t => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = native; });
   const oldVp = new THREE.Vector4(), oldSc = new THREE.Vector4(); renderer.getViewport(oldVp); renderer.getScissor(oldSc);
   const oldTest = renderer.getScissorTest(), oldAlpha = renderer.getClearAlpha(), oldRatio = renderer.getPixelRatio(), oldColour = renderer.getClearColor(new THREE.Color());
   const oldTarget = renderer.getRenderTarget(), oldAuto = renderer.autoClear;
@@ -50,7 +55,12 @@ export function bakeImpostor(renderer, geometry, { size = 1024, sprites = 12 } =
       // The same up as the shader's plane basis keeps the baked view aligned with its quad.
       cam.up.set(0, 1, 0); if (dir.y > .999) cam.up.set(-1, 0, 0);
       cam.lookAt(sphere.center); cam.updateMatrixWorld();
-      renderer.setViewport(col * cell, row * cell, cell, cell); renderer.setScissor(col * cell, row * cell, cell, cell);
+      if (native) {
+        rt.viewport.set(col * cell, (sprites-1-row) * cell, cell, cell);
+        rt.scissor.copy(rt.viewport); rt.scissorTest=true;
+      } else {
+        renderer.setViewport(col * cell, row * cell, cell, cell); renderer.setScissor(col * cell, row * cell, cell, cell);
+      }
       // All previous cells are still being filled. Build each complete atlas's mip chain only once.
       if (row === sprites - 1 && col === sprites - 1) rt.textures.forEach(t => { t.generateMipmaps = true; });
       renderer.render(scene, cam);

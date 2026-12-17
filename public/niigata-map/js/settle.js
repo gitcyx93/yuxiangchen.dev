@@ -7,31 +7,40 @@
 // One layout feeds both layers (the same place, the same direction), so nothing jumps as the models swap. The layout
 // has its own random stream, seeded once, so changes elsewhere in the map do not move the villages.
 import * as THREE from 'three';
-import { P, lonOf, latOf, SURF } from './scene.js';
+import { P, lonOf, latOf, SURF, renderer } from './scene.js';
+import { storeStaticInstanceMatrices } from './map-material-nodes.js';
 import { heightAtXZ, inFine } from './relief.js';
 import { inPref, onLand, nearSpot, nearModel, nearFixedSite, nearRail, railDistance, clearOfRailUntil, nearRiver, isUnderRidge, NO_TREES, treeKind, spotRadius, spotClear } from './world.js';
 import { onTransport } from './transport.js';
 import { SPOTS } from './data.js';
 import { siteGroundAt } from './site-ground.js';
 import { cityReplaces, cityBlocks } from './city.js';
-import { FURUMACHI_ON, inFurumachi } from './furumachi.js';
 import { instanceByTile, fadeDelays, cleared, CLEAR } from './details.js';
-import { shoreBand } from './shore.js';
+import { shoreBand, shoreAt } from './shore.js';
+import { forestRoadClear } from './forest-road.js';
+import { waterNear } from './water-map.js';
 import { inField, PARCELS } from './fields.js';
 import { luAt, luShare, LU, G100 } from './lu100.js';
-import { kitParts, KIT_SCALE } from './kit.js';
+import { kitParts, KIT_SCALE, KIT } from './kit.js';
+import { ART } from './art.js';
 import { drawHouses } from './houses.js';
+import { setHouseMark } from './far-layers.js';
+import { houseMark } from './house-size.js';
 import { cedarMat, pineMat, broadMats, autumnTurn, TREE, leafMat } from './trees.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { inPilot, pilotScale, pilotTree, setYardContext } from './mountain.js';
+import { inPilot, pilotScale, pilotTree, setYardContext, yardTree } from './mountain.js';
+import { LOOK } from './assets/core/look.js';
+import { hasagiTree, riceBay, riceRack } from './assets/parts/village-bits.js';
 import { rngFor } from './random.js';
 import { SPOT_GROW_MIN } from './scale-law.js';
+import { fineYard } from './sight-fine.js';
 import { canPlaceFootprint, sampleFootprint } from './placement.js';
-import { cozyReserved } from './cozy-pilot-policy.js';
 import { HOUSE_FOOTPRINTS } from './house-footprints.js';
+import { treeGround } from './tree-ground.js';
 import { getRoadPaths, addLanes } from './roads.js';
 import { VILLAGE, streetIndex, layLanes, layPlots, farmstead, farmsteadSite, FARMSTEAD } from './village-layout.js';
 import { buildVillageProps } from './village-props.js';
+import { spotPropBlocked, SPOT_PROP_MARGIN } from './spot-clearance.js';
 
 // how the woods are drawn: 'trees' (round trees one by one) or 'groves' (rounded masses of crowns) — two directions to compare
 export const WOODS = 'trees';
@@ -44,7 +53,7 @@ const houseSite = (x, z, a = 0, r = .045) => canPlaceFootprint(heightAtXZ, x, z,
 const houseBase = (x, z, a = 0, r = .045) => sampleFootprint(heightAtXZ, x, z, { halfWidth: r, halfDepth: r, rotation: a }).max - .003;
 const pick = a => a[Math.floor(rnd() * a.length)];
 const [X0, Z0] = P(G100.west, G100.north), [X1, Z1] = P(G100.west + G100.cols * G100.cellLon, G100.north - G100.rows * G100.cellLat);
-const land = (x, z) => inPref(lonOf(x), latOf(z)) && !cozyReserved(x, z, .08);
+const land = (x, z) => inPref(lonOf(x), latOf(z));
 // for a scan from (X0, Z0) in steps of `step` whose point lies in [x, x + step]: near(i, j) is false where no point of
 // that cell, give or take `reach`, can lie on a built cell of the land-use map (a conservative mask; a cell or two to spare)
 function builtNear(step, reach) {
@@ -66,8 +75,17 @@ function builtNear(step, reach) {
 const spotDisk = s => { const [sx, sz] = s.model ? [s.model.position.x, s.model.position.z] : P(...s.lonlat); return [sx, sz, Math.min(spotRadius(s) * .5 * SPOT_GROW_MIN, spotClear(s))]; };
 // (while buildSettle runs the places stand still, and offSpot is asked millions of times: their discs are worked out
 // once for that build; asked at any other time it works them out afresh, as before)
-let spotDisks = null;
-const offSpot = (x, z) => !nearFixedSite(x, z, .08) && !(spotDisks || SPOTS.map(spotDisk)).some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r);
+let spotDisks = null, fineBoxes = null;
+// A place rebuilt from the asset library (sight-fine.js) is its whole yard: lawn, moat and all, wider than the disc above
+// (art review 12-12: a village street and its plots lay across Takada's moat). The village keeps off that rectangle, with
+// FINE_ROOM around it; the other places keep their discs as before.
+const FINE_ROOM = .012;
+const fineBox = s => { const k = s.k0 * SPOT_GROW_MIN, [w, d, cx, cz] = fineYard(s.fine.id, s.fine.unit).map(v => v * k), m = s.model;
+  return [m.position.x, m.position.z, Math.cos(m.rotation.y), Math.sin(m.rotation.y), w / 2 + FINE_ROOM, d / 2 + FINE_ROOM, cx, cz]; };
+export const fineYardBoxes = () => SPOTS.filter(s => s.fine && s.model).map(fineBox); // (for checks)
+const inFineYard = (x, z) => (fineBoxes || SPOTS.filter(s => s.fine && s.model).map(fineBox)).some(([px, pz, c, n, hw, hd, cx, cz]) => {
+  const dx = x - px, dz = z - pz; return Math.abs(dx * c - dz * n - cx) < hw && Math.abs(dx * n + dz * c - cz) < hd; });
+const offSpot = (x, z) => !nearFixedSite(x, z, .08) && !(spotDisks || SPOTS.map(spotDisk)).some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r) && !inFineYard(x, z);
 // (houses, woods and fields all keep off the beach and the pine belt behind it: shoreBand, shore.js)
 // in a city houses stand close to the railway and the river
 // (the railway itself is not asked here: a house beside it is built and shown only while the line, drawn wider from
@@ -91,8 +109,20 @@ const put = (it, m) => m.compose(v.set(it.x, SURF + it.y, it.z), q.setFromAxisAn
 function draw(items, lod, tier, leafOf = () => undefined) {
   const groups = new Map(); // one batch per asset (and leaf colour)
   items.forEach(it => { const key = it.asset + '|' + (it.leaf ?? '') + '|' + (it.roof ?? ''); (groups.get(key) || groups.set(key, []).get(key)).push(it); });
-  groups.forEach(list => kitParts(list[0].asset, lod, leafOf(list[0]), list[0].roof).forEach(({ geo, mat }) =>
-    instanceByTile(list, geo, mat, put, tier, true, () => rnd() * .6, false)));
+  // Placement is final before the first draw. In r186 a small ordinary tile compiles
+  // its matrix count into WGSL (including the sun pass). Keep one shader layout
+  // per material instead of another pipeline each time a differently sized tile enters.
+  const made = renderer.backend?.isWebGPUBackend ? im => storeStaticInstanceMatrices(renderer, im) : undefined;
+  groups.forEach(list => {
+    // how tall the thing stands in its full form: both forms change by that height on screen (details.js formTileOf)
+    let top = 0, scale = 0;
+    for (const { geo } of kitParts(list[0].asset, 0, leafOf(list[0]), list[0].roof)) { if (!geo.boundingBox) geo.computeBoundingBox(); top = Math.max(top, geo.boundingBox.max.y); }
+    for (const it of list) scale = Math.max(scale, it.s * pilotScale(it.x, it.z, 'house'));
+    const build = { made, formSize: tier === 'lodnear' || tier === 'lodfar' ? top * scale : 0 };
+    if (tier === 'lodfar') build.userData = { villageHeight: top };
+    kitParts(list[0].asset, lod, leafOf(list[0]), list[0].roof).forEach(({ geo, mat }) =>
+      instanceByTile(list, geo, mat, put, tier, true, () => rnd() * .6, false, {}, build));
+  });
 }
 
 // ---------- woods: the same trees at every distance ----------
@@ -105,7 +135,7 @@ function buildWoods() {
       rnd = rngFor('woods-cell', x.toFixed(5), z.toFixed(5), k);
       const tx = x + rnd() * STEP, tz = z + rnd() * STEP, g = grove(tx, tz), r = rnd();
       if (r > (g < -.15 ? .08 : g < .25 ? .4 : .75)) continue; // groves and clearings
-      if (luAt(tx, tz) !== LU.FOREST || !free(tx, tz, .15)) continue;
+      if (luAt(tx, tz) !== LU.FOREST || !free(tx, tz, .15) || spotPropBlocked(tx,tz,.15,'平原树')) continue;
       if (inPilot(lonOf(tx), latOf(tz))) continue; // the mountain pilot draws its own woods there (mountain.js)
       // forest is not one thing: high up it is mountain (rock, alpine grass, snow) with hardly a tree; the upper slopes
       // thin out; the full woods are on the hills and lower slopes
@@ -132,7 +162,7 @@ function buildWoods() {
     const tx = x + rnd() * .2, tz = z + rnd() * .2, lu = luAt(tx, tz);
     if (lu !== LU.PADDY && lu !== LU.FARM && lu !== LU.WASTE) continue;
     if (Math.sin(tx * 3.3 + Math.sin(tz * 2.1) * 2) + Math.sin(tz * 2.6 - tx * .9) < .1 || rnd() < .35) continue; // gaps
-    const y = heightAtXZ(tx, tz); if (y > .15 || !nearRiver(tx, tz, .24) || !free(tx, tz, .15)) continue;
+    const y = heightAtXZ(tx, tz); if (y > .15 || !nearRiver(tx, tz, .24) || !free(tx, tz, .15) || spotPropBlocked(tx,tz,.15,'河岸树')) continue;
     if (inPilot(lonOf(tx), latOf(tz))) continue;
     const lon = lonOf(tx), lat = latOf(tz); if (NO_TREES.some(([a, b, rr]) => Math.hypot(lon - a, lat - b) < rr)) continue;
     trees.push({ asset: 'tree_beech_' + pick('abc'), kind: 'broad', x: tx, y: y - .01, z: tz, a: rnd() * 6.28, s: KIT_SCALE.tree, leaf: autumnTurn(tx, tz, y, rnd()), belt: true });
@@ -454,7 +484,7 @@ function layVillages(all, seeds, villages) {
   for (let z = Z0, j = 0; z < Z1; z += .025, j++) for (let x = X0, i = 0; x < X1; x += .025, i++) {
     if (!near(i, j)) continue;
     const r = streamAt('village-fill', x, z), fx = x + r() * .025, fz = z + r() * .025; if (areaAt(fx, fz)) fill.push([fx, fz]); }
-  const { houses } = layPlots({ streets, lanes, roads: through, fill, fabricAt, pickType: pickVillageType, footprint: villageFootprint, fits: villageFits, rand: rngFor,
+  const { houses } = layPlots({ streets, lanes, roads: through, fill, smallStores: ART.model, fabricAt, pickType: pickVillageType, footprint: villageFootprint, fits: villageFits, rand: rngFor,
     yardOk: (x, z) => !inField(x, z) && !nearRiver(x, z, .004) && luAt(x, z) !== LU.WATER && land(x, z) });
   // a plot keeps only the houses that are drawn (the railway may take one: besideRail)
   const byPlot = new Map(); why.laid = houses.length;
@@ -465,6 +495,8 @@ function layVillages(all, seeds, villages) {
   const fronted = new Set(VILLAGE_PLAN.plots.map(p => p.street)); VILLAGE_PLAN.roads.push(...through.filter(r => fronted.has('road:' + r.id)));
   // (a village's middle for its shrine, bamboo and hasa-gi stays its land-use node, as before: buildSettlements)
   VILLAGE_PLAN.lanes.push(...farmTracks(streets), ...approaches(streets));
+  // (no lane across a rebuilt place's yard: six ran through them, one over Takada's moat, 12-12)
+  { const kept = VILLAGE_PLAN.lanes.filter(l => !l.points.some(p => inFineYard(p.x, p.z))); VILLAGE_PLAN.lanes.length = 0; VILLAGE_PLAN.lanes.push(...kept); }
   addLanes(VILLAGE_PLAN.lanes, { houses: VILLAGE_PLAN.houses });
 }
 // which village house a yard tree at (x, z) belongs to (the nearest within its plot's reach), and how far the nearest
@@ -479,7 +511,7 @@ function villageYardContext(all) {
       for (const h of cells.get(i + ',' + j) || []) { const d = Math.hypot(h.x - x, h.z - z); if (d < .14 && (!best || d < best.d)) best = { d, h }; }
     if (!best) return null;
     const f = HOUSE_FOOTPRINTS[best.h.type], hit = lanes.nearest(x, z, .05);
-    return { house: { x: best.h.x, z: best.h.z, type: best.h.type, height: f.height * (best.h.s || 1) * (best.h.sy || 1) * pilotScale(x, z, 'house') }, fabric: best.h.fabric || 'city', lane: hit ? hit.d : 1 };
+    return { house: { x: best.h.x, z: best.h.z, type: best.h.type, height: f.height * (best.h.s || 1) * (best.h.sy || 1) * pilotScale(x, z, 'house'), metre: .01 * (best.h.s || 1) * pilotScale(x, z, 'house') }, fabric: best.h.fabric || 'city', lane: hit ? hit.d : 1 };
   };
 }
 const P_CHANNEL = .009; // (a lane's channel beside it: village-props.js)
@@ -633,17 +665,120 @@ function buildSettlements() {
     all.push(it); rememberPlaced(it); fillers++;
   }
   console.info('settlements: fillers', fillers);
-  const townHouses = all.filter(it => (it.filler || !cityReplaces(it.x, it.z)) && !(FURUMACHI_ON && inFurumachi(it.x, it.z, .03))), shown = townHouses.concat(city);
+  const townHouses = all.filter(it => it.filler || !cityReplaces(it.x, it.z)), shown = townHouses.concat(city);
   const shownYard = yard.filter(it => !cityReplaces(it.x, it.z));
   restoreHouseVariety(townHouses, shown, shownYard);
+  if (ART.model) {
+    for (const h of shown) treeGround.house(h, pilotScale(h.x,h.z,'house'));
+    for (const lane of VILLAGE_PLAN.lanes) treeGround.path(lane.points, lane.half + P_CHANNEL);
+  }
   setYardContext(villageYardContext(shown));
   drawHouses(shown, rnd); draw(shownYard, 1, 'lodfar'); draw(shownYard, 0, 'lodnear');
+  plantHomeWindbreaks();
   setYardContext(null);
-  buildVillageProps(VILLAGE_PLAN);
   const byType = {}; townHouses.forEach(h => { byType[h.type] = (byType[h.type] || 0) + 1; });
+  buildVillageProps(VILLAGE_PLAN);
   console.info('settlements: village plan', VILLAGE_PLAN.lanes.length, 'lanes,', VILLAGE_PLAN.plots.length, 'plots,', JSON.stringify(VILLAGE_PLAN.fabric));
   console.info('settlements:', infill, 'infill,', blocks.length, 'towns,', villages.length, 'villages,', houses.length, 'farms,', all.length, 'houses,', yard.length, 'yard trees, models:', JSON.stringify(byType));
   return { blocks: blocks.filter(it => !cityReplaces(it.x, it.z)), villages: villages.filter(it => !cityReplaces(it.x, it.z)), houses }; // the city supplies its own streets; no extra generic hamlet/harbour on top
+}
+
+// ---------- the hamlets' windbreaks, hasa-gi rows and rice racks (B3, 12-09) ----------
+// After niigata-art-lab scene-desc/DESIGN.md (「二」「四」「五」「七」) and japan-community/DESIGN-PARTS.md:
+//   · 屋敷林: a farm compound's row of cedars is mountain.js's (plantVillageGroves, 12–18 m since B3); a hamlet's other
+//     houses get two to four at their plot's north-west corner, half of them (west and back: the winter wind is from the
+//     north-west — the design's choice, 估), none in a town street's plot
+//   · はさ木: a row along one edge of some paddies by the hamlets, on the levee just outside the paddy, a tree every
+//     2.5 m (2–3 m), every tree of a row leaning the same way; in autumn half the rows carry one stretch of 5–10 bays of
+//     rice (the design: one or two stretches a block)
+//   · 稲架: some other paddies by the hamlets get a free-standing bamboo rack of 4–8 bays on a levee, autumn only
+// The rates are 估: the design says only "in some hamlets", japan-look/README.md that the rows remain in a few.
+export const HASA = Object.freeze({ rows: .3, perHamlet: 2, racks: .08, rice: .5, spacing: 2.5, metre: .0075, tone: .25, windbreak: .5 });
+const PLOT_TOP = .009; // (houses.js: a plot's top above its house's base)
+function insideHouse(h, x, z, pad) {
+  const f = HOUSE_FOOTPRINTS[h.type]; if (!f) return Math.hypot(h.x - x, h.z - z) < .03 + pad;
+  const k = (h.s || 1) * pilotScale(h.x, h.z, 'house'), ux = x - h.x, uz = z - h.z, c = Math.cos(h.a ?? 0), s = Math.sin(h.a ?? 0);
+  return Math.abs(ux * c - uz * s) < f.halfWidth * k + pad && Math.abs(ux * s + uz * c) < f.halfDepth * k + pad;
+}
+function plantHomeWindbreaks() {
+  let n = 0;
+  for (const plot of VILLAGE_PLAN.plots) {
+    const main = plot.houses?.find(h => h.role === 'main'), poly = plot.poly;
+    if (!main || !poly || main.type === 'farm' || plot.fabric === 'town' || plot.yard === 'back' || !HOUSE_FOOTPRINTS[main.type]) continue;
+    const r = rngFor('home-windbreak', main.x.toFixed(4), main.z.toFixed(4)); if (r() > HASA.windbreak) continue;
+    const k = (main.s || 1) * pilotScale(main.x, main.z, 'house'), metre = .01 * k, y = SURF + (main.y ?? heightAtXZ(main.x, main.z)) + PLOT_TOP * k;
+    // the plot's corner farthest to the north-west, and the two edges from it
+    let ci = 0; poly.forEach((p, i) => { if (p[0] + p[1] < poly[ci][0] + poly[ci][1]) ci = i; });
+    const c = poly[ci], want = 2 + Math.floor(r() * 3);
+    for (let t = 0; t < want; t++) {
+      const e = poly[(ci + (t % 2 ? 1 : 3)) % 4], along = (1.5 + 3 * Math.floor(t / 2) + r()) * metre, L = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1;
+      const cx = poly.reduce((a, p) => a + p[0], 0) / 4, cz = poly.reduce((a, p) => a + p[1], 0) / 4, ix = cx - c[0], iz = cz - c[1], il = Math.hypot(ix, iz) || 1;
+      const x = c[0] + (e[0] - c[0]) / L * along + ix / il * 1.5 * metre, z = c[1] + (e[1] - c[1]) / L * along + iz / il * 1.5 * metre;
+      if (plot.houses.some(h => insideHouse(h, x, z, 1.2 * metre))) continue;
+      const before = yardTree(x, y, z, metre * (12 + 6 * r()), 'cedar', 'windbreak'); if (before) n++;
+    }
+  }
+  console.info('settlements: home windbreak cedars asked', n);
+}
+function hasaForms() {
+  if (KIT.scene_hasagi_a) return;
+  [...'abc'].forEach(v => {
+    const fine = hasagiTree(LOOK, rngFor('hasagi-form', v), true, HASA.tone), plain = hasagiTree(LOOK, rngFor('hasagi-form', v), false, HASA.tone);
+    const leaf = geo => ({ name: 'leaf', geo, soft: true, leafPalette: LOOK.colors.hasagi });
+    KIT['scene_hasagi_' + v] = { lod0: [{ name: 'wood', geo: fine.wood }, leaf(fine.leaf)], lod1: [{ name: 'wood', geo: plain.wood }, leaf(plain.leaf)], size: [4.5, fine.height, 3] };
+  });
+  KIT.scene_hasarice = { lod0: [{ name: 'wood', geo: riceBay(LOOK, rngFor('hasa-rice'), true, HASA.spacing), autumn: true }], lod1: [{ name: 'wood', geo: riceBay(LOOK, rngFor('hasa-rice'), false, HASA.spacing), autumn: true }], size: [2.5, 4, .7] };
+  const rf = riceRack(LOOK, rngFor('rice-rack'), true), rp = riceRack(LOOK, rngFor('rice-rack'), false);
+  KIT.scene_hasarack = { lod0: [{ name: 'wood', geo: rf.pole, autumn: true }, { name: 'wood', geo: rf.rice, autumn: true }], lod1: [{ name: 'wood', geo: rp.pole, autumn: true }, { name: 'wood', geo: rp.rice, autumn: true }], size: [2.5, 1.9, 1] };
+}
+export const HASA_COUNTS = { rows: 0, trees: 0, rice: 0, racks: 0 }, HASA_SITES = []; // (where each row and rack starts: for review tools)
+// Working rice racks and bamboo are special agricultural assets, not forest
+// billboards. Their bases still obey every reservation used by the ordinary woods.
+export const farmRoots = [];
+function safeFarmRoot(x,z) {
+  if(!ART.model)return true;
+  const use=luAt(x,z), coast=shoreAt(x,z);
+  return ![LU.WATER,LU.BEACH,LU.ROAD,LU.RAIL].includes(use) && onLand(lonOf(x),latOf(z)) &&
+    (!coast || coast.d<-.09 && (coast.d<=-.36 || use===LU.FOREST || coast.pine>0)) &&
+    !waterNear(x,z,.01) && !nearRiver(x,z,.01) && forestRoadClear(x,z,.005) && !treeGround.conflict(x,z);
+}
+function hasaRows() {
+  hasaForms();
+  const out = [], M = HASA.metre, cells = new Set(), C = .25, perCell = new Map();
+  for (const h of VILLAGE_PLAN.houses) if (h.fabric !== 'town') cells.add(Math.floor(h.x / C) + ',' + Math.floor(h.z / C));
+  const byHamlet = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (cells.has((i + a) + ',' + (j + b))) return true; return false; };
+  const ok = (x, z) => land(x, z) && !shoreBand(x, z) && offSpot(x, z) && !spotPropBlocked(x,z,HASA.metre*2.8,'稻架／はさ木') && !nearRail(x, z) && !nearRiver(x, z, .012) && !onTransport(x, z) && !cleared(x, z, .02) && luAt(x, z) !== LU.WATER && luAt(x, z) !== LU.BUILT && !isUnderRidge(x, z);
+  for (const p of PARCELS) {
+    if (p.fill || luAt(p.x, p.z) !== LU.PADDY || !byHamlet(p.x, p.z)) continue; // (rice is hung by paddies, not by the vegetable fields)
+    const r = rngFor('hasagi-row', p.x.toFixed(4), p.z.toFixed(4)), roll = r(), Mp = M * pilotScale(p.x, p.z, 'house'); // (distances: a metre as the houses here are drawn)
+    if (roll >= HASA.rows + HASA.racks) continue;
+    const e = Math.floor(r() * 4), a0 = p.q[e], b0 = p.q[(e + 1) % 4], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]); if (L < 12 * Mp) continue;
+    const tx = (b0[0] - a0[0]) / L, tz = (b0[1] - a0[1]) / L, mx = (a0[0] + b0[0]) / 2 - p.x, mz = (a0[1] + b0[1]) / 2 - p.z, out1 = (tz * mx - tx * mz) > 0 ? 1 : -1;
+    const nx = tz * out1, nz = -tx * out1, turn = Math.atan2(-tz, tx);
+    const cell = Math.floor(p.x / .5) + ',' + Math.floor(p.z / .5);
+    if (roll < HASA.rows && (perCell.get(cell) || 0) < HASA.perHamlet) { // a row on the levee, .8 m outside the paddy (two at most to a hamlet's stretch of paddies, .5 across)
+      perCell.set(cell, (perCell.get(cell) || 0) + 1);
+      const n = Math.min(60, Math.floor((L - 3 * Mp) / (HASA.spacing * Mp))), flip = r() < .5, v = 'abc'[Math.floor(r() * 3)], at = [];
+      for (let i = 0; i < n; i++) {
+        const s = 1.5 * Mp + i * HASA.spacing * Mp + (r() - .5) * .3 * Mp, x = a0[0] + tx * s + nx * .8 * Mp, z = a0[1] + tz * s + nz * .8 * Mp, w = 'abc'[(i + 'abc'.indexOf(v) + Math.floor(r() * 2)) % 3];
+        if (!ok(x, z) || !safeFarmRoot(x,z)) { at.push(null); continue; }
+        if(ART.model)farmRoots.push([x,z,'hasa']);
+        const it = { asset: 'scene_hasagi_' + w, x, y: heightAtXZ(x, z) - .0004, z, a: turn + (flip ? Math.PI : 0) + (r() - .5) * .3, s: M * (.92 + .16 * r()) };
+        out.push(it); at.push(it); HASA_COUNTS.trees++;
+      }
+      HASA_COUNTS.rows++; if (at.find(Boolean)) HASA_SITES.push({ kind: 'row', x: at.find(Boolean).x, z: at.find(Boolean).z, rice: false });
+      if (r() < HASA.rice && n >= 8) { const bays = 5 + Math.floor(r() * 6), from = Math.floor(r() * Math.max(1, n - bays));
+        for (let i = from; i < Math.min(n - 1, from + bays); i++) { const t = at[i]; if (!t || !at[i + 1]) continue;
+          out.push({ asset: 'scene_hasarice', x: t.x, y: t.y, z: t.z, a: turn, s: M }); HASA_COUNTS.rice++; if (HASA_SITES.at(-1)) HASA_SITES.at(-1).rice = true; } }
+    } else if (roll >= HASA.rows) { // a rack on the paddy's levee, 1.5 m outside it (inside, the standing rice hid it)
+      const bays = 4 + Math.floor(r() * 5), from = 3 * Mp + r() * Math.max(0, L - (bays * 2.5 + 6) * Mp);
+      for (let i = 0; i < bays; i++) { const s = from + i * 2.5 * Mp, x = a0[0] + tx * s + nx * 1.5 * Mp, z = a0[1] + tz * s + nz * 1.5 * Mp;
+        if (!ok(x, z)) continue; out.push({ asset: 'scene_hasarack', x, y: heightAtXZ(x, z), z, a: turn, s: M }); HASA_COUNTS.racks++; }
+      if (bays) HASA_SITES.push({ kind: 'rack', x: a0[0] + tx * from + nx * 1.5 * Mp, z: a0[1] + tz * from + nz * 1.5 * Mp, rice: true });
+    }
+  }
+  console.info('settlements: hasa-gi', JSON.stringify(HASA_COUNTS));
+  return out;
 }
 
 // ---------- what the town layer adds around them ----------
@@ -665,17 +800,14 @@ function buildSurroundings({ blocks, villages }) {
     if (rnd() > .35) return;
     for (let i = 0; i < 3; i++) {
       const a = rnd() * 6.28, x = v0.x + Math.sin(a) * .36, z = v0.z + Math.cos(a) * .36;
-      if (room(x, z, .03) && free(x, z, .1) && !inField(x, z)) extra.push(Object.assign(settle(x, z, 'tree_bamboo_' + pick('abc'), .03, rnd() * 6.28), { s: KIT_SCALE.tree * .8 }));
+      if (room(x, z, .03) && free(x, z, .1) && !inField(x, z) && safeFarmRoot(x,z)) {
+        if(ART.model)farmRoots.push([x,z,'bamboo']);
+        extra.push(Object.assign(settle(x, z, 'tree_bamboo_' + pick('abc'), .03, rnd() * 6.28), { s: KIT_SCALE.tree * .8 }));
+      }
     }
   });
-  // hasa-gi rows along the paddies near villages, running the same way as the paddies
-  PARCELS.forEach(p => {
-    rnd = streamAt('paddy-hasa', p.x, p.z);
-    if (p.fill || rnd() > .14 || !villages.some(v0 => Math.hypot(v0.x - p.x, v0.z - p.z) < .7)) return; // a few, by the villages (not on the small paddies at their edge, fields.js)
-    const [a0, b0] = p.turn ? [p.q[0], p.q[3]] : [p.q[0], p.q[1]], dx = b0[0] - a0[0], dz = b0[1] - a0[1];
-    const x = (a0[0] + b0[0]) / 2, z = (a0[1] + b0[1]) / 2;
-    if (room(x, z, .03) && !cleared(x, z, .25)) extra.push(settle(x, z, 'scene_hasa_a', .03, Math.atan2(dx, dz) + Math.PI / 2)); // a row is about .45 long
-  });
+  // hasa-gi rows はさ木 along the paddies' edges by the hamlets, and rice racks in some paddies (autumn): hasaRows below
+  const rows = hasaRows();
   // fishing harbours where a town meets the sea, facing it
   const harbours = [];
   [...blocks, ...villages].forEach(t => {
@@ -687,19 +819,23 @@ function buildSurroundings({ blocks, villages }) {
       if (ground(t.x + dx * .45, t.z + dz * .45)) continue;
       let r = .2; while (r < .45 && ground(t.x + dx * r, t.z + dz * r)) r += .03; // the shore
       const x = t.x + dx * (r - .08), z = t.z + dz * (r - .08);
-      if (!room(x, z, .2) || nearSpot(x, z, .3)) continue;
+      // (a rebuilt place, sight-fine.js, by its real footprint, crowns and all, not the circle round its longest side: once
+      // Myosenji was drawn 1.4 times larger that circle took Sawata's harbour, which stood well clear of it, 12-13)
+      if (!room(x, z, .2) || nearSpot(x, z, .3, s => s.fine) || spotPropBlocked(x, z, .2 + SPOT_PROP_MARGIN)) continue;
       harbours.push(settle(x, z, 'scene_harbor_a', .2, a)); return;
     }
   });
   const leaf = it => it.asset.startsWith('tree_bamboo') ? broadMats[2].color : undefined;
-  draw([...extra, ...harbours], 1, 'lodfar', leaf); draw([...extra, ...harbours], 0, 'lodnear', leaf);
-  return extra.length + harbours.length;
+  const around = [...extra, ...harbours, ...rows].filter(it => !spotPropBlocked(it.x,it.z,it.s*(KIT[it.asset]?.size?.[0] || 2)/2,'村落零件'));
+  draw(around, 1, 'lodfar', leaf); draw(around, 0, 'lodnear', leaf);
+  return extra.length + harbours.length + rows.length;
 }
 
 export function buildSettle() {
-  spotDisks = SPOTS.map(spotDisk);
+  setHouseMark(houseMark);
+  spotDisks = SPOTS.map(spotDisk); fineBoxes = SPOTS.filter(s => s.fine && s.model).map(fineBox);
   try {
-    const trees = buildWoods(), s = buildSettlements(), around = buildSurroundings(s);
+    const trees = ART.model ? 0 : buildWoods(), s = buildSettlements(), around = buildSurroundings(s);
     return { trees, blocks: s.blocks.length, villages: s.villages.length, houses: s.houses.length, around };
-  } finally { spotDisks = null; }
+  } finally { spotDisks = null; fineBoxes = null; }
 }

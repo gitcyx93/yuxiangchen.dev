@@ -7,7 +7,8 @@ export function rotateShadowDisk(chunk) {
   const end = chunk.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', start);
   if (start < 0 || end < 0) throw new Error('Unrecognized PCF shader chunk');
   let pcf = chunk.slice(start, end);
-  const original = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
+  const stable = 'float phi = 0.0;';
+  const original = pcf.includes(stable) ? stable : 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
   if (!pcf.includes(original)) throw new Error('Unrecognized PCF rotation');
   pcf = pcf.replace('float shadow = 1.0;', 'if ( shadowIntensity == 0.0 ) return 1.0;\n\t\t\tfloat shadow = 1.0;');
   pcf = pcf.replace(original, `${original}\n\t\t\t\tfloat diskCos = cos( phi ), diskSin = sin( phi );\n\t\t\t\tmat2 diskRotation = mat2( diskCos, diskSin, -diskSin, diskCos );`);

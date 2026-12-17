@@ -7,8 +7,10 @@
 //     themselves; the dark part shows faintly at night (earthshine) and not at all by day; its seas; its halo
 // Hills in front hide them; the haze does not touch them.
 import * as THREE from 'three';
+import { createSkyDomeNodeMaterial, createSkyBackdropNodeMaterial } from './sky-nodes.js';
 
-export function createSkyDome() {
+// nodes:false keeps the original shader available for visual migration checks.
+export function createSkyDome({ nodes = true } = {}) {
   const uniforms = {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColour: { value: new THREE.Color(1, .95, .8) },
     uSunGlow: { value: new THREE.Color(1, .8, .5) }, uSun: { value: 1 }, uSunSize: { value: .02 },
@@ -16,7 +18,7 @@ export function createSkyDome() {
     uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonLight: { value: new THREE.Vector3(0, 0, 1) },
     uMoon: { value: 0 }, uMoonSize: { value: .018 }, uEarthshine: { value: 0 }, uMoonHalo: { value: 0 },
   };
-  const material = new THREE.ShaderMaterial({
+  const material = nodes ? createSkyDomeNodeMaterial(uniforms) : new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, // colour already times alpha
     vertexShader: `varying vec3 vDir;
@@ -90,8 +92,8 @@ export function skyBackdropUniforms() {
     uAmount: { value: 0 }, uClouds: { value: 1 }
   };
 }
-export function createSkyBackdrop(uniforms) {
-  const material = new THREE.ShaderMaterial({
+export function createSkyBackdrop(uniforms, { nodes = true } = {}) {
+  const material = nodes ? createSkyBackdropNodeMaterial(uniforms) : new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `varying vec3 vDir;

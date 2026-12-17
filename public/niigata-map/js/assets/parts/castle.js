@@ -168,9 +168,30 @@ export function tileRoof(S, P, r, C, { a, b, o, y, a2, b2, rise, lift = .7, thic
   return { surf, top };
 }
 
+// 入母屋 (hip-and-gable), the great roof of a landlord's house, a temple's hall, an inn or a gate: a hipped skirt of tile
+// round the eaves (tileRoof) and a gable roof over the middle, its two triangular ends (妻) closed in white plaster or in
+// boards with a bargeboard and a hanging ornament (懸魚). Over a body ±a × ±b, the skirt's eave at y reaching o past the
+// wall. pitch: the skirt's rise as a share of its run (.5 a house's; a temple's is steeper); upper: the gable roof's
+// rise over its half-width (1 a house's); lift: the corners' upturn (.2 a house, about .6 a temple); gableEnd: the
+// ends' colour (plaster by default; boards for a temple: C.woodPale); pendant: a gilt or wooden ornament under the apex.
+// The shares are [est] after photographs of Japanese roofs; with the defaults it is house-tiled's own roof, as it was.
+// Returns { top } (the ridge's height).
+export function irimoyaRoof(S, P, r, C, { a, b, y, o = 1.1, pitch = .5, upper = 1, lift = .2, upperLift = .12, thick = .3, upperThick = .22, color = null, gableEnd = null, pendant = null, wall = true, fascia = null } = {}) {
+  const skirt = (b + o) * .5, rise1 = skirt * pitch, a2 = a * .8, b2 = b * .5;
+  tileRoof(S, P, r, C, { a, b, o, y, a2, b2, rise: rise1, wall: wall ? [a, b] : null, lift, thick, color: color || C.tile, fascia });
+  const top = tileRoof(S, P, r, C, { a: a2 - .4, b: b2 - .1, o: .5, y: y + rise1 - .1, a2: a2 - .2, b2: 0, rise: b2 * upper, lift: upperLift, thick: upperThick, ridge: true, color: color || C.tile, fascia });
+  const end = gableEnd || C.plasterWhite;
+  for (const e of [-1, 1]) { const x = e * (a2 - .4), n = new THREE.Vector3(e, 0, 0), tri = [new THREE.Vector3(x, y + rise1, -b2 + .15), new THREE.Vector3(x, y + rise1, b2 - .15), new THREE.Vector3(x, top.top - .1, 0)];
+    for (const q of e > 0 ? [tri[0], tri[2], tri[1]] : tri) S.put(q, n, tone(end, .95));
+    if (gableEnd) for (let k = 1; k < 5; k++) { const yy = y + rise1 + (top.top - y - rise1) * k / 5, half = (b2 - .15) * (1 - k / 5); P.box(new THREE.Matrix4().setPosition(x + e * .03, yy, 0), .05, .06, 2 * half, tone(end, .7)); } // (boards: their joints)
+    if (pendant) P.box(new THREE.Matrix4().setPosition(x + e * .12, top.top - (top.top - y - rise1) * .3, 0), .08, (top.top - y - rise1) * .3, .5, pendant); }
+  return top;
+}
+
 // A gable on a roof's slope (千鳥破風): a small gable roof standing out of the skirt at side `side`, centred at u0, its
 // triangular face of white plaster turned outward with a dark ornament (懸魚) under its apex.
-export function gable(S, P, r, C, surf, side, u0, half, gh, { t0 = .05, ov = .45 } = {}) {
+export function gable(S, P, r, C, surf, side, u0, half, gh, { t0 = .05, ov = .45, color = null } = {}) {
+  const tile = color || C.tileRed; // (as tileRoof's)
   const base = surf(side, u0, t0), inward = new THREE.Vector3().subVectors(surf(side, u0, t0 + .3), base).setY(0).normalize(), outward = inward.clone().negate();
   const along = new THREE.Vector3().subVectors(surf(side, u0 + 1, t0), surf(side, u0 - 1, t0)).setY(0).normalize();
   const apex = base.clone().setY(base.y + gh), L = base.clone().addScaledVector(along, -half), R = base.clone().addScaledVector(along, half);
@@ -179,7 +200,7 @@ export function gable(S, P, r, C, surf, side, u0, half, gh, { t0 = .05, ov = .45
   for (const p of [L, R, apex]) S.put(p, f, white);
   // how far the gable's ridge runs back before it meets the skirt
   let tb = t0; for (; tb < 1; tb += .02) if (surf(side, u0, tb).y >= apex.y) break;
-  const back = surf(side, u0, Math.min(1, tb)).setY(apex.y), rake = tone(C.tileRed, .55);
+  const back = surf(side, u0, Math.min(1, tb)).setY(apex.y), rake = tone(tile, .55);
   for (const e of [-1, 1]) {
     const eaveF = base.clone().addScaledVector(along, e * (half + ov)).addScaledVector(outward, ov).setY(base.y - .15);
     const eaveB = surf(side, u0 + e * (half + ov) * .6, Math.min(1, tb * .7 + t0 * .3)).add(new THREE.Vector3(0, .1, 0));
@@ -187,10 +208,10 @@ export function gable(S, P, r, C, surf, side, u0, half, gh, { t0 = .05, ov = .45
     const n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[3], q[0])).normalize(); if (n.y < 0) n.negate();
     for (const k of [0, 1, 2, 0, 2, 3]) S.put(q[k], n, rake);
     for (let i = 0; i < 7; i++) { const s = (i + .5) / 7, top = new THREE.Vector3().lerpVectors(apexF, back, s), foot = new THREE.Vector3().lerpVectors(eaveF, eaveB, s);
-      beam(P, top, foot, along, .15, .1, tone(C.tileRed, .85 + .3 * r()), .07, n); }
+      beam(P, top, foot, along, .15, .1, tone(tile, .85 + .3 * r()), .07, n); }
     beam(P, apexF, eaveF, outward, .2, .32, tone(C.plasterWhite, .92), -.02, null); // the bargeboard, plastered (破風板)
   }
-  beam(P, apex.clone().addScaledVector(outward, ov + .1), back, along, .34, .3, tone(C.tileRed, .8), .18, UP);
+  beam(P, apex.clone().addScaledVector(outward, ov + .1), back, along, .34, .3, tone(tile, .8), .18, UP);
   P.box(new THREE.Matrix4().lookAt(new THREE.Vector3(), outward, UP).setPosition(apex.x + outward.x * .05, apex.y - gh * .32, apex.z + outward.z * .05), .55, .7, .08, tone(C.wood, 1.4)); // the hanging ornament
 }
 

@@ -37,6 +37,14 @@ const DEFINITIONS = [
   // Yasuragi-bank reach, upstream of Bandai Bridge. This remains readable at the
   // city's reachable 6/9-unit distances, where the old upstream label was absent.
   river('shinano-niigata', 'river:shinano', SHINANO, [1200, 820], [[1188, 829], [1205, 812]], 52),
+  // The wide reach above Sekiya, south-west of the centre: where the name goes when the city's landmarks stand over
+  // the Yasuragi reach (labels.js: a river's name keeps to water that can be seen; 12-11, it lay on the station's roof).
+  river('shinano-sekiya', 'river:shinano', SHINANO, [1181, 832], [[1172, 842], [1190, 826]], 11),
+  // From zoom 11 outward that reach is among the city's blocks and the name was lost in them: the reach above the
+  // city, running north between rice fields on both banks, carries it instead.
+  // (12-12: its `along` runs the whole straight reach, rows 868–908 of the source, so a name blocked by a flag on the bank
+  // — 新潟故乡村 at zoom 22 — can slide along the water to a clear place: labels.js RIVER_SLIDE)
+  { ...river('shinano-fields', 'river:shinano', SHINANO, [1178, 884], [[1176, 908], [1178, 868]], 52), minDistance: 11 },
   // The broader river north of Nagaoka supplies the regional/whole-prefecture name.
   river('shinano-nagaoka', 'river:shinano', SHINANO, [1019, 1250], [[1020, 1272], [1025, 1222]], 85),
   river('agano-lower', 'river:agano', AGANO, [1280, 831], [[1288, 855], [1275, 806]], 85),
@@ -83,13 +91,16 @@ export function geoLabelPose(label, project, { distance, width, height, textWidt
     || !(width > 0) || !(height > 0)) return null;
   const p = project(label.anchor);
   if (!projected(p)) return null;
-  let angle = 0;
+  let angle = 0, reach = null;
   if (label.along) {
     const [a, b] = label.along.map(project);
     // Near a view edge the tangent may clip or foreshorten. Keep the name at its
     // real river point in horizontal type, rather than dropping all city context.
     if (projected(a) && projected(b) && Math.hypot(b.x - a.x, b.y - a.y) >= 10) {
       angle = Math.atan2(b.y - a.y, b.x - a.x);
+      // how far the water runs each way from the anchor along the screen, px (a name may slide along it: labels.js)
+      const ux = Math.cos(angle), uy = Math.sin(angle), along = q => (q.x - p.x) * ux + (q.y - p.y) * uy;
+      reach = [ux, uy, Math.min(along(a), along(b)), Math.max(along(a), along(b))];
       if (angle > Math.PI / 2) angle -= Math.PI;
       if (angle < -Math.PI / 2) angle += Math.PI;
     }
@@ -102,7 +113,7 @@ export function geoLabelPose(label, project, { distance, width, height, textWidt
   if (p.x - boxWidth / 2 < margin || p.x + boxWidth / 2 > width - margin
     || p.y - boxHeight / 2 < margin || p.y + boxHeight / 2 > height - margin) return null;
   return {
-    x: p.x, y: p.y, angle, width: boxWidth, height: boxHeight,
+    x: p.x, y: p.y, angle, width: boxWidth, height: boxHeight, reach,
     groupKey: label.groupKey,
     rank: ((p.x - width / 2) / width) ** 2 + ((p.y - height / 2) / height) ** 2
   };

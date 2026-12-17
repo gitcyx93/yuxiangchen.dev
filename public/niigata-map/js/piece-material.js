@@ -12,6 +12,7 @@
 // The rest: the study's metre-true bevel and grain (app/pilots/piecewise/pieces.js), snow that lies in winter (the
 // map's ROOF_SNOW and SNOW_LIES), paper and glass that light up at night (uLights), the close view's darker foot of
 // a wall (near-light.js, measured from the house's foot), and a hole under a place's model (show-law.js PLACE_HOLES).
+import { pieceNodes } from './piece-nodes.js';
 import * as THREE from 'three';
 import { PIECE_KINDS, roofTileNormalSamples, tileProfile, TILE } from './piece-kit.js';
 import { NEAR_SCENE_GLSL } from './near-scenes.js';
@@ -108,6 +109,7 @@ export function pieceMaterial(kind, U, { snowFull = .7, foot = { reach: .016, da
   if (spec.proxy) { m.colorWrite = false; m.depthWrite = false; }
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
+    pieceNodes(sh,{snowFull,cpuSelected,foot,noGrain,spec,holes});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${vertexHead(holes)}
 varying vec3 vPw; varying vec3 vPwG; varying vec4 vPwP; varying vec3 vPwM; varying float vNearUp; varying vec2 vPwUv; varying vec3 vPwT; varying vec3 vPwL; varying vec3 vPwWo;`)
@@ -172,6 +174,7 @@ export function pieceDepthMaterial(kind, U, { snowFull = .7, cpuSelected = false
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
+    pieceNodes(sh,{snowFull,cpuSelected,holes});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + vertexHead(holes))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertexBody(holes, snowFull, cpuSelected));
     if (!cpuSelected) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPwWin;').replace('void main() {', 'void main() {' + DITHER);

@@ -7,6 +7,8 @@
 // No scene or DOM state.
 import * as THREE from 'three';
 import { rng, vary, mix, wallFrame, slopeFrame, V, TILE, STONES, ROLE, PieceRecorder } from './piece-kit.js';
+import { LOOK } from './assets/core/look.js';
+const DESIGN = LOOK.albedo.house, hexOf = lin => '#' + new THREE.Color().setRGB(...lin).getHexString();
 
 export const G = .9; // the plot's top (near-models.js G)
 const MID_MODULE = 1.35; // the middle form's tile and board module, over the true one
@@ -14,7 +16,8 @@ export const PAL = {
   cedar: '#8f6c4c', cedarGrey: '#77706a', timber: '#4f3b2b', timberDark: '#3b2d21', pale: '#b99668', eaveShade: '#2b241e',
   plaster: '#e6dcc8', kuraWhite: '#ebe7dc', paper: '#efe6cf', tile: '#5d6268', tileLight: '#70767c', tileDark: '#474b51',
   stone: '#9a9488', stoneMoss: '#6f7558', dark: '#17120f', glass: '#4f6266', sash: '#6f6a62', concrete: '#a8a294', noren: '#2f4a7a',
-  alu: '#b4b7b8', aluDark: '#6d6f70', door: '#4a3a2e'
+  alu: '#b4b7b8', aluDark: '#6d6f70', door: '#4a3a2e',
+  skyGlass: hexOf(DESIGN.glassSky), glassFrame: hexOf(DESIGN.glassFrame) // the engawa's glass doors: sky in a brown aluminium frame (DESIGN.md, b2-house)
 };
 // what a role's colour is measured against: a house's own colour divided by this multiplies the piece's recorded tone
 export const ROLE_REF = { [ROLE.wall]: PAL.plaster, [ROLE.boards]: PAL.cedar, [ROLE.roof]: PAL.tile, [ROLE.timber]: PAL.timber };
@@ -318,6 +321,21 @@ function genkan(P, f, xa, xb, y1, r) { // 格子戸: a glazed lattice door pair
   };
   leaf(xa + lw / 2, 0.03); leaf(xb - lw / 2, -0.01);
 }
+// ガラス戸 (12-09, b2-house): where the old house had paper screens on its veranda side, today's has aluminium glass
+// doors (japan-look/README.md 1: every engawa seen was glazed, none paper): two or four leaves, a thin brown frame,
+// one cross bar, panes that show the sky. Laid where a form asks for 'shoji'.
+function glassDoors(P, f, xa, xb, y1, r) {
+  const w = xb - xa, n = w > 1.5 ? 4 : 2, lw = w / n + 0.012, lh = y1 - 0.05, c = () => vary(PAL.glassFrame, r, 0.03);
+  P.put('dark', f, [(xa + xb) / 2, y1 / 2, -0.07], [w, y1, 0.02], PAL.dark, null, near());
+  P.put('flashing', f, [(xa + xb) / 2, 0.02, 0.02], [w, 0.04, 0.12], vary(PAL.glassFrame, r, 0.03), null, near());
+  for (let i = 0; i < n; i++) { const xc = xa + (i + .5) * w / n, z = i % 2 ? -0.01 : 0.024;
+    for (const s of [-1, 1]) P.put('flashing', f, [xc + s * (lw / 2 - 0.02), 0.04 + lh / 2, z], [0.04, lh, 0.035], c(), null, near());
+    for (const [y, h] of [[0.07, 0.07], [lh * .42, 0.03], [lh + 0.02, 0.04]]) P.put('flashing', f, [xc, y, z], [lw - 0.06, h, 0.032], c(), null, near());
+    P.put('glass', f, [xc, 0.07 + lh / 2, z - 0.008], [lw - 0.06, lh - 0.1, 0.008], vary(PAL.skyGlass, r, 0.025), null, near()); }
+  // (the middle distance: the frame as one panel, the panes in front of it: the same band, a few boxes)
+  P.put('flashing', f, [(xa + xb) / 2, 0.02 + lh / 2, 0.0], [w, lh + 0.04, 0.02], vary(PAL.glassFrame, r, 0.02), null, mid());
+  P.put('glass', f, [(xa + xb) / 2, 0.07 + lh / 2, 0.012], [w - 0.12, lh - 0.1, 0.01], vary(PAL.skyGlass, r, 0.02), null, mid());
+}
 function shoji(P, f, xa, xb, y1, r) { // 障子 behind an open veranda
   const w = xb - xa, lw = w / 2 + 0.015, lh = y1 - 0.05, c = () => vary(PAL.pale, r, 0.05);
   P.put('dark', f, [(xa + xb) / 2, y1 / 2, -0.07], [w, y1, 0.02], PAL.dark);
@@ -367,7 +385,9 @@ function fillBay(P, f, xa, xb, type, S, r) {
       P.put('timber', f, [xc, hy + 0.035, 0.015], [w, 0.07, 0.09], tc(), null, T_);
       plaster(hy + 0.07, h); break; }
     case 'window': { head(); const o = { x0: xc - Math.min(0.56, w / 2 - .2), x1: xc + Math.min(0.56, w / 2 - .2), y0: Math.min(0.98, top - .7), y1: Math.min(1.62, top - .08) };
-      layBoards(P, f, { x0: xa, x1: xb, y0: 0, y1: top }, [o], r); latticeWindow(P, f, o, r); break; }
+      // (b2-house: boards to the sill and plaster above, the design's light wall over deep wood; it was boards to the head)
+      layBoards(P, f, { x0: xa, x1: xb, y0: 0, y1: o.y0 - .06 }, [], r, { battens: false }); P.put('timber', f, [xc, o.y0 - .03, 0.015], [w, 0.06, 0.08], tc(), null, T_);
+      plaster(o.y0, top); latticeWindow(P, f, o, r); break; }
     case 'sash': case 'sashBoard': { // a glazed window in plaster (or boards) over a low board band
       const o = { x0: xc - Math.min(0.62, w / 2 - .22), x1: xc + Math.min(0.62, w / 2 - .22), y0: Math.min(0.9, h * .4), y1: Math.min(h - .35, 1.9) };
       if (type === 'sashBoard') layBoards(P, f, { x0: xa, x1: xb, y0: 0, y1: h }, [o], r);
@@ -382,7 +402,7 @@ function fillBay(P, f, xa, xb, type, S, r) {
     case 'door': head(); slidingDoor(P, f, xa, xb, top, r); break;
     case 'doorPlain': head(); slidingDoor(P, f, xa, xb, top, r, { canopy: false }); break;
     case 'genkan': head(); genkan(P, f, xa, xb, top, r); break;
-    case 'shoji': head(); shoji(P, f, xa, xb, top, r); break;
+    case 'shoji': head(); glassDoors(P, f, xa, xb, top, r); break; // (the paper screens are glass doors now: glassDoors)
     case 'koshi': head(); koshi(P, f, xa, xb, 0, top, r); break;
     case 'mushiko': { const o0 = h * .3, o1 = h * .78; plaster(0, o0); plaster(o1, h); mushiko(P, f, xa + .2, xb - .2, o0, o1, r);
       for (const [a, b] of [[xa, xa + .2], [xb - .2, xb]]) P.put('plaster', f, [(a + b) / 2, (o0 + o1) / 2, 0], [b - a + .01, o1 - o0, 0.05], vary(PAL.plaster, r, 0.025), null, W_); break; }
@@ -398,6 +418,19 @@ function fillBay(P, f, xa, xb, type, S, r) {
       P.put('glass', f, [xc + .36, dh * .55, 0.0], [.2, dh * .75, .01], vary(PAL.glass, r, .03));
       for (const s of [-1, 1]) P.put('flashing', f, [xc + s * .5, dh / 2, .02], [.05, dh, .07], PAL.alu);
       P.put('flashing', f, [xc, dh + .025, .02], [1.05, .05, .07], PAL.alu); break; }
+    // (12-09, b2-house) a garage's or a barn's steel cladding (波板) in the house's own wall colour, and its roller shutter
+    case 'sheet': { const n = Math.max(2, Math.round(w / 0.12)), bw = w / n;
+      for (let i = 0; i < n; i++) P.put('flashing', f, [xa + (i + .5) * bw, h / 2, 0.012 + (i % 2) * 0.012], [bw - 0.004, h, 0.016], vary(PAL.plaster, r, 0.015, 0.02), null, near(W_));
+      P.put('flashing', f, [xc, h / 2, 0.018], [w, h, 0.03], vary(PAL.plaster, r, 0.01), null, mid(W_)); break; }
+    case 'shutter': { const dh = Math.min(2.25, h - .2), sw = w - .3;
+      P.put('dark', f, [xc, dh / 2, -0.04], [sw, dh, .02], PAL.dark);
+      const rows = Math.round(dh / 0.09);
+      for (let j = 0; j < rows; j++) P.put('flashing', f, [xc, (j + .5) * dh / rows, 0.02 + (j % 2) * 0.006], [sw - .04, dh / rows - 0.008, 0.02], vary('#a9aca9', r, 0.02), null, near());
+      P.put('flashing', f, [xc, dh / 2, 0.025], [sw - .04, dh, 0.03], vary('#a9aca9', r, 0.01), null, mid());
+      P.put('flashing', f, [xc, dh + .12, 0.06], [sw + .1, .24, .14], vary(PAL.alu, r, .02));                 // the roll's box
+      for (const s of [-1, 1]) P.put('flashing', f, [xc + s * (sw / 2 + .03), dh / 2, 0.04], [.06, dh, .07], vary(PAL.alu, r, .02)); // its guides
+      for (const [a, b] of [[xa, xc - sw / 2 - .06], [xc + sw / 2 + .06, xb]]) if (b - a > .02) P.put('flashing', f, [(a + b) / 2, h / 2, 0.018], [b - a, h, 0.03], vary(PAL.plaster, r, 0.01), null, W_);
+      P.put('flashing', f, [xc, (dh + .24 + h) / 2, 0.018], [w, h - dh - .24, 0.03], vary(PAL.plaster, r, 0.01), null, W_); break; }
     case 'shop': { // a glazed shop front under a board fascia
       const tp = Math.min(2.25, h - .3); P.put('dark', f, [xc, tp / 2, -0.05], [w, tp, .02], PAL.dark);
       P.put('glass', f, [xc, tp / 2 + .2, -0.01], [w - .06, tp - .4, .01], vary(PAL.glass, r, .03));
@@ -611,6 +644,9 @@ function extra(P, fr, sides, e, S, r) {
     P.put('timber', f, [xa + len / 2, yb + 0.06, zp], [len + 0.1, 0.12, 0.1], tc(), null, T_);                                                       // 軒桁
     P.put('proxy', f, [xa + len / 2, yb, zp / 2], [len, 0.1, zp], '#000');
     if (e.type !== 'engawa') return;
+    // the veranda closed in glass doors between its posts (b2-house): the bright band along the ground floor
+    for (let i = 0; i < posts; i++) { const a = xa + 0.2 + i * (len - 0.4) / posts + 0.06, b = xa + 0.2 + (i + 1) * (len - 0.4) / posts - 0.06;
+      glassDoors(P, f.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, zp + 0.02)), a, b, yb - 0.06, r); }
     const fy = -0.06, rows = 8, bw = (zp - 0.16) / rows;
     for (const x of [xa + 0.2, xa + len - 0.2]) P.put('timber', f, [x, (fy - S.ys + S.ground) / 2, zp], [0.09, S.ys - S.ground - 0.14, 0.09], tc(), null, T_); // 束
     P.put('timber', f, [xa + len / 2, fy, zp - 0.04], [len - 0.1, 0.11, 0.07], tc(), null, T_);                                                      // 縁框

@@ -79,5 +79,6 @@ PALETTES.model = {
   water: { uSeaDeep: 0x2f7288, uSeaShallow: 0x6fb0aa, uLakeDeep: 0x437f78, uLakeShallow: 0x86b49e, uRiverDeep: 0x467684, uRiverShallow: 0x86b2ac }
 };
 // the same for the sea's own four colours (water-sea.js), deeper in toward grey: a model's sea is a quiet sheet
-export const modelSea = hex => mute(hex, .42, 1);
+// (keep: greens.js GREENS.sea.keep takes it further outside winter)
+export const modelSea = (hex, keep = .42) => mute(hex, keep, 1);
 

@@ -69,7 +69,7 @@ function paint(u) {
   lit(time, Math.round(mod4(u)) % 4);
 }
 function glideTo(to) {
-  const from = shown ?? to; if (Math.abs(from - to) < .001) { paint(to); return; }
+  const from = shown ?? to; if (Math.abs(from - to) < .001) { tween = null; paint(to); return; } // (and a turn just begun the other way stops: two changes within a frame left the dial on the first)
   const t0 = performance.now(), dur = reducedMotion() ? 0 : 1000 * (DIAL_TURN.least + DIAL_TURN.perStep * Math.min(2, Math.abs(to - from))), mine = tween = {};
   const frame = now => {
     if (tween !== mine) return; const t = dur ? clamp((now - t0) / dur, 0, 1) : 1, e = flightEase(t);

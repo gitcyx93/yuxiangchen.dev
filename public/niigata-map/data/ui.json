@@ -31,7 +31,17 @@
     "estimate": {"zh": "估算", "en": "rough", "ja": "目安"},
     "schematic": {"zh": "远看时图标都放大了，位置是示意；放大到近处才是实际的样子", "en": "Icons are enlarged in the overview and their placement is schematic; zoom in for a closer view.", "ja": "全体図ではアイコンを大きくし、位置を模式的に表しています。近づくと、より詳しい様子が見られます。"},
     "fine": {"zh": "时间都是估算，出发前请再查一下", "en": "Times are rough — please check before you go", "ja": "時間はだいたいの目安です。出発前に確認してね"},
-    "ruler": {"zh": "50 公里 <span>· 开车约 1 小时</span>", "en": "50 km <span>· about 1 hr by car</span>", "ja": "50 km <span>· 車で約1時間</span>"}
+    "ruler": {
+      "100": {"zh": "100 公里 <span>· 开车约 2 小时</span>", "en": "100 km <span>· ~2 hr drive</span>", "ja": "100 km <span>· 車で約2時間</span>"},
+      "50": {"zh": "50 公里 <span>· 开车约 1 小时</span>", "en": "50 km <span>· about 1 hr by car</span>", "ja": "50 km <span>· 車で約1時間</span>"},
+      "20": {"zh": "20 公里 <span>· 开车约 30 分钟</span>", "en": "20 km <span>· ~30 min drive</span>", "ja": "20 km <span>· 車で約30分</span>"},
+      "10": {"zh": "10 公里 <span>· 开车约 20 分钟</span>", "en": "10 km <span>· ~20 min drive</span>", "ja": "10 km <span>· 車で約20分</span>"},
+      "5": {"zh": "5 公里 <span>· 骑车约 20 分钟</span>", "en": "5 km <span>· ~20 min by bike</span>", "ja": "5 km <span>· 自転車で約20分</span>"},
+      "2": {"zh": "2 公里 <span>· 走路约 25 分钟</span>", "en": "2 km <span>· ~25 min walk</span>", "ja": "2 km <span>· 徒歩約25分</span>"},
+      "1": {"zh": "1 公里 <span>· 走路约 15 分钟</span>", "en": "1 km <span>· ~15 min walk</span>", "ja": "1 km <span>· 徒歩約15分</span>"},
+      "0.5": {"zh": "500 米 <span>· 走路约 7 分钟</span>", "en": "500 m <span>· ~7 min walk</span>", "ja": "500 m <span>· 徒歩約7分</span>"}
+    },
+    "rulerDraft": {"zh": "比例尺除 50 公里外，「·」后半句是 agent 写的占位（2026-12-12 ui-night），等主人定", "en": "For scale bars other than 50 km, the part after '·' is an agent placeholder (2026-12-12 ui-night), pending owner decision", "ja": "50 km以外の縮尺バーで「·」の後半はagentが書いた仮テキスト（2026-12-12 ui-night）、オーナー確認待ち"}
   },
   "planner": {
     "btn": {"zh": "🧮 排行程", "en": "🧮 Plan a trip", "ja": "🧮 旅程をつくる"},
@@ -130,13 +140,13 @@
     "seasonControl": {"zh": "季节", "en": "Season", "ja": "季節"},
     "timeOfDay": {"zh": "时段", "en": "Time of day", "ja": "時間帯"},
     "language": {"zh": "语言", "en": "Language", "ja": "言語"},
-    "legend": {"zh": "设置与图例", "en": "Settings & legend"},
+    "legend": {"zh": "设置与图例", "en": "Settings & legend", "ja": "設定と凡例"},
     "trips": {"zh": "行程", "en": "Trips", "ja": "旅程"}, "noTrip": {"zh": "不看行程（普通地图）", "en": "No trip (the plain map)", "ja": "旅程なし（ふつうの地図）"},
-    "motion": {"zh": "动画调试", "en": "Motion debug"},
-    "motionSpeed": {"zh": "动画速度", "en": "Motion speed"},
-    "motionStop": {"zh": "停", "en": "Stop"},
-    "motionNone": {"zh": "现在没有东西在动", "en": "Nothing is moving now"},
-    "motionNames": {"flight": {"zh": "镜头飞行", "en": "Camera flight"}, "day": {"zh": "时间切换", "en": "Time of day"}, "season": {"zh": "换季", "en": "Season change"}, "hop": {"zh": "换摆法", "en": "Layout change"}, "entry": {"zh": "立起与沉下", "en": "Rise and sink"}, "fade": {"zh": "淡入淡出", "en": "Fade"}},
+    "motion": {"zh": "动画调试", "en": "Motion debug", "ja": "アニメーションデバッグ"},
+    "motionSpeed": {"zh": "动画速度", "en": "Motion speed", "ja": "アニメーション速度"},
+    "motionStop": {"zh": "停", "en": "Stop", "ja": "停止"},
+    "motionNone": {"zh": "现在没有东西在动", "en": "Nothing is moving now", "ja": "今は動いているものがありません"},
+    "motionNames": {"flight": {"zh": "镜头飞行", "en": "Camera flight", "ja": "カメラ移動"}, "day": {"zh": "时间切换", "en": "Time of day", "ja": "時間帯の切り替え"}, "season": {"zh": "换季", "en": "Season change", "ja": "季節の切り替え"}, "hop": {"zh": "换摆法", "en": "Layout change", "ja": "レイアウト切り替え"}, "entry": {"zh": "立起与沉下", "en": "Rise and sink", "ja": "立ち上がりと沈み込み"}, "fade": {"zh": "淡入淡出", "en": "Fade", "ja": "フェード"}},
     "cameraTools": {"zh": "镜头工具", "en": "Camera tools", "ja": "カメラツール"},
     "close": {"zh": "关闭", "en": "Close", "ja": "閉じる"},
     "compass": {"zh": "指北针", "en": "Compass", "ja": "コンパス"}
@@ -579,23 +589,21 @@
     "originalName": {"zh": "日文原名", "en": "Japanese name", "ja": "正式名称"}
   },
   "scene": {
-    "loading": {"zh": "正在准备近景…"}
+    "loading": {"zh": "正在准备近景…", "en": "Preparing close-up…", "ja": "近景を準備中…"}
   },
   "quality": {
     "full": {"zh": "高精度场景", "ja": "高精細な地図", "en": "High-detail scene"},
     "lite": {"zh": "轻量", "ja": "軽量", "en": "Lite"},
     "liteOn": {"zh": "正在使用轻量模式；点击切换高精度场景", "ja": "軽量モード中。クリックで高精細に切り替え", "en": "Lite mode on; click to switch to high detail"},
     "liteOff": {"zh": "启用轻量模式，减少加载和显卡负担", "ja": "軽量モードに切り替えて読み込みとGPU負荷を削減", "en": "Switch to lite mode to reduce loading and GPU work"},
-    "street": {"zh": "街区精细模式"},
-    "streetNote": {"zh": "开启后可拉近探索古町、寺町和西大畑，更费性能。关闭后返回地图并停止街区加载。"},
-    "sharp": {"zh": "高清画面", "en": "Sharp picture"},
-    "shadows": {"zh": "阴影", "en": "Shadows"},
-    "terrain": {"zh": "精细山形", "en": "Detailed mountains"},
-    "art": {"zh": "微缩模型画风"},
-    "artNote": {"zh": "整张图按一个桌上的微缩模型画，是默认画风；关掉是原来的鸟瞰画风。完整效果需要高精度场景，轻量模式只有它的颜色。切换后会重新载入地图"},
-    "blur": {"zh": "近景虚化"},
-    "blurNote": {"zh": "拉近时背景和前景的模糊程度；拖到最左是全清晰"},
-    "note": {"zh": "更费性能；切换后会重新载入地图", "en": "Uses more power; the map reloads after switching"}
+    "sharp": {"zh": "高清画面", "en": "Sharp picture", "ja": "高画質"},
+    "shadows": {"zh": "阴影", "en": "Shadows", "ja": "影"},
+    "terrain": {"zh": "精细山形", "en": "Detailed mountains", "ja": "精細な山の形"},
+    "art": {"zh": "微缩模型画风", "en": "Miniature model style", "ja": "ミニチュア模型風"},
+    "artNote": {"zh": "整张图按一个桌上的微缩模型画，是默认画风；关掉是原来的鸟瞰画风。完整效果需要高精度场景，轻量模式只有它的颜色。切换后会重新载入地图", "en": "Draws the whole map like a tabletop miniature (default). Turn off for the original aerial view. Full effect requires high detail; Lite mode only uses its colors. The map reloads after switching.", "ja": "地図全体を卓上のミニチュア模型のように描く標準スタイルです。オフにすると元の鳥瞰スタイルになります。完全な表現には高精細モードが必要で、軽量モードでは色味のみ反映されます。切り替え後に地図を再読み込みします。"},
+    "blur": {"zh": "近景虚化", "en": "Close-up blur", "ja": "近景ぼかし"},
+    "blurNote": {"zh": "拉近时背景和前景的模糊程度；拖到最左是全清晰", "en": "How much the foreground and background blur when zoomed in; drag all the way left for full sharpness", "ja": "ズーム時の手前と奥のぼかし具合。左端で全体がくっきり表示されます"},
+    "note": {"zh": "更费性能；切换后会重新载入地图", "en": "Uses more power; the map reloads after switching", "ja": "負荷が高くなります。切り替え後に地図を再読み込みします"}
   },
   "discovery": {
     "open": {"zh": "搜索", "en": "Search", "ja": "検索"},
@@ -656,15 +664,15 @@
       }
     ]
   },
-  "sightTypes": {"hall": {"zh": "展馆", "en": "Museum"}, "shrine": {"zh": "神社·寺院", "en": "Shrine · temple"}, "temple": {"zh": "神社·寺院", "en": "Shrine · temple"}, "falls": {"zh": "瀑布", "en": "Waterfall"}, "view": {"zh": "风景", "en": "Scenery"}, "garden": {"zh": "庭园·公园", "en": "Garden · park"}, "onsen": {"zh": "温泉", "en": "Hot spring"}, "street": {"zh": "老街", "en": "Old street"}},
-  "destination": {"also": {"zh": "这一带还有", "en": "Also around here"}},
-  "trip": {"tap": {"zh":"点一下","en":"Tap"}, "peekNight": {"zh":"看看这里的夜晚","en":"See it by night"}, "peekDay": {"zh":"回到白天","en":"See it by day"}, "backToMap": {"zh":"返回普通地图","en":"Back to map","ja":"通常の地図に戻る"}, "day": {"zh": "第{n}天", "en": "Day {n}"}, "whole": {"zh": "看全程", "en": "Whole trip"}, "amenities": {"zh": "房间备品", "en": "In the room"}, "from": {"zh": "从 {place} 出发", "en": "From {place}"},
-    "drive": {"zh": "🚗 {from} → {to}", "en": "🚗 {from} → {to}"}, "about": {"zh": "约 {km} km，{time}", "en": "about {km} km, {time}"}, "hm": {"zh": "{h} 小时 {m} 分", "en": "{h} h {m} min"}, "min": {"zh": "{m} 分钟", "en": "{m} min"}, "near": {"zh": "很近", "en": "a short way"}, "morning": {"zh": "上午", "en": "Morning"}, "afternoon": {"zh": "下午", "en": "Afternoon"}, "evening": {"zh": "晚上", "en": "Evening"}, "copyLink": {"zh": "复制这一天的链接", "en": "Copy a link to this day"}, "copied": {"zh": "已复制", "en": "Link copied"}, "start": {"zh": "开始", "en": "Start"}, "prev": {"zh": "上一站", "en": "Back"}, "walk": {"zh": "🚶 {from} → {to}", "en": "🚶 {from} → {to}"}, "aboutWalk": {"zh": "约 {km} km，步行 {time}", "en": "about {km} km, a {time} walk"}, "est": {"zh": "预计时间", "en": "estimated time"}, "sleeping": {"zh": "睡觉中", "en": "Sleeping"}, "next": {"zh": "下一站", "en": "Next"}, "openPlan": {"zh": "行程", "en": "Itinerary"}, "closePlan": {"zh": "收起行程", "en": "Close itinerary"},
-    "checkTimes": {"zh": "入住 / 退房时间", "en": "Check-in / check-out times"}, "tbc": {"zh": "待确认", "en": "TBC"}, "meals": {"zh": "餐食", "en": "Meals"},
-    "eat": {"zh": "当地美食", "en": "Local food"}, "weather": {"zh": "12 月天气", "en": "December weather"}, "goodToKnow": {"zh": "出行须知", "en": "Good to know"},
-    "kind_stay": {"zh": "住宿", "en": "Stay"}, "kind_experience": {"zh": "体验", "en": "Experience"}, "kind_food": {"zh": "餐饮", "en": "Food"}, "kind_depart": {"zh": "出发", "en": "Departure"}, "kind_sight": {"zh": "景点", "en": "Sight"}, "kind_entry": {"zh": "入口", "en": "Entry"},
-    "driving": {"zh": "开车去 {to}", "en": "Driving to {to}"}, "walking": {"zh": "步行去 {to}", "en": "Walking to {to}"}, "at": {"zh": "在 {place}", "en": "At {place}"},
-    "arrive": {"zh": "{time} 到达", "en": "arrive {time}"}, "close": {"zh": "关闭", "en": "Close"}, "later": {"zh": "{time} 后", "en": "{time} later"}, "nowTag": {"zh": "现在", "en": "Now"}, "nextTag": {"zh": "接下来", "en": "Next"}, "firstTag": {"zh": "第一站", "en": "First"}, "fullPlan": {"zh": "完整行程", "en": "Full itinerary"}, "more": {"zh": "展开", "en": "More"}, "less": {"zh": "收起", "en": "Less"}, "tripEnd": {"zh": "行程到此结束", "en": "The end of the trip"}, "todo": {"zh": "在这里", "en": "Here"}, "about_place": {"zh": "关于这里", "en": "About the place"},
-    "routeTodo": {"zh": "接下来的路线", "en": "Route ahead"}, "routeDone": {"zh": "走过的路", "en": "Already travelled"},
-    "way": {"zh": "大致路线", "en": "Rough route"}, "estimates": {"zh": "距离和时间按开车粗略估算，以实际安排为准。", "en": "Distances and times are rough driving estimates; the actual schedule may differ."}}
+  "sightTypes": {"hall": {"zh": "展馆", "en": "Museum", "ja": "ミュージアム"}, "shrine": {"zh": "神社·寺院", "en": "Shrine · temple", "ja": "神社·寺院"}, "temple": {"zh": "神社·寺院", "en": "Shrine · temple", "ja": "神社·寺院"}, "falls": {"zh": "瀑布", "en": "Waterfall", "ja": "滝"}, "view": {"zh": "风景", "en": "Scenery", "ja": "風景"}, "garden": {"zh": "庭园·公园", "en": "Garden · park", "ja": "庭園·公園"}, "onsen": {"zh": "温泉", "en": "Hot spring", "ja": "温泉"}, "street": {"zh": "老街", "en": "Old street", "ja": "古い町並み"}},
+  "destination": {"also": {"zh": "这一带还有", "en": "Also around here", "ja": "周辺にはこちらも"}},
+  "trip": {"tap": {"zh":"点一下","en":"Tap"}, "peekNight": {"zh":"看看这里的夜晚","en":"See it by night"}, "peekDay": {"zh":"回到白天","en":"See it by day"}, "backToMap": {"zh":"返回普通地图","en":"Back to map","ja":"通常の地図に戻る"}, "day": {"zh": "第{n}天", "en": "Day {n}", "ja": "{n}日目"}, "whole": {"zh": "看全程", "en": "Whole trip", "ja": "全行程"}, "amenities": {"zh": "房间备品", "en": "In the room", "ja": "客室の備品"}, "from": {"zh": "从 {place} 出发", "en": "From {place}", "ja": "{place}から"},
+    "drive": {"zh": "🚗 {from} → {to}", "en": "🚗 {from} → {to}", "ja": "🚗 {from} → {to}"}, "about": {"zh": "约 {km} km，{time}", "en": "about {km} km, {time}", "ja": "約{km} km、{time}"}, "hm": {"zh": "{h} 小时 {m} 分", "en": "{h} h {m} min", "ja": "{h}時間{m}分"}, "min": {"zh": "{m} 分钟", "en": "{m} min", "ja": "{m}分"}, "near": {"zh": "很近", "en": "a short way", "ja": "すぐ近く"}, "morning": {"zh": "上午", "en": "Morning", "ja": "午前"}, "afternoon": {"zh": "下午", "en": "Afternoon", "ja": "午後"}, "evening": {"zh": "晚上", "en": "Evening", "ja": "夜"}, "copyLink": {"zh": "复制这一天的链接", "en": "Copy a link to this day", "ja": "この日のリンクをコピー"}, "copied": {"zh": "已复制", "en": "Link copied", "ja": "コピーしました"}, "start": {"zh": "开始", "en": "Start", "ja": "スタート"}, "prev": {"zh": "上一站", "en": "Back", "ja": "前へ"}, "walk": {"zh": "🚶 {from} → {to}", "en": "🚶 {from} → {to}", "ja": "🚶 {from} → {to}"}, "aboutWalk": {"zh": "约 {km} km，步行 {time}", "en": "about {km} km, a {time} walk", "ja": "約{km} km、徒歩{time}"}, "est": {"zh": "预计时间", "en": "estimated time", "ja": "目安時間"}, "sleeping": {"zh": "睡觉中", "en": "Sleeping", "ja": "就寝中"}, "next": {"zh": "下一站", "en": "Next", "ja": "次へ"}, "openPlan": {"zh": "行程", "en": "Itinerary", "ja": "行程"}, "closePlan": {"zh": "收起行程", "en": "Close itinerary", "ja": "行程を閉じる"},
+    "checkTimes": {"zh": "入住 / 退房时间", "en": "Check-in / check-out times", "ja": "チェックイン / チェックアウト時間"}, "tbc": {"zh": "待确认", "en": "TBC", "ja": "要確認"}, "meals": {"zh": "餐食", "en": "Meals", "ja": "食事"},
+    "eat": {"zh": "当地美食", "en": "Local food", "ja": "ご当地グルメ"}, "weather": {"zh": "12 月天气", "en": "December weather", "ja": "12月の天気"}, "goodToKnow": {"zh": "出行须知", "en": "Good to know", "ja": "知っておきたいこと"},
+    "kind_stay": {"zh": "住宿", "en": "Stay", "ja": "宿泊"}, "kind_experience": {"zh": "体验", "en": "Experience", "ja": "体験"}, "kind_food": {"zh": "餐饮", "en": "Food", "ja": "食事"}, "kind_depart": {"zh": "出发", "en": "Departure", "ja": "出発"}, "kind_sight": {"zh": "景点", "en": "Sight", "ja": "見どころ"}, "kind_entry": {"zh": "入口", "en": "Entry", "ja": "入口"},
+    "driving": {"zh": "开车去 {to}", "en": "Driving to {to}", "ja": "車で{to}へ"}, "walking": {"zh": "步行去 {to}", "en": "Walking to {to}", "ja": "歩いて{to}へ"}, "at": {"zh": "在 {place}", "en": "At {place}", "ja": "{place}にて"},
+    "arrive": {"zh": "{time} 到达", "en": "arrive {time}", "ja": "{time}着"}, "close": {"zh": "关闭", "en": "Close", "ja": "閉じる"}, "later": {"zh": "{time} 后", "en": "{time} later", "ja": "{time}後"}, "nowTag": {"zh": "现在", "en": "Now", "ja": "現在"}, "nextTag": {"zh": "接下来", "en": "Next", "ja": "次"}, "firstTag": {"zh": "第一站", "en": "First", "ja": "最初"}, "fullPlan": {"zh": "完整行程", "en": "Full itinerary", "ja": "全行程"}, "more": {"zh": "展开", "en": "More", "ja": "もっと見る"}, "less": {"zh": "收起", "en": "Less", "ja": "折りたたむ"}, "tripEnd": {"zh": "行程到此结束", "en": "The end of the trip", "ja": "旅はここまで"}, "todo": {"zh": "在这里", "en": "Here", "ja": "ここ"}, "about_place": {"zh": "关于这里", "en": "About the place", "ja": "この場所について"},
+    "routeTodo": {"zh": "接下来的路线", "en": "Route ahead", "ja": "これからのルート"}, "routeDone": {"zh": "走过的路", "en": "Already travelled", "ja": "これまでのルート"},
+    "way": {"zh": "大致路线", "en": "Rough route", "ja": "おおよそのルート"}, "estimates": {"zh": "距离和时间按开车粗略估算，以实际安排为准。", "en": "Distances and times are rough driving estimates; the actual schedule may differ.", "ja": "距離と時間は車移動のおおよその目安です。実際の予定とは異なる場合があります。"}}
 }

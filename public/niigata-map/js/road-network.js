@@ -6,7 +6,8 @@ const EPS = 1e-8;
 // fifth as the camera comes down (scale-law.js houseScale), so close up a local road was wider than a house is long.
 // MODEL_ROAD of the width keeps a local road about two thirds of a close house's length; from afar it is a thinner line.
 const MODEL_ROAD = .5, roadModel = typeof ART !== 'undefined' && ART.model ? MODEL_ROAD : 1;
-const DEFAULT_WIDTH = { expressway: .038 * roadModel, national: .021 * roadModel, local: .014 * roadModel };
+// (exported: the half widths, for the lamps on the road, route-look.js roadLampRows)
+export const DEFAULT_WIDTH = { expressway: .038 * roadModel, national: .021 * roadModel, local: .014 * roadModel };
 const DEFAULT_LIFT = { expressway: .006, national: .005, local: .004 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

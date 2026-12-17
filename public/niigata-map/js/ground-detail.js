@@ -149,11 +149,11 @@ export const groundDetailUniforms = () => {
 };
 
 const f = v => v.toFixed(4);
-const turns = [[.8, -.6], [.28, .96], [-.96, .28]]; // (each scale turned, so the copies never line up)
+export const DETAIL_TURNS = [[.8, -.6], [.28, .96], [-.96, .28]]; // (each scale turned, so the copies never line up)
 const sum = (n, term) => Array.from({ length: n }, (_, k) => term(k)).join(' + ');
 // the coordinates of scale k: bent a little by a slow noise first, so straight rows and repeats wander like real land
 function scaleUV(k, tile) {
-  const t = tile * Math.pow(4, k), [c, sn] = turns[k % turns.length];
+  const t = tile * Math.pow(4, k), [c, sn] = DETAIL_TURNS[k % DETAIL_TURNS.length];
   return `  vec2 wq${k} = p / ${f(t * 1.7)}, wp${k} = p + ${f(t * GROUND_DETAIL.warp)} * vec2( paperNoise( wq${k} + ${f(3.1 * k)} ), paperNoise( wq${k} + ${f(7.7 + k)} ) ) - ${f(t * GROUND_DETAIL.warp * .5)};
   mat2 m${k} = mat2( ${f(c)}, ${f(sn)}, ${f(-sn)}, ${f(c)} ); vec2 q${k} = m${k} * wp${k} / ${f(t)} + ${f(.37 * k)};\n`;
 }

@@ -1,3 +1,5 @@
+import { townLeafNodes } from '../town-material-nodes.js';
+import { NativeTownDepthQueries } from './town-webgpu-occlusion.js';
 // 古町 – 寺町 – 西大畑 as one scene at true size (1 unit = 1 m), part 2: the scene itself. The plan
 // (niigata-town-plan.js) is laid piece by piece with the map's own rules (city-pieces.js: shophouses, arcades, tenant
 // buildings, back-lane houses, car parks; saito-villa.js and nishiohata.js: the villa, its garden and its neighbours;
@@ -15,7 +17,8 @@
 //   also     env (the scene's own uniforms: uRoofSnow, uSnowLies, uLights), setSeason([spring, summer, autumn, winter]),
 //            views (named camera places), heightAt(x, z), info (counts)
 //   lifetime options.signal cancels loading/building; dispose() also releases pending blocks and is safe to repeat.
-// Trees and grass are the technique study's own (app/pilots/piecewise/trees.js, grass.js), used as they are.
+// Grass is the technique study's own (app/pilots/piecewise/grass.js), used as it is. The trees are the asset library's
+// (scene-trees.js, flora/tree-grove.js: willows on 西堀通, keyaki on 柾谷小路, the gardens' pines, cherries, persimmons).
 import * as THREE from 'three';
 import { SceneResources as TownResources, breather } from './scene-resources.js';
 export { TownResources };
@@ -29,7 +32,11 @@ import { pieceTemplate } from '../piece-types.js';
 import { yardTemplate } from '../piece-yard.js';
 import { groundTemplate } from '../piece-ground.js';
 import { makeGrass, buildFlowers } from '../../app/pilots/piecewise/grass.js';
-import { buildTreeSet, TREE_U } from '../../app/pilots/piecewise/trees.js';
+import { TREE_U } from '../../app/pilots/piecewise/trees.js';
+import { toStems, freeTrees } from './scene-trees.js';
+import { buildAsset, makeContext } from '../assets/index.js';
+import { WIND } from '../season-blend.js';
+import { ALONE_GAIN, MAP_GAIN } from './standalone-look.js';
 import { TOWN_FRAME, townPlan, ROAD } from './niigata-town-plan.js';
 import { clusterTownPieces, indexTownPiece, intersectsTownBounds } from './town-geometry.js';
 import { TownDepthQueries, townOccluderMatrix, townOccluderOffsets } from './town-occlusion.js';
@@ -298,6 +305,7 @@ async function build(options = {}) {
   const always = (source, clone = true) => { const m = clone ? source.clone() : source, compile = source.onBeforeCompile, key = source.customProgramCacheKey();
     // The cached colour template survives reopening; the live clone must use this scene's uniforms.
     m.onBeforeCompile = (sh, rd) => { compile(sh, rd); Object.assign(sh.uniforms, U);
+      sh.townPiece=true;
       if (!MAT.cpuSelected) {
         const gate = 'nearStep(1. - smoothstep(uNearRange.x, uNearRange.y, pwD), aHouse.xz) * nearSceneKeep(aHouse.xz)';
         if (!sh.vertexShader.includes(gate)) console.warn('niigata-town: piece-material.js changed, pieces may not show');
@@ -581,16 +589,29 @@ async function build(options = {}) {
     const [sx, sz] = V.fromVilla(0, 4500 - 420); skirt.position.set(sx, -.05, sz); skirt.rotation.y = V.turn; skirt.name = 'town:beyond'; skirt.receiveShadow = true; group.add(skirt); }
 
   // ---- blocks: a square of the town in full ----
+  // The library's trees (b5-scenetrees): one planting a block for the season the weights lean to; the season's turn plants
+  // the shown blocks again. The new meshes take their block's render layer at once (scene-switch.js re-lays the scene's
+  // layer and world space once a second).
+  const treeGain = { value: options.renderer ? MAP_GAIN : ALONE_GAIN }, treeSnow = env.uRoofSnow, treeWind = { ...WIND, time: { value: 0 } };
+  const SEASON_NAMES = ['spring', 'summer', 'autumn', 'winter'], seasonNow = () => SEASON_NAMES[season.indexOf(Math.max(...season))];
+  const regrow = (set, name) => {
+    if (set.season === name) return; set.season = name;
+    const next = buildAsset('tree-grove', { stems: set.stems, variants: 3 }, makeContext({ seed: set.seed, season: name, gain: treeGain, snow: treeSnow, wind: treeWind })).object;
+    for (const o of set.group.children.slice()) freeTrees(o);
+    next.traverse(o => { o.layers.mask = set.group.layers.mask; }); set.group.add(next);
+    if (set.group.parent) next.updateWorldMatrix(true, true);
+  };
   const season = [0, 1, 0, 0], leafU = { uAutumn: { value: 0 }, uSpring: { value: 0 } }, shown = new Set(), grassShown = new Set();
   let casterRevision = 0;
   // the study's leaf material for the trees that change with the year: young green in spring, the autumn's colours
-  const yearly = src => { const m = src.clone(); m.onBeforeCompile = (sh, rd) => { src.onBeforeCompile(sh, rd); Object.assign(sh.uniforms, leafU);
+  const yearly = src => { const m = src.clone(); m.onBeforeCompile = (sh, rd) => { src.onBeforeCompile(sh, rd); townLeafNodes(sh); Object.assign(sh.uniforms, leafU);
       sh.fragmentShader = 'uniform float uAutumn, uSpring;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float lfL = dot(diffuseColor.rgb, vec3(.3, .59, .11));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.2, .82) + vec3(.03, .05, 0.), uSpring * .8);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(lfL * 2.5, lfL * 1.35, lfL * .3), vec3(lfL * 2.4, lfL * .62, lfL * .28), smoothstep(.2, .5, lfL)), uAutumn * .92); }
 #include <roughnessmap_fragment>`); };
     m.customProgramCacheKey = () => 'town-yearly-leaves'; return m; };
   const applyTreeVisibility = set => {
+    if (set.grove) return;
     const { uEye: { value: eye }, uFocalPx: { value: focal }, uTierPx: { value: cut }, uTierMode: { value: mode } } = TREE_U;
     const near = CPU_TREE_TIERS || !TREE_CULL || treeBatchMayUseNear(set.trees, eye, focal, cut.x, mode);
     for (const m of set.group.children) {
@@ -713,37 +734,11 @@ async function build(options = {}) {
     };
     entry.select();
     const sm = S !== NO_SIGNS && signMesh(S); if (sm) out.add(sm);
-    for (let i = 0; i < b.trees.length; i += 3) { await rest(4); // the study's trees, a few at a time
-      const trees = b.trees.slice(i, i + 3), height = Math.max(...trees.map(t => t.h));
-      const set = buildTreeSet(trees, 900 + b.i * 71 + b.j * 13 + i, { sphere: b.sphere }); set.trees = trees;
-      if (CPU_TREE_TIERS || TREE_CARD_BATCHES) {
-        let batches = set.group.children.slice();
-        if (CPU_TREE_TIERS) batches = batches.flatMap(m => !treePool || m.geometry.isInstancedBufferGeometry ? splitTreeDrawTiers(m) : [m]);
-        if (TREE_CARD_BATCHES) batches = batches.flatMap(mesh => treeCardBatches(mesh));
-        set.group.clear(); set.group.add(...batches);
-      }
-      out.add(set.group); sets.push(set); materials.push(set.material, set.depth);
-      const dm = yearly(set.material); materials.push(dm); // also own the original if every leaf uses the seasonal clone
-      for (const m of set.group.children) { if (m.userData.deciduous) m.material = dm; if (TREE_CULL) boundTownTree(m, height); }
-      if (SOLID_TREE_TIERS) {
-        set.stable = new Map(); const bySource = new Map();
-        const solid = m => {
-          if (!m) return m;
-          if (!bySource.has(m)) {
-            const s = m.clone(); s.onBeforeCompile = m.onBeforeCompile; s.customProgramCacheKey = m.customProgramCacheKey;
-            s.defines = { ...m.defines, TREE_SOLID_TIER: 1 }; bySource.set(m, s); materials.push(s);
-          }
-          return bySource.get(m);
-        };
-        for (const m of set.group.children) {
-          if (!m.userData.townTreeTier) continue;
-          const blend = m.material, depth = m.customDepthMaterial;
-          set.stable.set(m, { blend, depth, solid: solid(blend), solidDepth: solid(depth) });
-        }
-      }
-      applyTreeVisibility(set); }
+    if (b.trees.length) { await rest(4); // the asset library's trees at the plan's places, grown for the season showing
+      const set = { grove: true, stems: toStems(b.trees), seed: 900 + b.i * 71 + b.j * 13, group: new THREE.Group(), season: null };
+      set.group.name = 'town:trees:' + b.key; regrow(set, seasonNow()); out.add(set.group); sets.push(set); }
     return { group: out, setFade(k) { setVisible(k >= .5); },
-      dispose, update() {}, entry, ready() { resources.check(); shown.add(entry); } };
+      dispose, update() {}, entry, ready() { resources.check(); shown.add(entry); for (const set of sets) if (set.grove) regrow(set, seasonNow()); } };
     } catch (error) { dispose(); throw error; }
   }
   // where grass grows and how: [how thick, how tall, how lush] by the ground's surface; nothing on paving or under a building
@@ -848,7 +843,7 @@ async function build(options = {}) {
       for (let k = 0; k < s.id.length; k++) { const q = COL[s.id[k]], t = s.tone[k]; c.array[k * 3] = (q[0].r * w[0] + q[1].r * w[1] + q[2].r * w[2] + q[3].r * w[3]) * t; c.array[k * 3 + 1] = (q[0].g * w[0] + q[1].g * w[1] + q[2].g * w[2] + q[3].g * w[3]) * t; c.array[k * 3 + 2] = (q[0].b * w[0] + q[1].b * w[1] + q[2].b * w[2] + q[3].b * w[3]) * t * .98; }
       c.needsUpdate = true; }
     azalea.color.copy(AZ[0]).multiplyScalar(w[0]).add(_c.copy(AZ[1]).multiplyScalar(w[1])).add(_c.copy(AZ[2]).multiplyScalar(w[2])).add(_c.copy(AZ[3]).multiplyScalar(w[3]));
-    leafU.uAutumn.value = w[2]; leafU.uSpring.value = w[0]; for (const e of shown) for (const s of e.sets) applyTreeVisibility(s); for (const e of grassShown) e.out.visible = w[3] < .5; };
+    leafU.uAutumn.value = w[2]; leafU.uSpring.value = w[0]; for (const e of shown) for (const s of e.sets) { if (s.grove) regrow(s, seasonNow()); else applyTreeVisibility(s); } for (const e of grassShown) e.out.visible = w[3] < .5; };
   setSeason([0, 1, 0, 0]);
   group.updateMatrixWorld(true);
 
@@ -863,7 +858,7 @@ async function build(options = {}) {
   let depthQueries = null;
   function occlude(camera, renderer, blocks, origin) {
     if (Math.abs(camera.getWorldDirection(dir).y) > .45) { depthQueries?.reset(); return null; }
-    depthQueries ||= new TownDepthQueries(renderer);
+    depthQueries ||= renderer.isWebGPURenderer ? new NativeTownDepthQueries(renderer) : new TownDepthQueries(renderer);
     const { x: width, y: height } = renderer.getDrawingBufferSize(drawing);
     if (depthQueries.begin(camera, group.matrixWorld, casterRevision, width, height)) {
       group.worldToLocal(eyePos.copy(camera.position));
@@ -892,6 +887,13 @@ async function build(options = {}) {
     }
     if (!depthQueries.hidden.size) return null;
     // Keep casters in the light pass. Only skip opaque main-camera submissions.
+    if (renderer.isWebGPURenderer) {
+      const previous=renderer.getRenderObjectFunction(), draw=previous || renderer.renderObject;
+      renderer.setRenderObjectFunction(function(object,world,view,...args) {
+        if(view!==camera || world!==origin || !depthQueries.hidden.has(object)) draw.call(renderer,object,world,view,...args);
+      });
+      return () => renderer.setRenderObjectFunction(previous);
+    }
     const render = renderer.renderBufferDirect, hidden = depthQueries.hidden;
     renderer.renderBufferDirect = function (view, scene, g, m, object) {
       if (view !== camera || scene !== origin || !hidden.has(object)) return render.apply(this, arguments);
@@ -931,7 +933,7 @@ async function build(options = {}) {
       }
       return casterRevision;
     },
-    update(t, e) { if (resources.closed) return; U.uPieceTime.value = 10 + (t || 0); TREE_U.uTime.value = t || 0; TREE_U.uEye.value.copy(eye); TREE_U.uFocalPx.value = focal; if (e?.sunDir) TREE_U.uSunW.value.copy(e.sunDir);
+    update(t, e) { if (resources.closed) return; U.uPieceTime.value = 10 + (t || 0); treeWind.time.value = t || 0; TREE_U.uTime.value = t || 0; TREE_U.uEye.value.copy(eye); TREE_U.uFocalPx.value = focal; if (e?.sunDir) TREE_U.uSunW.value.copy(e.sunDir);
       if (TREE_CULL) for (const e of shown) for (const s of e.sets) applyTreeVisibility(s);
       for (const g of grassShown) g.grass.uniforms.uTime.value = t || 0; },
     dispose() { depthQueries?.dispose(); treePool?.dispose(); resources.dispose(); } };

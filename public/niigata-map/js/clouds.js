@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { cloudScale } from './scale-law.js';
 import { DAY_UNIFORMS } from './daytime.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, camera, SURF, P } from './scene.js';
-import { seasonPalette } from './season-blend.js';
+import { scene, camera, SURF, P, markMovingCaster } from './scene.js';
+import { seasonPalette, landWeights } from './season-blend.js';
+import { SEASON_AIR, seasonAmount } from './season-air.js';
 import { cloudsShown } from './show-law.js';
 
 const N = 9, SHAPES = 4, CLOUD_Y = SURF + 5;
@@ -24,19 +25,25 @@ function shape() {
   return mergeGeometries(parts);
 }
 const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0x9aa6b0, emissiveIntensity: .35, transparent: true, fog: false });
-seasonPalette(mat, [0xffffff, 0xffffff, 0xffffff, 0xe6ebf0]);
+seasonPalette(mat, SEASON_AIR.cloud); // (each season its own white: season-air.js; seasons.js blends them with the land's colours)
+// Live controls for review. The clouds are off until they are made again (the owner, 12-16: the cloud line redoes them
+// as cards, study-look); `?clouds=1` brings these back. Off, nothing of them is drawn and, as they are not visible, they
+// cast nothing: the sun's map no longer saves and restores its whole 4096² depth every frame for them (scene.js,
+// map-sun-shadow.js; that path stays for whatever turns them on).
+export const CLOUDS_ON = new URLSearchParams(globalThis.location?.search || '').get('clouds') === '1';
+export const cloudControls = { enabled: CLOUDS_ON, speed: 1 };
 const meshes = Array.from({ length: SHAPES }, () => {
-  const m = new THREE.InstancedMesh(shape(), mat, N); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; m.count = 0; m.userData.aloft = true; scene.add(m); return m; // aloft: lint() does not count them as floating
+  const m = new THREE.InstancedMesh(shape(), mat, N); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; m.count = 0; m.userData.aloft = true; m.visible = cloudControls.enabled; markMovingCaster(m, { preserveVisible: true }); scene.add(m); return m; // aloft: lint() does not count them as floating
 });
 const clouds = Array.from({ length: N }, (_, i) => ({ shape: i % SHAPES, x: X0 + rnd() * (X1 - X0), z: Z0 + rnd() * (Z1 - Z0), y: CLOUD_Y + (rnd() - .5) * 1.5, s: .3 + rnd() * .25, a: rnd() * Math.PI }));
 clouds.forEach(c => {c.x0=c.x;c.z0=c.z;});
 const DRIFT = new THREE.Vector2(.35, .12); // map units a second, from the west (the Sea of Japan side)
-// Live controls for review; normal rendering keeps the original values.
-export const cloudControls = { enabled: true, speed: 1 };
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 export function updateClouds(dt, dist, time = 0) {
-  const day = DAY_UNIFORMS.uDayLight.value; mat.emissiveIntensity = .35 * (.2126 * day.r + .7152 * day.g + .0722 * day.b); // their glow fades at night (daytime.js)
+  // their glow fades at night (daytime.js), and is a little more in autumn's thin clouds (season-air.js; by the same
+  // weights as their colour)
+  const day = DAY_UNIFORMS.uDayLight.value; mat.emissiveIntensity = .35 * seasonAmount(SEASON_AIR.cloudGlow, landWeights) * (.2126 * day.r + .7152 * day.g + .0722 * day.b);
   meshes.forEach(m => { m.visible = cloudControls.enabled; });
   if (!cloudControls.enabled) return;
   const t = time * cloudControls.speed;

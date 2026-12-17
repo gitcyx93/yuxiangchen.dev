@@ -1,19 +1,29 @@
 // Railway lines, stations and transport visibility. Roads use the shared road network
 // in roads.js; rails keep their existing terrain ribbons and train animation.
 import * as THREE from 'three';
+import { registerRailColour, railColourBatchSupported } from './three-rail-colour-batch.js';
 import { LITE } from './quality.js';
+import { ART } from './art.js';
 import { networkTrainScale } from './scale-law.js';
 import { WITHIN } from './show-law.js';
 import { indexForestRoad, indexForestRoadFootprint } from './forest-road.js';
-import { scene, P, SURF } from './scene.js';
+import { scene, camera, renderer, P, SURF, hemi, mapDistanceHaze, markMovingCaster } from './scene.js';
 import { D } from './data.js';
 import { heightAtXZ } from './relief.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildRoads, updateRoads } from './roads.js';
+import { buildRoads, updateRoads, roadWinter } from './roads.js';
+import { readRouteLight } from './route-look.js';
+import { registerNativeRoutes } from './native-map/routes.js';
+import { writeRouteStyle } from './native-map/route-pack.js';
+import { RAIL_PAINT, makeRailMaterial, paintRails, updateRailPaint } from './rail-paint.js';
+import { DAY_UNIFORMS } from './daytime.js';
 export { getRoadPaths, roadReport } from './roads.js';
 
 // camera distance: starting to show, fully shown
 export const SHOW = { trunk: WITHIN.railTrunk, branch: WITHIN.railBranch, road: WITHIN.roadLegacy, station: WITHIN.hubStation };
+// the trains on them keep the range the lines had before the lines were kept from afar (show-law.js railTrunk): from
+// afar the railway is a thin line, without its riders
+const TRAINS_SHOW = { trunk: [70, 45], branch: [45, 28] };
 export const STATION_NAME = { trunk: WITHIN.stationNameTrunk, local: WITHIN.stationNameLocal }; // a big station's name shows inside this distance
 // only the big stations are on the map (user 11-05): Shinkansen stops and where lines meet (data/network-meta.json, from
 // tools/build_network.py); the small ones show only along a route you look up (js/route.js)
@@ -84,6 +94,9 @@ function ribbon(run, w, y) {
   g.setAttribute('aRoadCoord', new THREE.Float32BufferAttribute(roadCoord, 2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// (rail-paint.js) on WebGPU a line's runs are painted into the ground instead of the two raised ribbons
+const railPainted = () => RAIL_PAINT.on && renderer.isWebGPURenderer && !renderer.backend?.isWebGLBackend;
+let railPaintedNow = false;
 function addLineBatches(runs, tier, name, layers) {
   const tiles = new Map();
   for (const run of runs) {
@@ -93,6 +106,11 @@ function addLineBatches(runs, tier, name, layers) {
     const key = Math.floor((minX + maxX) / (2 * LINE_TILE)) + ',' + Math.floor((minZ + maxZ) / (2 * LINE_TILE));
     if (!tiles.has(key)) tiles.set(key, []);
     tiles.get(key).push(run);
+  }
+  if (railPainted()) {
+    const material = makeRailMaterial(); tierMats[tier].push(material);
+    paintRails(tierGroups[tier], tiles.values(), { tier, material, heightAt: heightAtXZ, baseY: SURF });
+    railPaintedNow = true; return;
   }
   for (const runs of tiles.values()) for (const [mat, w, y] of layers) {
     const pieces = runs.map(run => ribbon(run, w, y));
@@ -104,18 +122,53 @@ function addLineBatches(runs, tier, name, layers) {
     // put the wide bed over the narrower surface (also keep the higher expressway above roads/railways).
     m.renderOrder = 2 + y;
     m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false;
-    tierGroups[tier].add(m);
+    const root=tierGroups[tier];root.add(m);
+    if(railColourBatchSupported(renderer))registerRailColour(m,root);
   }
 }
-// a two-car local train: white body, a green band and an orange one below the windows
-function trainCar() {
-  const g = new THREE.BoxGeometry(.5, .13, .13).toNonIndexed(); g.translate(0, .065, 0);
-  const pos = g.attributes.position, col = [];
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); const c = y > .085 && y < .1 ? [.2, .62, .36] : y > .06 && y <= .085 ? [.93, .55, .2] : [.96, .96, .95]; col.push(...c); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+// A two-car local train (redo-road 4). Before, a white .5 × .13 × .13 box: its bands were coloured by vertex height,
+// but a box has vertices only at its top and bottom, so it came out all white, twice as wide as the track and three
+// and a half times as long as wide, a white brick on the painted railway and the brightest thing in a night view.
+//   proportion: about 6 to 1 long to wide (a real car is about 20 m by 3 m), as wide as the ballast is (at the nearest
+//     zoom, networkTrainScale .12, .1 → .012 map units against a branch line's .018 bed), a little taller than wide
+//   colours from the design language's game tokens (.pdl/game/tokens.json): the body a light silver, snow #F4F5F2 half
+//     way to the far mountains' blue-grey #7E92A4 (#B9C3CB: not white, so it is not brighter than the snow and the
+//     white walls; cool, as steel is — a warm grey, snow half way to stone #C1C0BA, read beige under the afternoon sun,
+//     12-16); the roof a step darker, stone #8D8A82 half way to the mountains (#868E93); a dark window band, char #121010 a quarter way to the mountain's blue-grey
+//     #7E92A4 (#2D3035); under the windows a thin line colour, the trunk lines cloth-blue #4F7FA8 and the branch lines
+//     the orange trim #C8683C — the tokens' two small accents, both apart from the green fields and the grey bed, where
+//     the greens (pine, leaf) would sink into the paddies
+//   at night the windows show the houses' lamp (assets/core/look.js houseShade.lamp) at a little over half its strength,
+//     with the lights (DAY_UNIFORMS.uLights), and the silver body takes the night's dark like the land
+const CAR = { long: .6, wide: .1, high: .11, gap: .62,
+  // the bands up the side, in the car's height: [from, to, what]
+  bands: [[0, .05, 'body'], [.05, .06, 'line'], [.06, .09, 'glass'], [.09, .1, 'body'], [.1, .11, 'roof']],
+  colour: { body: 0xb9c3cb, roof: 0x868e93, glass: 0x2d3035, line: { trunk: 0x4f7fa8, branch: 0xc8683c } },
+  lamp: [1, .58, .22], glow: .6 };
+function trainCar(tier) {
+  const g = new THREE.BoxGeometry(CAR.long, CAR.high, CAR.wide, 1, Math.round(CAR.high / .01), 1).toNonIndexed(); g.translate(0, CAR.high / 2, 0);
+  g.deleteAttribute('uv');
+  const pos = g.attributes.position.array, nor = g.attributes.normal.array, body = { p: [], n: [], c: [] }, glass = { p: [], n: [], c: [] };
+  const tint = k => new THREE.Color(k === 'line' ? CAR.colour.line[tier] : CAR.colour[k]);
+  for (let t = 0; t < pos.length; t += 9) {
+    const y = (pos[t + 1] + pos[t + 4] + pos[t + 7]) / 3, up = nor[t + 1];
+    const kind = up > .5 ? 'roof' : up < -.5 ? 'body' : CAR.bands.find(([a, b]) => y >= a && y < b + 1e-6)?.[2] ?? 'body';
+    const to = kind === 'glass' ? glass : body, c = tint(kind);
+    for (let v = 0; v < 9; v += 3) { to.p.push(pos[t + v], pos[t + v + 1], pos[t + v + 2]); to.n.push(nor[t + v], nor[t + v + 1], nor[t + v + 2]); to.c.push(c.r, c.g, c.b); }
+  }
+  const out = new THREE.BufferGeometry(), all = k => [...body[k], ...glass[k]];
+  out.setAttribute('position', new THREE.Float32BufferAttribute(all('p'), 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(all('n'), 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(all('c'), 3));
+  out.addGroup(0, body.p.length / 3, 0); out.addGroup(body.p.length / 3, glass.p.length / 3, 1);
+  return out;
 }
-const carGeo = trainCar(), carMat = { trunk: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, transparent: true, opacity: 0 }) };
-carMat.branch = carMat.trunk.clone(); tierMats.trunk.push(carMat.trunk); tierMats.branch.push(carMat.branch);
+const carGeo = { trunk: trainCar('trunk'), branch: trainCar('branch') }, carMat = {};
+for (const tier of ['trunk', 'branch']) {
+  carMat[tier] = [new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, transparent: true, opacity: 0 }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, transparent: true, opacity: 0, emissive: 0x000000 })];
+  tierMats[tier].push(...carMat[tier]);
+}
 
 // a small station: a long platform beside the track with a little canopy, and a white station house with a red roof
 function box(w, h, d, x, y, z, c) {
@@ -146,6 +199,9 @@ tierMats.station.push(stationMat);
 // Reserve the road-bed footprint and rail cells before placing houses, trees and fields.
 const cells = new Set();
 export const onTransport = (x, z) => cells.has(Math.round(x * 16) + ',' + Math.round(z * 16));
+// how far the nearest drawn station house is (the hub stations below), map units: for what must stand clear of the house itself
+const hubAt = [];
+export const hubStationDistance = (x, z) => hubAt.reduce((d, [sx, sz]) => Math.min(d, Math.hypot(x - sx, z - sz)), Infinity);
 export function buildTransport(nearShinkansen) {
   const T = D.transport; if (!T) return;
   Object.values(tierGroups).forEach(g => scene.add(g));
@@ -191,7 +247,26 @@ function buildNetworkLayers(T, nearShinkansen) {
   indexForestRoad(lines.rail, .026); indexForestRoad(lines.branch, .022);
   addLineBatches(lines.rail, 'trunk', 'railway', [[mats.railBed, .026, .01], [mats.rail, .012, .014]]);
   addLineBatches(lines.branch, 'branch', 'railway', [[mats.branchBed, .022, .01], [mats.branch, .01, .014]]);
+  installNativeRails('trunk');installNativeRails('branch');
   buildLocalTrains();
+}
+// Keep Three alpha blending on partially faded rails. Only full-opacity
+// static ribbons (not stations, animated trains, or lite lines) are eligible.
+function installNativeRails(tier){
+  const root=tierGroups[tier],members=root.children.filter(mesh=>mesh.name==='railway');
+  registerNativeRoutes(scene,`rail-${tier}`,{
+    ordinary:()=>root.visible&&members.some(m=>m.material.opacity!==1)?'rail-alpha-blend':null,
+    readAir:out=>readRouteLight(out,hemi,scene.fog,mapDistanceHaze),
+    candidates:()=>({rejected:{},rows:members.map(mesh=>{
+      const {geometry,material}=mesh,{position,normal}=geometry.attributes;
+      return {mesh,position,normal,count:position.count,bias:material.polygonOffsetUnits,rail:true,
+        pieces:[{indices:geometry.index.array,bounds:geometry.boundingSphere}],
+        valid:()=>mesh.parent===root&&root.parent===scene&&mesh.geometry===geometry&&mesh.material===material,
+        enabled:()=>scene.visible&&root.visible&&mesh.visible&&material.visible&&(mesh.layers.mask&1)!==0,
+        style:(out,at)=>writeRouteStyle(out,at,material.color),
+      };
+    })}),
+  });
 }
 function buildHubStations(T) {
   // stations, each beside its platform and turned along the track
@@ -200,7 +275,13 @@ function buildHubStations(T) {
     if (!isHub(s.n) || shinStop().has(s.n)) return; // Shinkansen stops have their own station model (models-v2, js/traffic.js); only the name here
     const [x, z] = P(...s.at), [x2, z2] = P(s.at[0] + Math.cos(s.a) / .79 * 1e-3, s.at[1] + Math.sin(s.a) * 1e-3), h = heightAtXZ(x, z);
     m.compose(new THREE.Vector3(x, SURF + h, z), q.setFromAxisAngle(up, -Math.atan2(z2 - z, x2 - x)), one.setScalar(1.4));
-    st.push(stationGeo.clone().applyMatrix4(m));
+    st.push(stationGeo.clone().applyMatrix4(m)); hubAt.push([x, z]);
+    if (ART.model) {
+      // Register the actual turned platform and building, not just the rail centreline.
+      for (const [cx,cz,w,d] of [[0,.045,.18,.027],[-.02,.11,.065,.04]]) {
+        indexForestRoadFootprint([[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>new THREE.Vector3(cx+a,0,cz+b).applyMatrix4(m)));
+      }
+    }
     for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) cells.add((Math.round(x * 16) + i) + ',' + (Math.round(z * 16) + j)); // houses keep off it
   });
   if (st.length) { const sm = new THREE.Mesh(mergeGeometries(st), stationMat); sm.castShadow = sm.receiveShadow = true; sm.name = 'stations'; sm.matrixAutoUpdate = sm.matrixWorldAutoUpdate = false; tierGroups.station.add(sm); }
@@ -211,15 +292,15 @@ function buildLocalTrains() {
     const curve = new THREE.CatmullRomCurve3(run, false, 'centripetal'), L = curve.getLength();
     if (L < 1.5) return;
     for (let i = 0; i < 1 + Math.floor(L / 6); i++) {
-      const cars = [new THREE.Mesh(carGeo, carMat[tier]), new THREE.Mesh(carGeo, carMat[tier])];
-      cars.forEach(c => { c.castShadow = true; tierGroups[tier].add(c); });
+      const cars = [new THREE.Mesh(carGeo[tier], carMat[tier]), new THREE.Mesh(carGeo[tier], carMat[tier])];
+      cars.forEach(c => { c.castShadow = true; markMovingCaster(c); tierGroups[tier].add(c); });
       trains.push({ cars, curve, L, tier, off: Math.random(), speed: .35 / L * (.8 + Math.random() * .4) });
     }
   }));
   console.info('transport:', lines.road.length, 'expressway stretches,', lines.rail.length, '+', lines.branch.length, 'railway stretches,', trains.length, 'trains');
 }
 
-const p = new THREE.Vector3(), q = new THREE.Vector3();
+const p = new THREE.Vector3(), q = new THREE.Vector3(), tierOpacity = {};
 // while a route is shown (js/route.js) the other lines step back so the highlight stands out (user 11-05); eased
 let dimTo = 0, dim = 0;
 export const dimTransport = on => { dimTo = on ? 1 : 0; };
@@ -227,25 +308,32 @@ export const dimTransport = on => { dimTo = on ? 1 : 0; };
 let glowTo = 0, glow = 0;
 export const glowTransport = k => { glowTo = k; };
 export function updateTransport(t, dist) {
-  const o = {};
+  const o = tierOpacity;
   dim += (dimTo - dim) * .12; const keep = 1 - .72 * dim;
   glow += (glowTo - glow) * .15;
   updateRoads({ dim, highlight: glow });
+  if (railPaintedNow) updateRailPaint(camera, { winter: roadWinter(), height: renderer.domElement?.clientHeight || globalThis.innerHeight || 800 });
   for (const tier in SHOW) {
     o[tier] = 1 - THREE.MathUtils.smoothstep(dist, SHOW[tier][1], SHOW[tier][0]);
     if (tier !== 'station') o[tier] = Math.max(o[tier], glow * (tier === 'road' ? .6 : .95));
-    tierGroups[tier].visible = o[tier] > .01;
-    tierMats[tier].forEach(m => { m.opacity = o[tier] * keep; m.visible = tierGroups[tier].visible; });
+    const visible = o[tier] > .01, opacity = o[tier] * keep;
+    tierGroups[tier].visible = visible;
+    for (const m of tierMats[tier]) { m.opacity = opacity; m.visible = visible; }
   }
   if (o.trunk <= .01) return;
   const k = networkTrainScale(dist); // drawn bigger from afar like the houses, but never longer than a row of them
-  trains.forEach(tr => {
-    if (o[tr.tier] <= .01) return;
+  const lit = DAY_UNIFORMS.uLights.value * CAR.glow; // the windows' lamp at night (CAR)
+  for (const tier of ['trunk', 'branch']) carMat[tier][1].emissive.setRGB(CAR.lamp[0] * lit, CAR.lamp[1] * lit, CAR.lamp[2] * lit);
+  for (const tr of trains) {
+    const riding = 1 - THREE.MathUtils.smoothstep(dist, TRAINS_SHOW[tr.tier][1], TRAINS_SHOW[tr.tier][0]) > .01 || glow > .01;
+    for (const c of tr.cars) c.visible = riding;
+    if (o[tr.tier] <= .01 || !riding) continue;
     const raw = ((t * tr.speed + tr.off) % 1 + 1) % 1, u0 = raw < .5 ? raw * 2 : 2 - raw * 2, dir = raw < .5 ? 1 : -1;
-    tr.cars.forEach((c, i) => {
-      const u = Math.min(.998, Math.max(.002, u0 - dir * i * .55 * k / tr.L));
+    for (let i = 0; i < tr.cars.length; i++) {
+      const c = tr.cars[i];
+      const u = Math.min(.998, Math.max(.002, u0 - dir * i * CAR.gap * k / tr.L));
       tr.curve.getPointAt(u, p); tr.curve.getPointAt(Math.min(.999, Math.max(.001, u + .003 * dir)), q);
-      c.scale.setScalar(k); c.position.copy(p); c.position.y += .014; c.lookAt(q.x, c.position.y, q.z); c.rotateY(Math.PI / 2);
-    });
-  });
+      c.scale.setScalar(k); c.position.copy(p); c.position.y += railPaintedNow ? RAIL_PAINT.lift : .014; c.lookAt(q.x, c.position.y, q.z); c.rotateY(Math.PI / 2); // (on the painted bed, or on the old ribbon's top)
+    }
+  }
 }

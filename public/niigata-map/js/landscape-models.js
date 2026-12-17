@@ -102,6 +102,46 @@ export function buildScenicLandscape(s, { THREE, M, add, box, cyl, house, part,
     box(parent, radius * 1.55, .003, depth * .85, M(0xc7dcdf, { roughness: .14, metalness: .28 }), 0, .001, -.022);
   }
 
+  // Kiyotsu's own piece, the tunnel's end (grown from afar: far-detail.js signature). What the place is remembered by
+  // is a dark mouth with a bright sheet of water in it that mirrors the gorge and the sky (coordinator 12-12; as a pale
+  // arch it was a white dot from afar and lost on the snow). So: a block of dark stone with the tunnel's horseshoe
+  // mouth cut in it; in the mouth the sky and the gorge's two rock walls; before it a tray of still water in a dark
+  // stone curb carrying the same sky and walls upside down. The picture and its mirror image are what is read.
+  // Colours, by role (spot-look.js): the frame the dark of the tile (「深的只有瓦和杉」), the light the glass's sky, the
+  // walls the cliffs' rock. Sizes in the model's units: `width` across the block; the mouth is .68 of it.
+  function mirrorPortal(parent, width) {
+    const frame = M(0x3d4650), sky = M(0x9fd2ea), mirror = M(0x9fd2ea, { roughness: .22 }), wall = [rock[1], rock[0]];
+    const w = width / 2, r = w * .68, foot = w * .3, top = foot + r, height = top + w * .28, depth = w * .7, tray = w * .78, curb = w * .1, back = -w * .1;
+    const block = new THREE.Shape([[-w, 0], [w, 0], [w, height], [-w, height]].map(p => new THREE.Vector2(...p)));
+    const mouth = new THREE.Path(); mouth.moveTo(-r, 0); mouth.lineTo(-r, foot);
+    mouth.absarc(0, foot, r, Math.PI, 0, true); mouth.lineTo(r, 0); mouth.closePath(); block.holes.push(mouth);
+    const stone = new THREE.ExtrudeGeometry(block, { depth, bevelEnabled: false, curveSegments: 10 }); stone.translate(0, 0, -depth);
+    add(parent, stone, frame);
+    // its footing goes down into the land (`under`), so on a slope no edge of it hangs in the air; `foot` is its plan
+    // ([half width, back, front] from its origin), for whoever stands it somewhere else (spotmodels.js updateTerrainSpot)
+    // (in the cliffs' rock, not the frame's dark: on the rim it shows down the gorge side, and dark it read as a black
+    // box hanging on the cliff, r2 12-12)
+    const under = w * .6; box(parent, width, under, depth + tray + curb, rock[1], 0, -under, (tray + curb - depth) / 2);
+    parent.userData.foot = [w, depth, tray + curb];
+    // the two walls of the gorge, as a V open to the sky: [x at the foot's outer end, how high, x at its inner end]
+    const walls = [[-r, top * .86, -r * .12], [r, top * .66, r * .3]];
+    const triangle = (a, b, c) => new THREE.ShapeGeometry(new THREE.Shape([a, b, c].map(p => new THREE.Vector2(...p))));
+    add(parent, new THREE.PlaneGeometry(r * 2, top), sky, 0, top / 2, back);
+    walls.forEach(([x, h, to], i) => add(parent, triangle([x, 0], [to, 0], [x, h]), wall[i], 0, 0, back + .002));
+    // the water: the same picture laid flat, its foot at the mouth's foot
+    const water = new THREE.PlaneGeometry(r * 2, tray - back); water.rotateX(-Math.PI / 2);
+    add(parent, water, mirror, 0, .002, (tray + back) / 2);
+    walls.forEach(([x, h, to], i) => { const g = triangle([x, 0], [to, 0], [x, -Math.min(h, tray - back) * .9]); g.rotateX(-Math.PI / 2);
+      add(parent, g, wall[i], 0, .003, back); });
+    // one visitor standing in the water, and their reflection: what says the floor is a mirror, and how large the mouth is
+    // (a person is about a quarter of the mouth's width: the tunnel is some 7 m across) [est]
+    const tall = r * .5, thick = w * .07, at = [r * .3, tray * .35];
+    cyl(parent, thick / 2, thick / 2, tall, frame, at[0], .002, at[1], 6);
+    box(parent, thick, .001, Math.min(tall * .9, tray - at[1]), frame, at[0], .003, at[1] + Math.min(tall * .9, tray - at[1]) / 2);
+    for (const x of [-1, 1]) box(parent, w - r, .012, tray, frame, x * (w + r) / 2, 0, tray / 2);
+    box(parent, width, .012, curb, frame, 0, 0, tray + curb / 2);
+  }
+
   for (const r of plan.roads) {
     ribbon(stages.road, r, r.width * 1.32, pathMat, .004);
     ribbon(stages.road, r, r.width, r.width < .035 ? pathMat : roadMat, .007);
@@ -206,7 +246,7 @@ export function buildScenicLandscape(s, { THREE, M, add, box, cyl, house, part,
         p.x, ground(p.x, p.z) + r * .30, p.z); m.scale.set(1, .62, .8);
     }
     const opening = plan.opening;
-    portal(feature('tunnel-view', opening.x, opening.z, opening.rotation, 2.45), .082);
+    mirrorPortal(feature('tunnel-view', opening.x, opening.z, opening.rotation, 2.45), .2);
     const entrance = plan.pads.find(p => p.id === 'entrance');
     const entry = group(stages.facilities, entrance.x, ground(entrance.x, entrance.z) + .006, entrance.z, Math.PI - .1);
     portal(entry, .063, .075);

@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import { SEASON_KEYS, mixSeasonColour, WIND } from './season-blend.js';
 import { ART } from './art.js';
 import { modelSea } from './palettes.js';
+import { GREENS, GREEN_SEASONS } from './greens.js';
 
 export const SEA_WIND = WIND.strength; // the sea's wind is the map's wind (season-blend.js)
+export const SEA_WIND_DIR = WIND.direction; // and it blows the same way: the waves, the caps and the baked shelter (water.js) read it
 // near: the shallows; shelf: a few km out; deep: tens of km out; open: the open sea
 const SEA_SEASON = {
   spring: { uSeaNear: 0x5ccfd2, uSeaShelf: 0x229bd8, uSeaDeep2: 0x1268b8, uSeaOpen: 0x1256a4 },
@@ -16,7 +18,14 @@ const SEA_SEASON = {
   autumn: { uSeaNear: 0x52c2cc, uSeaShelf: 0x178bcf, uSeaDeep2: 0x0d5aa8, uSeaOpen: 0x0e4c98 },
   winter: { uSeaNear: 0x86bcc2, uSeaShelf: 0x3d84ac, uSeaDeep2: 0x235c8c, uSeaOpen: 0x1b4672 }
 };
-if (ART.mini) for (const season of Object.values(SEA_SEASON)) for (const k in season) season[k] = modelSea(season[k]); // (art.js)
+// (summer line 12-11, greens.js; ?greens=0) outside winter the model's sea is quieter still: less of the bird's-eye
+// map's colour, and the shallows drawn toward the shelf, so the coasts have no bright turquoise ring (measured before:
+// the sea's saturation 39–44 on the page from 45 out, the shallows #7fb9b7 on a shelf of #4e85a1)
+const quietSea = ART.mini && GREENS.on;
+if (ART.mini) for (const [name, season] of Object.entries(SEA_SEASON)) { const quiet = quietSea && GREEN_SEASONS.includes(name);
+  for (const k in season) season[k] = modelSea(season[k], quiet ? GREENS.sea.keep : undefined); // (art.js)
+  if (quiet) { const shelf = new THREE.Color(season.uSeaShelf).lerp(new THREE.Color(season.uSeaDeep2), GREENS.sea.shelf); season.uSeaShelf = shelf.getHex();
+    for (const k in season) season[k] = (k === 'uSeaNear' ? new THREE.Color(season[k]).lerp(shelf, GREENS.sea.near) : new THREE.Color(season[k])).multiplyScalar(GREENS.sea.dark).getHex(); } }
 export const SEA_COLOURS = Object.fromEntries(Object.entries(SEA_SEASON.autumn).map(([k, hex]) => [k, { value: new THREE.Color(hex) }]));
 // each colour in the four seasons, blended every frame by the season weights (season-blend.js), like the land
 const SEA_PALETTE = Object.fromEntries(Object.keys(SEA_COLOURS).map(k => [k, SEASON_KEYS.map(season => new THREE.Color(SEA_SEASON[season][k]))]));
@@ -24,6 +33,7 @@ export function seaSeason() { for (const k in SEA_PALETTE) mixSeasonColour(SEA_C
 export const SEA_ZOOM = { value: 60 }; // the camera's distance (world.js animateWorld): what the sea draws
 export const SEA_SHARED_GLSL = `
 uniform float uSeaWind, uSeaZoom;
+uniform vec2 uSeaWindDir;
 uniform vec3 uSeaNear, uSeaShelf, uSeaDeep2, uSeaOpen;
 float seaFar=40.;   // distance from land (map units), seaWater sets it
 float seaEdge=40.;  // distance from the water's edge
@@ -49,12 +59,13 @@ export const SEA_SURFACE_GLSL = `
 // from afar only the long swell moves the light and nothing shimmers. Wavelengths in map units (1 = 2.8 km): drawn far
 // longer than true, like everything on the map, so they can be seen.
 vec3 seaSlope(vec2 p) {
-  vec2 wind=normalize(vec2(.78,.63));
+  vec2 wind=normalize(uSeaWindDir);
   vec2 g=vec2(0.);
   float L=1.1, warp=wNoise(p*.9)*1.6;
   // calmer the further out the camera is: from afar the sea's surface is a gentle shimmer, up close it heaves
   float strength=(.55+.6*uSeaWind)*mix(.45,1.,waterExposure)*mix(1.,.35,smoothstep(15.,120.,uSeaZoom));
   for(int i=0;i<6;i++){
+    if(float(i)>=uSeaWaveBands) break;
     float vis=1.-smoothstep(.06,.18,waterPixelSize/L);
     if(vis<=0.) break;
     float fi=float(i), ang=(mod(fi,3.)-1.)*.65+sin(fi*2.3)*.25;
@@ -68,7 +79,7 @@ vec3 seaSlope(vec2 p) {
   }
   // a finer chop, drifting with the wind
   float chop=1.-smoothstep(.02,.07,waterPixelSize*12.);
-  if(chop>0.){ vec3 f=waterField(p*12.-wind*uWaterT*.6); g+=f.yz*.012*chop*strength; }
+  if(uSeaWaveBands>=6. && chop>0.){ vec3 f=waterField(p*12.-wind*uWaterT*.6); g+=f.yz*.012*chop*strength; }
   return vec3(g.x,0.,g.y);
 }
 // The sea's marks, drawn like an illustrated map's (user 11-07: from afar the sea is a cartoon, not a surface): short
@@ -76,7 +87,7 @@ vec3 seaSlope(vec2 p) {
 // each fading in and out over some seconds. One per cell at most, few cells lit, more where a broad patch says the
 // wind is up. size: a cell, map units. Drawn only while the stroke is about a pixel thick or more.
 float seaCaps(vec2 p,float size,float density,float seed) {
-  vec2 wind=normalize(vec2(.78,.63)),side=vec2(-wind.y,wind.x);
+  vec2 wind=normalize(uSeaWindDir),side=vec2(-wind.y,wind.x);
   vec2 q=vec2(dot(p,side),dot(p,wind)-uWaterT*size*.10)/size; // drifting before the wind
   q.x+=floor(q.y)*.37;
   vec2 id=floor(q)+seed, f=fract(q)-.5;

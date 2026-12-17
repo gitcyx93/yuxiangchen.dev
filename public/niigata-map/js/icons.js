@@ -4,6 +4,7 @@ import { ART } from './art.js';
 import { glyph, placeGlyph } from './glyphs.js';
 import { LITE } from './quality.js';
 import * as THREE from 'three';
+import { CanvasTarget } from 'three/webgpu';
 import { renderer } from './scene.js';
 import { SPOTS } from './data.js';
 import { S, emit } from './state.js';
@@ -17,6 +18,7 @@ stage.add(new THREE.HemisphereLight(0xffffff, 0xa8c4d4, 1.05 * Math.PI));
 const key = new THREE.DirectionalLight(0xfff3e0, .9 * Math.PI); key.position.set(3, 6, 4); stage.add(key);
 const cam = new THREE.PerspectiveCamera(26, 1, .05, 200); cam.layers.enableAll(); // a place's picture shows it even while the far view leaves it out (far-layers.js)
 const target = new THREE.WebGLRenderTarget(SHOT, SHOT); target.texture.colorSpace = THREE.SRGBColorSpace;
+let photoCanvas;
 const VIEW = new THREE.Vector3(.62, .58, 1).normalize();
 const cache = new Map();
 let active = null, workStarted = false, work = null;
@@ -70,6 +72,7 @@ function batch() {
 // `fit` is how far the camera stands back (smaller = the model fills more)
 function photo(s, w, h, k, fit) {
   const W = Math.round(w * k), H = Math.round(h * k);
+  const canvasBefore = renderer.isWebGPURenderer ? renderer.getCanvasTarget() : null;
   const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   const face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
   const m = s.model, home = m.parent, index = home?.children.indexOf(m);
@@ -86,12 +89,21 @@ function photo(s, w, h, k, fit) {
     stage.add(m); m.position.set(0, 0, 0); m.scale.setScalar(1); m.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
     cam.position.copy(c).addScaledVector(VIEW, r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2)) * fit); cam.lookAt(c);
-    renderer.setRenderTarget(target); renderer.clear(); renderer.render(stage, cam);
-    const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, px);
-    const big = document.createElement('canvas'); big.width = W; big.height = H;
-    const bg = big.getContext('2d'), img = bg.createImageData(W, H);
-    for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); // rows come out upside down
-    bg.putImageData(img, 0, 0);
+    let big;
+    if (canvasBefore) {
+      photoCanvas ||= new CanvasTarget(document.createElement('canvas'));
+      photoCanvas.setSize(W, H, false);
+      renderer.setRenderTarget(null); renderer.setCanvasTarget(photoCanvas);
+      renderer.clear(); renderer.render(stage, cam);
+      big = photoCanvas.domElement;
+    } else {
+      renderer.setRenderTarget(target); renderer.clear(); renderer.render(stage, cam);
+      const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, px);
+      big = document.createElement('canvas'); big.width = W; big.height = H;
+      const bg = big.getContext('2d'), img = bg.createImageData(W, H);
+      for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+      bg.putImageData(img, 0, 0);
+    }
     const out = document.createElement('canvas'); out.width = w; out.height = h;
     const og = out.getContext('2d'); og.imageSmoothingQuality = 'high'; og.drawImage(big, 0, 0, w, h);
     return out.toDataURL('image/png');
@@ -103,6 +115,7 @@ function photo(s, w, h, k, fit) {
     for (const [u, value] of fades) u.value = value;
     m.updateMatrixWorld(true);
     // Restoring the render target also restores its viewport and scissor state.
+    if (canvasBefore) renderer.setCanvasTarget(canvasBefore);
     renderer.setRenderTarget(before, face, level); renderer.setClearColor(clear, alpha);
   }
 }

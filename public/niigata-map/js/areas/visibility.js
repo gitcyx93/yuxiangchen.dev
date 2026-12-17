@@ -9,8 +9,9 @@ const smooth = (value, low, high) => {
   return t * t * (3 - 2 * t);
 };
 
+// (a place anchored on its own spot is its own `area`, and there `near` is its close-up form, not a distance)
 export const areaNearDistance = (area, minimumDistance = 9) =>
-  Math.max(minimumDistance, area.near ?? minimumDistance);
+  Math.max(minimumDistance, typeof area.near === 'number' ? area.near : minimumDistance);
 
 export function areaDistance(area, camera) {
   return Math.max(0, Math.hypot(camera.x - area.x, camera.y - area.y, camera.z - area.z) - area.radius);

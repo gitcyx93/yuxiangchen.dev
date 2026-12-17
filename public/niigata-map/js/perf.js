@@ -1,4 +1,4 @@
-// Agent-facing performance recorder. No panel, hotkeys or per-frame display.
+// Shared recorder for agent captures and the collapsed-by-default performance panel.
 // Tools call niigataMap.agent.record/run from a browser or tools/map.cjs.
 import { renderer, camera, controls } from './scene.js';
 import { S } from './state.js';
@@ -9,8 +9,35 @@ import { devError } from './dev-text.js';
 
 let agent = null;
 let captureSize = null;
-const gl = renderer.getContext();
+const gl = renderer.isWebGLRenderer ? renderer.getContext() : null;
 const recorder = createPerfRecorder({ gl, metadata });
+let panelActive=false, panelEpoch=0, gpuPending=false, gpuMs=null, previousTimestamp;
+const webGPUTimer=()=>renderer.backend?.isWebGPUBackend && renderer.backend.device?.features?.has('timestamp-query');
+
+export function setPerfTelemetry(active){
+  if(panelActive===active)return;
+  panelActive=active;panelEpoch++;gpuMs=null;recorder.setLive(active);
+  if(active&&webGPUTimer()){
+    previousTimestamp=renderer.backend.trackTimestamp;
+    renderer.backend.trackTimestamp=true;
+  }else if(!active&&previousTimestamp!==undefined){
+    renderer.backend.trackTimestamp=previousTimestamp;previousTimestamp=undefined;
+  }
+}
+
+export function samplePerfTelemetry(){
+  if(!panelActive)return null;
+  const summary=recorder.snapshot(),webgpu=!!renderer.backend?.isWebGPUBackend;
+  if(webGPUTimer()&&!gpuPending&&renderer.backend.timestampQueryPool?.render){
+    const epoch=panelEpoch;gpuPending=true;
+    // r186 reports the last completed render frame, not elapsed CPU time.
+    renderer.resolveTimestampsAsync('render').then(ms=>{
+      if(epoch===panelEpoch&&Number.isFinite(ms)&&ms>=0)gpuMs=ms;
+    }).catch(()=>{if(epoch===panelEpoch)gpuMs=null;}).finally(()=>{gpuPending=false;});
+  }
+  return {frameMs:summary.frame.p50,cpuMs:summary.cpu.p50,gpuMs:summary.frames?(webgpu?gpuMs:summary.gpu.p50):null,
+    gpuScope:webgpu?'渲染通道':'渲染提交区间',draws:summary.calls.p50};
+}
 const viewportKey = () => [innerWidth, innerHeight, renderer.getPixelRatio()].join('/');
 const captureKey = adaptive => adaptive ? [innerWidth, innerHeight].join('/') : viewportKey();
 
@@ -34,8 +61,9 @@ export function startupReport() {
 }
 
 function metadata() {
-  const debug = gl.getExtension('WEBGL_debug_renderer_info');
-  const gpuName = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+  const gpuName = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl ? gl.getParameter(gl.RENDERER)
+    : renderer.backend.adapter?.info?.description || renderer.backend.device?.adapterInfo?.description || 'WebGPU';
   return {
     build: globalThis.NIIGATA_BUILD || { branch: 'unversioned', commit: null, dirty: null },
     environment: {
@@ -76,7 +104,8 @@ export const perfRenderBegin = () => recorder.beginGPU();
 export function perfEnd() {
   if (!recorder.active) return;
   recorder.endFrame({ ...renderer.info.render, ...renderer.info.memory,
-    programs: renderer.info.programs?.length || 0 });
+    calls: renderer.info.render.drawCalls ?? renderer.info.render.calls,
+    programs: renderer.info.programs?.length ?? null });
 }
 function interrupt(reason) { agent?.cancel(reason); recorder.cancel(reason); }
 document.addEventListener('visibilitychange', () => {

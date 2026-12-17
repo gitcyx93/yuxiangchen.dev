@@ -1,3 +1,7 @@
+import { forestMaterial, CARD_LOOK } from './forest-nodes.js';
+import { NATIVE_FOREST_REQUESTED, registerNativeForestMember } from './native-map/forest/forest-source.js';
+import { nameLayer } from './far-layers.js';
+import {publishDirtyAttribute,writeDirtyFloats} from './dirty-attribute.js';
 // The close form of the map's ordinary trees: the woods, the trees of the plain, the villages' yard trees and windbreaks
 // (mountain.js) and, through closeTreeInstances, the trees of the places (sight-near.js). From afar a tree is a picture of
 // a downloaded low-poly model, nearer that model itself (tree-lod.js); nearer still (nature-species.js TREE_CLOSE, the
@@ -15,21 +19,24 @@
 // spread and bowed under it (TREE_LOAD), cherries pink in spring (TREE_CHERRY), persimmons' fruit from autumn into the
 // snow. What a card adds: its shape (a leaf, a spray of needles, a tuft, a clump of leaves drawn into it), light seen
 // through the leaves toward the sun and a soft rim on the sunlit edge. Near and mid cast into the shadow map, far not.
-// Only in a close-up scene (near-scenes.js): elsewhere every tree keeps its middle-distance form.
+// Only the tabletop art replaces terrain trees with cards; ordinary POIs also draw their own card trees.
 // ?near=off: none of it.
 import * as THREE from 'three';
 import { NATURE } from './nature-models.js';
 import { TREE_CLOSE, TREE_CLOSE_VS, TREE_CLOSE_FS, TREE_SHAPE_GLSL } from './nature-species.js';
 import { TREE_FORM_GLSL, TREE_FORM_UNIFORMS, LOD_GLSL, NEAR_TREE_HOOKS } from './tree-lod.js';
-import { SEASON_GLSL, WIND_GLSL, windUniforms, SNOW_LIES } from './season-blend.js';
+import { SEASON_GLSL, WIND_GLSL, windUniforms, seasonUniforms, SNOW_LIES } from './season-blend.js';
+import { winterLots } from './forest-depth.js';
 import { TREE_LOAD } from './trees.js';
-import { NEAR_ENABLED } from './near-site.js';
-import { sceneWeight } from './near-scenes.js';
+
 import { ART } from './art.js';
-const treeScene = ART.model ? () => 1 : sceneWeight; // (the model: the close form everywhere, nature-species.js TREE_CLOSE)
+import { renderer, sun } from './scene.js';
 import { SHRINK } from './fade.js';
 import { markKind } from './show-law.js';
 import { cardTemplate, cardVariant, CARD_VARIANTS, CARD_SPECIES } from './card-trees.js';
+import { CANOPY_RANGE, canopyIndex, canopyMidFloor, retainNearTrees } from './canopy-lod.js';
+
+const layeredCanopy = () => ART.model && renderer.backend?.isWebGPUBackend && !NATIVE_FOREST_REQUESTED;
 
 // a tree's height on screen (px) where the tiers meet: near above the first band, far below the second
 export const CARD_TIER_PX = Object.freeze({ near: [250, 330], far: [55, 75], always: 420 });
@@ -92,7 +99,7 @@ float cardTwig( vec4 c ) {
   float limbs = 1. - smoothstep( .03, .06, abs( fract( a + .5 ) - .5 ) * r );   // three or four limbs out from below
   // a haze of short twigs, each cell of the clump its own stroke at its own angle
   vec2 g = c.xy * 11., cell = floor( g ), f = fract( g ) - .5, h = cardH2( cell ); float b = h.x * 3.14159;
-  float twig = ( 1. - smoothstep( .035, .07, abs( dot( f, vec2( -sin( b ), cos( b ) ) ) ) ) ) * step( length( f ), .45 ) * step( .3, h.y );
+  float twig = ( 1. - smoothstep( .035, .07, abs( dot( f, vec2( -sin( b ), cos( b ) ) ) ) ) ) * step( length( f ), .45 ) * step( ${CARD_LOOK.twigHaze.toFixed(2)}, h.y );
   return max( limbs * step( r, .95 ), twig );
 }
 float tierNoise() { return fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ) + vec2( 7., 23. ), vec2( .06711056, .00583715 ) ) ) ); }
@@ -191,7 +198,7 @@ function closeFragment(near) {
     vec3 toFocus = uViewFocus - cameraPosition; float reach = max( length( toFocus ), 1e-4 ); vec3 axis = toFocus / reach, rel = vCardW - cameraPosition;
     float along = dot( rel, axis ), off = length( rel - axis * along ) / max( along, 1e-4 );
     float before = 1. - smoothstep( reach * ${MAKE_WAY.before[0].toFixed(2)}, reach * ${MAKE_WAY.before[1].toFixed(2)}, along );
-    float inCone = 1. - smoothstep( ${MAKE_WAY.cone[0].toFixed(3)}, ${MAKE_WAY.cone[1].toFixed(3)}, off );
+    float inCone = ( 1. - smoothstep( ${MAKE_WAY.cone[0].toFixed(3)}, ${MAKE_WAY.cone[1].toFixed(3)}, off ) ) * ( 1. - smoothstep( ${MAKE_WAY.radius[0].toFixed(3)}, ${MAKE_WAY.radius[1].toFixed(3)}, off * along ) );
     float atEye = 1. - smoothstep( reach * ${MAKE_WAY.eye[0].toFixed(2)}, reach * ${MAKE_WAY.eye[1].toFixed(2)}, length( rel ) );
     if ( fract( closeNoise() + .37 ) < max( inCone * before, atEye ) * uMakeWay ) discard; }`);
   // a bare crown: a net of twigs, not a haze; the fruit is there from autumn into winter
@@ -229,7 +236,9 @@ function closeFragment(near) {
 // Trees make way (the shader above). cone: the tangent of the half-angle round the line of sight inside which a tree
 // is cleared, soft between the two; before: only what stands nearer than these shares of the way to the point in view;
 // eye: and everything this near the eye itself (shares of that distance). ?makeway=0 to compare.
-export const MAKE_WAY = { cone: [.14, .32], before: [.72, .92], eye: [.1, .24], on: { value: new URLSearchParams(globalThis.location?.search || '').get('makeway') === '0' ? 0 : 1 } };
+// radius (round 3): and no wider across than this (map units, one to two tree heights): from high above a wood the cone
+// had grown wide enough to clear a whole hillside under the view
+export const MAKE_WAY = { cone: [.14, .32], radius: [.12, .24], before: [.72, .92], eye: [.1, .24], on: { value: new URLSearchParams(globalThis.location?.search || '').get('makeway') === '0' ? 0 : 1 } };
 const VIEW_FOCUS = { value: new THREE.Vector3() };
 // The map moves this same vector during camera and scene updates. All draws read its current coordinates.
 export const bindTreeViewFocus = target => { VIEW_FOCUS.value = target; };
@@ -241,18 +250,35 @@ function closeMaterial(near, tier) {
   const list = materials.get(near); if (list[key]) return list[key];
   const uniforms = { ...near.uniforms, ...windUniforms, uSnowLies: SNOW_LIES, uTierPx: TIER_UNIFORM, uForceTier: FORCE_TIER, uViewFocus: VIEW_FOCUS, uMakeWay: MAKE_WAY.on };
   const defines = { ...near.defines, CARD_TIER: tier };
+  // (WebGPU: the crowns take the sun's shadow map, forest-nodes.js TREE_SHADOW; the map's own sun shadow node)
+  if (near.isNodeMaterial) return list[key] = forestMaterial(uniforms,'close',defines,{ makeWay: MAKE_WAY, load: TREE_LOAD, sunShadow: sun.shadow.shadowNode });
   const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: closeFragment(near), defines, uniforms, lights: true, fog: true, alphaToCoverage: true, side: THREE.DoubleSide });
   m.userData.depth = new THREE.ShaderMaterial({ vertexShader: `${HEAD}\nvoid main() {\n${BODY}\n}`, fragmentShader: DEPTH_FS, defines, uniforms, side: THREE.DoubleSide });
   return list[key] = m;
 }
 const NAMES = ['aPos', 'aNrm', 'aInfo', 'aLow'], SIZES = { aPos: 3, aNrm: 3, aInfo: 4, aLow: 1 };
 function room(g, n) { // instance attributes for n trees
-  for (const name of NAMES) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * SIZES[name]), SIZES[name]).setUsage(THREE.DynamicDrawUsage));
+  // r186 WebGPU re-uploads DynamicDrawUsage even at the same version. push()
+  // already marks changed floats and publishes them before a visible draw.
+  // Growth replaces each attribute, so the first upload includes the copied prefix.
+  for (const name of NAMES) {
+    const size = SIZES[name];
+    const attr = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
+    if (!renderer.backend?.isWebGPUBackend) attr.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute(name, attr);
+  }
   g.userData.room = n; g._maxInstanceCount = undefined; // (three keeps the first count it saw)
 }
 // the batches of one species: [variant][tier] → mesh, made when its first near batch arrives
-function speciesBatches(scene, kind, near) {
-  if (tiers.has(kind)) return tiers.get(kind);
+const sightTiers=new Map(), sightForms=new Map();
+// Variants share meshes. Register each once at creation, including sight batches
+// created between the count reset and publication in the same update.
+const closeMeshes = [];
+// Row identity belongs to a physical batch, not a variant (some share a mesh).
+const cardRows = Symbol('cardRows');
+let nextCardBase = 0;
+function speciesBatches(scene, kind, near, groups=tiers) {
+  if (groups.has(kind)) return groups.get(kind);
   const file = NATURE[kind].file, list = [];
   if (NATURE[kind].file === 'tree_default' && !near.material.defines.TREE_CHERRY) { near.material.defines.TREE_CHERRY = ''; near.material.needsUpdate = true; }
   // (the far form is a few clumps: one build of it serves all three)
@@ -261,32 +287,46 @@ function speciesBatches(scene, kind, near) {
   const midBuilds = ['tree_oak', 'tree_thin', 'tree_pineRoundD', 'tree_pineSmallA'].includes(file) ? 1 : 2;
   for (let v = 0; v < CARD_VARIANTS; v++) list.push(cardTemplate(file, v).map((template, tier) => tier === 2 && v ? list[0][2] : tier === 1 && v >= midBuilds ? list[v % midBuilds][1] : (() => {
     const g = new THREE.InstancedBufferGeometry(), material = closeMaterial(near.material, tier);
-    g.index = template.index; for (const [name, attr] of Object.entries(template.attributes)) g.setAttribute(name, attr);
+    g.index = layeredCanopy() ? canopyIndex(template,tier) : template.index;
+    for (const [name, attr] of Object.entries(template.attributes)) g.setAttribute(name, attr);
     room(g, 16); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
     const mesh = markKind(new THREE.Mesh(g, material), 'tree');
-    mesh.castShadow = tier < 2; mesh.receiveShadow = true; mesh.customDepthMaterial = material.userData.depth; mesh.frustumCulled = false;
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = material.userData.depth; mesh.frustumCulled = false;
     Object.assign(mesh.userData, { pilotWoods: true, pilotNear: true, pilotClose: true, aloft: false, kind, variant: v, tier, count: 0 });
-    mesh.visible = false; scene.add(mesh); return mesh;
+    mesh.visible = false; scene.add(mesh);
+    mesh[cardRows] = [];
+    closeMeshes.push(mesh);
+    if(NATIVE_FOREST_REQUESTED&&near.userData.source){
+      if(groups===tiers)registerNativeForestMember(scene,mesh);
+      else nameLayer(mesh,'forest');
+    }
+    return mesh;
   })()));
-  tiers.set(kind, list); return list;
+  groups.set(kind, list); return list;
 }
 function push(mesh, src, i) {
-  const g = mesh.geometry, n = mesh.userData.count;
+  const g = mesh.geometry, n = mesh.userData.count, rows = mesh[cardRows];
+  // Only GPU tile rows are immutable. Sight and legacy batches reuse mutable
+  // arrays and must invalidate any tile identity previously occupying this row.
+  const id = src.base == null ? -1 : src.base + i;
+  if (id >= 0 && rows[n] === id) { mesh.userData.count = n + 1; return; }
   if (n >= g.userData.room) { const old = NAMES.map(name => g.attributes[name].array); room(g, g.userData.room * 2); NAMES.forEach((name, k) => g.attributes[name].array.set(old[k])); }
-  for (const name of NAMES) { const s = SIZES[name], dst = g.attributes[name].array, from = src[name]; for (let j = 0; j < s; j++) dst[n * s + j] = from[i * s + j]; }
+  for (const name of NAMES) { const s = SIZES[name]; writeDirtyFloats(g.attributes[name],n*s,src[name],i*s,s); }
+  rows[n] = id; // room growth copies the complete old attribute prefix
   mesh.userData.count = n + 1;
 }
 // which tiers a tree this tall on screen (px) is drawn in: one, or the two either side of a band
 const band = TIER_UNIFORM.value;
 const inTier = (px, tier) => FORCE_TIER.value >= 0 ? tier === FORCE_TIER.value
   : tier === 0 ? px > band.x : tier === 1 ? px > band.z && px < band.y : px < band.w;
-// the tallest-but-n of a list of heights (px), or 0 when there are no more than n
-const tallest = (list, count, n) => count <= n ? 0 : list.subarray(0, count).sort().at(count - 1 - n);
-const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(), pxs = new Float32Array(8192);
+// Both tier cutoffs read the same sorted prefix of screen heights.
+const tallest = (list, count, n) => count <= n ? 0 : list[count - 1 - n];
+const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere();
+let pxs = new Float32Array(8192);
 
 // The trees of the places (sight-near.js): marks in a place model's own frame, read through the model's matrix each
-// time the batches are filled, so they follow the model as it grows and settles with the zoom. Drawn only while the
-// model shows its close-up form (sight-near.js SIGHT_NEAR.swap): from farther the model's own ball trees stand there.
+// time the batches are filled, so they follow the model as it grows and settles with the zoom.
+// Mapped marks use the grove at every size; other marks are near details of a separate asset.
 const sights = []; // { root, list: [{ p, h, file, tone }] }
 let sightSwap = [2.6, 4.6];
 export function sightCardTrees(root, list) {
@@ -295,57 +335,130 @@ export function sightCardTrees(root, list) {
   sights.push({ root, list });
 }
 export const setSightSwap = swap => { sightSwap = swap; };
+// The miniature renderer does not run the legacy near-tree pass. Give it the
+// same authoring marks, after the landmark's own scale and lift are applied.
+export function visitSightTrees(eye, visit) {
+  const reach = (sightSwap[0] + sightSwap[1]) * .5;
+  for (const { root, list } of sights) {
+    if (!root.parent || !root.visible) continue;
+    const distance = root.position.distanceTo(eye);
+    if (distance > 31) continue;
+    root.updateWorldMatrix(true, false);
+    const k = _w.setFromMatrixColumn(root.matrixWorld, 1).length();
+    for (const t of list) if (t.mapped || distance <= reach) visit(_w.copy(t.p).applyMatrix4(root.matrixWorld), t.h*k, t.file, t.tone);
+  }
+}
 const _w = new THREE.Vector3(), sightBuf = { aPos: new Float32Array(3), aNrm: new Float32Array([0, .95, 0]), aInfo: new Float32Array(4), aLow: new Float32Array(1) };
 
-if (NEAR_ENABLED) {
-  let sceneRef = null;
+{
   NEAR_TREE_HOOKS.added = (scene, near) => {
-    sceneRef = scene;
     const kind = NATURE.findIndex(entry => entry.geometry && near.geometry.attributes.position === entry.geometry.attributes.position);
     if (kind < 0 || !CARD_SPECIES[NATURE[kind].file]) return;
-    speciesBatches(scene, kind, near); sources.push({ near, kind });
+    speciesBatches(scene, kind, near);
+    if(NATIVE_FOREST_REQUESTED&&near.userData.source)sightForms.set(kind,near);
+    if (!ART.model) return;
+    const base = near.userData.selection ? nextCardBase : null;
+    if (base !== null) nextCardBase += near.userData.source.instanceCount;
+    const source = { near, kind, base };
+    sources.push(source);
+    return source;
   };
   // after the near trees in view are chosen (tree-lod.js updateNearTrees): of those, the ones near and large enough.
   // A tree that is wholly in its close form leaves the near batch, so it is not handed to the graphics card twice.
-  const tall = (near, i, d) => { const info = near.geometry.attributes.aInfo.array[i * 4], low = near.geometry.attributes.aLow.array[i];
+  const tall = (near, i, d, A) => { const info = A.aInfo.array[i * 4], low = A.aLow.array[i];
     return info * (1 + (SHRINK.value * near.material.uniforms.uLowGrow.value - 1) * low) * TREE_FORM_UNIFORMS.uShowFocal.value / Math.max(d, .01); };
   // in view (with room for the shadow it throws into view): a tree out of it keeps its low-poly form, shadow and all
-  const inView = (src, i) => { const s = src.aInfo[i * 4] * 1.6; sphere.center.set(src.aPos[i * 3], src.aPos[i * 3 + 1] + s * .3, src.aPos[i * 3 + 2]); sphere.radius = s; return frustum.intersectsSphere(sphere); };
-  const fill = (kind, src, i, px) => {
-    const list = tiers.get(kind); if (!list) return;
+  const inView = (view, pos, info, i) => { const s = info[i * 4] * 1.6; sphere.center.set(pos[i * 3], pos[i * 3 + 1] + s * .3, pos[i * 3 + 2]); sphere.radius = s; return view.intersectsSphere(sphere); };
+  const fill = (kind, src, i, px, groups=tiers) => {
+    const list = groups.get(kind); if (!list) return;
     const v = cardVariant(src.aInfo[i * 4 + 2]);
     for (let t = 0; t < 3; t++) if (inTier(px, t)) push(list[v][t], src, i);
   };
-  NEAR_TREE_HOOKS.updated = camera => {
-    const [full, none] = TREE_CLOSE.swap, [faint, clear] = TREE_CLOSE.pixels; let within = 0, seen = 0; eye.copy(camera.position);
-    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(viewProj);
-    for (const s of sources) { // every such tree inside the full range, and how far it is
-      const near = s.near; s.found = 0; if (!near.visible) continue;
-      const A = near.geometry.attributes, src = { aPos: A.aPos.array, aInfo: A.aInfo.array }, pos = src.aPos; let n = 0;
-      for (let i = 0, end = near.geometry.instanceCount; i < end; i++) { const d = Math.hypot(pos[i * 3] - eye.x, pos[i * 3 + 1] - eye.y, pos[i * 3 + 2] - eye.z), px = tall(near, i, d);
-        if (d < none && px > faint && treeScene(pos[i * 3], pos[i * 3 + 2]) > 0) { n++; if (within < far.length) far[within++] = d; if (seen < pxs.length && inView(src, i)) pxs[seen++] = px; } }
-      s.found = n;
+  // Retained runs only move left, after a tree leaves the low-poly batch.
+  function shiftRun(ids, src, start, end, removed) {
+    if (ids) {
+      for (let j = start; j < end; j++) ids[j - removed] = ids[j];
+    } else {
+      for (const name of NAMES) {
+        const n = SIZES[name];
+        src[name].copyWithin((start - removed) * n, start * n, end * n);
+      }
     }
-    // the tiers' bands, moved up where too many trees would stand in the near or middle tier
-    // (a tree this big on screen is always near, however many there are: a clump card would show as a plane)
-    const nearAt = Math.min(CARD_TIER_PX.always, Math.max(CARD_TIER_PX.near[0], tallest(pxs, seen, CARD_TIER_MOST.near))), midAt = Math.max(CARD_TIER_PX.far[0], tallest(pxs, seen, CARD_TIER_MOST.mid));
+  }
+  // Scratch for this selection only. Keep the original JS precision for strict
+  // tier boundaries; far and pxs are rounded, sorted samples, not draw data.
+  const visibleCards = [], cardSources = [];
+  NEAR_TREE_HOOKS.winterLots = () => layeredCanopy() && winterLots(seasonUniforms.uSeasonWeights.value);
+  NEAR_TREE_HOOKS.updated = (camera, selected = sources, view, wholeTrees = false) => {
+    const canopy = layeredCanopy();
+    const [full, none] = canopy ? CANOPY_RANGE : TREE_CLOSE.swap, [faint, clear] = TREE_CLOSE.pixels;
+    let within = 0, seen = 0; eye.copy(camera.position);
+    if (!view) {
+      viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      view = frustum.setFromProjectionMatrix(viewProj);
+    }
+    let cursor = 0;
+    cardSources.length = 0;
+    for (const s of selected) {
+      const near = s.near; if (!near.visible) continue;
+      const ids = near.userData.selection, A = (ids ? near.userData.source : near.geometry).attributes;
+      const pos = A.aPos.array, info = A.aInfo.array;
+      if (canopy && ids) {
+        retainNearTrees(ids,pos,info,eye,wholeTrees);
+        if (!ids.length) { near.visible = false; continue; }
+      }
+      const start = cursor;
+      for (let j = 0, end = ids ? ids.length : near.geometry.instanceCount; j < end; j++) {
+        const i = ids ? ids[j] : j, d = Math.hypot(pos[i * 3] - eye.x, pos[i * 3 + 1] - eye.y, pos[i * 3 + 2] - eye.z);
+        if (!(d < none)) continue;
+        const px = tall(near, i, d, A);
+        if (!(px > faint)) continue;
+        if (!canopy && within < far.length) far[within++] = d;
+        if (!inView(view, pos, info, i)) continue;
+        // A slope can contain over 16,000 trees. The first tiles need not
+        // be the nearest ones, so include the whole view in the budget.
+        if (canopy && seen === pxs.length) {
+          const larger = new Float32Array(seen * 2); larger.set(pxs); pxs = larger;
+        }
+        if (seen < pxs.length) pxs[seen++] = px;
+        visibleCards[cursor++] = j; visibleCards[cursor++] = d; visibleCards[cursor++] = px;
+      }
+      if (cursor !== start) { s.cardEnd = cursor; cardSources.push(s); }
+    }
+    if (seen > Math.min(CARD_TIER_MOST.near, CARD_TIER_MOST.mid)) pxs.subarray(0, seen).sort();
+    // At a grazing angle dozens of crowns can exceed 420 px. Once even the
+    // 17th does, keep the 3D branch clusters but raise the single-leaf band.
+    const top = Math.max(CARD_TIER_PX.near[0], tallest(pxs, seen, CARD_TIER_MOST.near));
+    const nearAt = canopy ? top + 2 * Math.max(0,top - CARD_TIER_PX.always) : Math.min(CARD_TIER_PX.always,top);
+    const midAt = Math.max(CARD_TIER_PX.far[0], canopy ? canopyMidFloor(pxs, seen) : tallest(pxs, seen, CARD_TIER_MOST.mid));
     band.set(nearAt, nearAt * CARD_TIER_PX.near[1] / CARD_TIER_PX.near[0], midAt, midAt * CARD_TIER_PX.far[1] / CARD_TIER_PX.far[0]);
     // more than can be drawn so: the range draws in to the nearest of them
     let reach = none; if (within > TREE_CLOSE.most) { const list = far.subarray(0, within).sort(); reach = list[TREE_CLOSE.most]; }
     const whole = full * reach / none; CLOSE_RANGE.value.set(whole, reach);
-    const meshes = [...new Set([...tiers.values()].flatMap(list => list.flat()))];
-    for (const mesh of meshes) mesh.userData.count = 0;
-    for (const s of sources) {
-      if (!s.found) continue;
-      const near = s.near, A = near.geometry.attributes, src = { aPos: A.aPos.array, aNrm: A.aNrm.array, aInfo: A.aInfo.array, aLow: A.aLow.array }, pos = src.aPos;
-      let kept = 0;
-      for (let i = 0, end = near.geometry.instanceCount; i < end; i++) {
-        const d = Math.hypot(pos[i * 3] - eye.x, pos[i * 3 + 1] - eye.y, pos[i * 3 + 2] - eye.z), px = d < reach ? tall(near, i, d) : 0, scene = px > faint ? treeScene(pos[i * 3], pos[i * 3 + 2]) : 0, close = scene > 0 && inView(src, i), only = close && scene >= 1 && d < whole && px > clear;
-        if (close) fill(s.kind, src, i, px);
-        if (!only && kept !== i) for (const name of NAMES) { const n = SIZES[name], a = src[name]; for (let j = 0; j < n; j++) a[kept * n + j] = a[i * n + j]; }
-        if (!only) kept++;
+    for (const mesh of closeMeshes) mesh.userData.count = 0;
+    cursor = 0;
+    for (const s of cardSources) {
+      const near = s.near, ids = near.userData.selection, A = (ids ? near.userData.source : near.geometry).attributes;
+      const src = { base: s.base, aPos: A.aPos.array, aNrm: A.aNrm.array, aInfo: A.aInfo.array, aLow: A.aLow.array };
+      // Visit only card candidates. Until the first fully replaced tree, the
+      // entire low-poly selection (including offscreen casters) stays in place.
+      let start = 0, removed = 0;
+      for (; cursor < s.cardEnd; cursor += 3) {
+        const j = visibleCards[cursor], d = visibleCards[cursor + 1], px = visibleCards[cursor + 2];
+        if (!(d < reach)) continue;
+        fill(s.kind, src, ids ? ids[j] : j, px);
+        if (d < whole && px > clear) {
+          if (removed && start < j) shiftRun(ids, src, start, j, removed);
+          start = j + 1; removed++;
+        }
       }
-      near.geometry.instanceCount = kept; near.visible = kept > 0;
+      if (!removed) continue;
+      const end = ids ? ids.length : near.geometry.instanceCount;
+      if (start < end) shiftRun(ids, src, start, end, removed);
+      const kept = end - removed;
+      if (ids) ids.length = kept;
+      else near.geometry.instanceCount = kept;
+      near.visible = kept > 0;
     }
     // the places' trees
     const focal = TREE_FORM_UNIFORMS.uShowFocal.value;
@@ -356,13 +469,21 @@ if (NEAR_ENABLED) {
         const kind = NATURE.findIndex(e => e.file === t.file); if (!tiers.has(kind)) continue;
         _w.copy(t.p).applyMatrix4(root.matrixWorld); const size = t.h * k, d = _w.distanceTo(eye), px = size * focal / Math.max(d, .01);
         if (px < faint) continue;
-        sightBuf.aPos.set([_w.x, _w.y, _w.z]); sightBuf.aInfo.set([size, NATURE[kind].kind, t.tone, t.band ?? .45]); // (band: where it turns on the autumn ramp, mountain.js fallAt; a place may give its maples the red end)
-        fill(kind, sightBuf, 0, px);
+        _w.toArray(sightBuf.aPos);
+        const info = sightBuf.aInfo;
+        info[0] = size; info[1] = NATURE[kind].kind; info[2] = t.tone;
+        info[3] = t.band ?? .45; // a place may give its maples the red end of the autumn ramp
+        let groups=tiers;
+        if(sightForms.has(kind)){
+          groups=sightTiers;
+          if (!groups.has(kind)) speciesBatches(sceneRef, kind, sightForms.get(kind), groups);
+        }
+        fill(kind, sightBuf, 0, px, groups);
       }
     }
-    for (const mesh of meshes) {
+    for (const mesh of closeMeshes) {
       const g = mesh.geometry; g.instanceCount = mesh.userData.count; mesh.visible = mesh.userData.count > 0;
-      if (mesh.visible) for (const name of NAMES) { const at = g.attributes[name]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, mesh.userData.count * SIZES[name]); }
+      if (mesh.visible) for (const name of NAMES) publishDirtyAttribute(g.attributes[name]);
     }
   };
 }
@@ -389,7 +510,11 @@ export function findCloseTree(file, x, z, minSize = 0) {
 // (reviews: what the close-form pass made of the trees near (x, z))
 export function closeTreeDebug(x, z, r = .05) {
   const out = [];
-  for (const s of sources) { const g = s.near.geometry, A = g.attributes;
-    for (let i = 0; i < g.instanceCount; i++) if (Math.hypot(A.aPos.array[i * 3] - x, A.aPos.array[i * 3 + 2] - z) < r) out.push({ kenney: NATURE[s.kind].file, i, size: A.aInfo.array[i * 4], low: A.aLow.array[i], visible: s.near.visible }); }
+  for (const s of sources) {
+    const ids = s.near.userData.selection, g = ids ? s.near.userData.source : s.near.geometry, A = g.attributes;
+    for (let j = 0, n = ids ? ids.length : g.instanceCount; j < n; j++) {
+      const i = ids ? ids[j] : j;
+      if (Math.hypot(A.aPos.array[i * 3] - x, A.aPos.array[i * 3 + 2] - z) < r) out.push({ kenney: NATURE[s.kind].file, i: j, size: A.aInfo.array[i * 4], low: A.aLow.array[i], visible: s.near.visible });
+    } }
   return { out, band: band.toArray(), range: CLOSE_RANGE.value.toArray(), sources: sources.length };
 }

@@ -1,3 +1,4 @@
+import { brickNodes } from '../town-material-nodes.js';
 // Tiled wall bands from the original detailed builder. The solid backing and the tiled rim at
 // corners, openings and parapets never change; only internal tiles can become a shaded rectangle.
 import * as THREE from 'three';
@@ -29,6 +30,7 @@ function material(atlas, snow, baked) {
   const mat=new THREE.MeshStandardMaterial({roughness:FTILE.rough,metalness:0});
   mat.userData.nearLit='house'; mat.userData.kind='house';
   mat.onBeforeCompile=s=>{
+    brickNodes(s,atlas,baked);
     s.uniforms.townBrickAtlas={value:atlas}; s.uniforms.townBrickSnow=snow;
     const facets=baked?.bevel;
     if(facets) s.uniforms.townBrickBevel={value:facets};

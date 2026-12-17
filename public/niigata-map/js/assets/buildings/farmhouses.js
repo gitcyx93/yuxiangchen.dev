@@ -12,6 +12,8 @@ import { defineAsset } from '../core/registry.js';
 import { assetMaterial } from '../core/look.js';
 import { Pieces, at, tone, mixc, IDENTITY } from '../parts/pieces.js';
 import { minkaParts } from '../parts/minka.js';
+import { Soft } from '../parts/soft.js';
+import { irimoyaRoof } from '../parts/castle.js';
 
 const SIZE = { length: { label: '长（米）', min: 4, max: 18, step: .2 }, width: { label: '宽（米）', min: 3, max: 8, step: .2 }, footing: { label: '基础加深（米）', min: 0, max: 2, step: .1, value: 0 } };
 const size = (length, width) => ({ ...SIZE, length: { ...SIZE.length, value: length }, width: { ...SIZE.width, value: width } });
@@ -37,14 +39,19 @@ defineAsset({
 });
 
 defineAsset({
-  name: 'house-tiled', label: '瓦顶房',
-  params: size(12.3, 4.6),
+  // irimoya: the great hip-and-gable roof (入母屋) of a landlord's or a headman's house, in place of the plain gable: a
+  // hipped skirt of grey tile round the eaves, a gable roof over the middle (the castle's tiled roof, parts/castle.js,
+  // with almost no lift at the corners). [est: the skirt's and the gable's shares]
+  name: 'house-tiled', label: '瓦顶房（可做入母屋大屋顶）',
+  params: { ...size(12.3, 4.6), irimoya: { label: '入母屋大屋顶', min: 0, max: 1, step: 1, value: 0 } },
   budget: { triangles: 110000 },
-  build({ length, width, footing }, ctx) {
+  build({ length, width, footing, irimoya = 0 }, ctx) {
     const r = rng(ctx.seed), C = ctx.look.albedo, K = minkaParts(C), P = new Pieces(), F = IDENTITY, hl = length / 2, hw = width / 2, h = 2.5, rise = (hw + .8) * .62;
     K.foundation(P, F, hl, hw, r, footing);
     K.walls(P, F, hl, hw, h, r, (side, i, n) => side === 0 ? (i === 0 ? 'door' : i < n - 1 ? (i % 2 ? 'shoji' : 'glass') : { kind: 'wall', window: true }) : (i % 2 ? { kind: 'wall', window: true } : 'wall'), { low: .9, plaster: C.plasterWhite });
     if (length > 6) K.engawa(P, F, -hl + 1.82, hl - 1.82, hw, h, r, -1, .95);
+    if (irimoya) { const S = new Soft(); irimoyaRoof(S, P, r, C, { a: hl, b: hw, y: h + .16 });
+      const g = finish(ctx, P, []), m = new THREE.Mesh(S.geometry(), assetMaterial(ctx, { albedo: true, roughness: .9, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; g.add(m); return g; }
     for (const e of [-1, 1]) { // the gable: plaster above the beam, boards at the top, a small vent
       const steps = 7; for (let k = 0; k < steps; k++) { const t0 = k / steps, y = h + .16 + rise * (t0 + .5 / steps) * .92, half = (hw + .1) * (1 - t0 - .5 / steps); P.box(at(F, e * hl, y, 0), .05, rise * .92 / steps + .01, half * 2, tone(k > 4 ? C.wood : C.plasterWhite, .9 + .12 * r())); }
       P.box(at(F, e * (hl + .03), h + .5, 0), .04, .4, .5, C.dark); for (let i = 0; i < 4; i++) P.box(at(F, e * (hl + .05), h + .5, -.2 + .13 * i), .03, .42, .03, tone(C.wood, 1.2)); }

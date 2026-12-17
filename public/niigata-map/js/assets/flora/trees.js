@@ -11,8 +11,8 @@ import { treeForms, broadleafSpecies } from './trees.kinds.js';
 
 const tone = (c, k) => c.map(v => v*k), mixc = (a,b,t) => a.map((v,i)=>v+(b[i]-v)*t);
 const BUDGET = 80000;
-function crownFor(leaves, r, C, tips, base, h, wide, season, form, cards) {
-  if (season === 'winter') return;
+export function crownFor(leaves, r, C, tips, base, h, wide, season, form, cards) {
+  if (season === 'winter' && !form.evergreen) return;
   if (form.palette) {
     const pair = C.broadleaf[form.palette][season], colour = mixc(...pair,r());
     const ripening = form.fruit && season === 'autumn'; // thinning foliage reveals this year's crop
@@ -27,7 +27,7 @@ function crownFor(leaves, r, C, tips, base, h, wide, season, form, cards) {
     leaves.add(r,tips,centre,h*form.crown*wide,base.y,col,Math.min(FULL_CROWN,cards));
   }
 }
-function woodFor(wood,r,base,h,wide,form,colour) {
+export function woodFor(wood,r,base,h,wide,form,colour) {
   wood.root=base.y;
   const bark=t=>tone(colour,.8+.5*t), tips=growTrunk(wood,r,base,h,wide,form,bark);
   const buds=form.shape ? growTwigs(wood,r,tips,h,form,bark) : [];
@@ -41,7 +41,7 @@ export function roundTree(wood, leaves, r, C, x, y, z, h, wide, season='summer',
 
 // Hang one squat ripe fruit just below a real twig, with a pedicel and four sepals.
 // The unpicked winter fruit are a subset of the autumn positions (same seed).
-function fruitFor(fruit,r,tree,C,winter) {
+export function fruitFor(fruit,r,tree,C,winter) {
   fruit.root=tree.base.y;
   for (const [i,bud] of tree.buds.entries()) {
     const keep=r(), size=r.range(.060,.086), stem=r.range(.043,.078), a=r()*Math.PI*2, shade=r.range(.81,1.07);
@@ -57,7 +57,7 @@ function fruitFor(fruit,r,tree,C,winter) {
 }
 
 defineAsset({ name: 'tree-round', label: '乡村阔叶树', params: {
-    species: { label: '树种（0 圆冠，1 柿，2 鸡爪槭，3 染井吉野樱，4 榉）', min: 0, max: 4, step: 1, value: 0 },
+    species: { label: '树种（0 圆冠，1 柿，2 鸡爪槭，3 染井吉野樱，4 榉，5 常绿栎）', min: 0, max: 5, step: 1, value: 0 },
     upright: { label: '改用高瘦榉（0 否，1 是）', min: 0, max: 1, step: 1, value: 0 },
     barkPale: { label: '树皮灰白度', min: 0, max: 1, step: .1, value: 0 },
     height: { label: '高（米，0 随树种）', min: 0, max: 16, step: .5, value: 0 }, wide: { label: '冠宽', min: .7, max: 1.4, step: .05, value: 1 },

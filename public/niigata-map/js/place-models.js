@@ -1,4 +1,6 @@
 import { PLACE_SITES, placePoint } from './place-layout.js';
+import { ART } from './art.js';
+import { landmarkCrown } from './assets/parts/landmark-crown.js';
 
 // The ground plan stays fixed. A few familiar illustrated features keep each
 // place recognisable while the same streets and facilities resolve up close.
@@ -123,6 +125,11 @@ export function buildPlaceSite(s, api) {
   function shadeTree(x, z, h, seed = 0) {
     const y = ground(x, z) - .004, mat = treeMats[seed % 2];
     cyl(identity, .0045, .007, h * .62, timber, x, y, z, 6);
+    if(ART.model){
+      const crown=add(identity,landmarkCrown(seed%2),mat,x,y+h*.68,z);
+      crown.scale.set(.36*h,.32*h,.33*h);
+      return;
+    }
     for (const [dx, dz, dy, r] of [[0, 0, .72, .27], [-.14, .06, .61, .20], [.14, -.04, .70, .22]]) {
       const leaf = add(identity, new THREE.IcosahedronGeometry(h * r, 1), mat, x + h * dx, y + h * dy, z + h * dz);
       leaf.scale.y = .78;
@@ -137,8 +144,9 @@ export function buildPlaceSite(s, api) {
     if (lead) identityDetails.push({ object: branches, stage: 'detail' });
     cyl(g, lead ? .007 : .0053, lead ? .011 : .009, t.h * .81, bark, 0, 0, 0, 7);
     for (const [dx, dz, h, r] of [[-.44, -.10, .79, .82], [.40, .10, .87, .90], [-.04, .18, 1.02, .78]]) {
-      const leaf = add(g, new THREE.IcosahedronGeometry(t.crown * r, 1), treeMats[t.leaf], t.crown * dx, t.h * h, t.crown * dz);
-      leaf.scale.set(1.13, .70, 1.02);
+      const geo=ART.model?landmarkCrown(i%3):new THREE.IcosahedronGeometry(t.crown*r,1);
+      const leaf=add(g,geo,treeMats[t.leaf],t.crown*dx,t.h*h,t.crown*dz);
+      leaf.scale.set(1.13,.70,1.02).multiplyScalar(ART.model?t.crown*r:1);
       beam(branches, [0, t.h * .54, 0], [t.crown * dx, t.h * h, t.crown * dz], .0038, bark, .0016);
     }
     // Fine horizontal bark marks read as beech texture, not large birch stripes.

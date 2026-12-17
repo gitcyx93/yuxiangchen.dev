@@ -18,7 +18,12 @@ export const treeForms = {
     leader: .73, girth: .042, bend: .054, limbs: [4, 5], join: [.26, .49], levels: 3,
     tilt: 49, fork: 54, lift: 12, length: .34, shorten: .65, thin: .62, crown: .25 },
   keyaki,
+  // An evergreen oak of a shrine's wood (shii, kashi: スダジイ, アラカシ): a dense round dome that keeps its dark, glossy
+  // leaves through winter (b4-crown, for Yahiko; shape [est], after the kaki's round habit grown to a shrine tree's size).
+  shii: { height: 12, fullAt: 8, shape: 'round', palette: 'shii', tile: 'oval', leaf: .16, evergreen: true,
+    leader: .74, girth: .036, bend: .03, limbs: [4, 5], join: [.30, .62], levels: 3,
+    tilt: 46, fork: 42, lift: 9, length: .28, shorten: .63, thin: .59, crown: .23 },
 };
 
 // Stable stage slider IDs, also used in the hamlet plan. upright=1 is the legacy narrow keyaki.
-export const broadleafSpecies = ['broad', 'kaki', 'momiji', 'sakura', 'keyaki'];
+export const broadleafSpecies = ['broad', 'kaki', 'momiji', 'sakura', 'keyaki', 'shii'];

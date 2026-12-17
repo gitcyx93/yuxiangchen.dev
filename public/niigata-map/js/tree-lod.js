@@ -1,3 +1,7 @@
+import { forestMaterial } from './forest-nodes.js';
+import { rememberForestShadowPrefix } from './native-map/forest-shadow-bundles.js';
+import { LOOK_COST } from './look-cost.js';
+import { makeWoodCellCache,WOOD_ATTRIBUTES } from './forest-cell-cache.js';
 // Geometry / octahedral-atlas transition. Complementary screen-door coverage
 // avoids transparent sorting, double-dark crowns and per-tree popping.
 import * as THREE from 'three';
@@ -70,12 +74,13 @@ const SHADOW_FS = `
 #include <shadowmask_pars_fragment>
 `;
 export function nearMaterial(atlas, fragment, impostorSampleGLSL, seasonGLSL) {
+  if (atlas.isNodeMaterial) return forestMaterial(atlas.uniforms,'mesh',atlas.defines);
   const sampling = `varying vec3 vMeshNormal, vData;${TREE_CLOSE_FS}
 void impostorSample( out vec4 ic, out vec3 n ) { ic = vec4( vData, 1. ); n = normalize( vMeshNormal ); }`;
   const fs = fragment.replace(impostorSampleGLSL, sampling)
     .replace('void main() {', SHADOW_FS + '\nvoid main() {')
     .replace('if ( lodNoise() < nearTree( vWorld, vInfo.x ) ) discard;', 'if ( lodNoise() >= nearTree( vWorld, vInfo.x ) ) discard;\n  if ( closeNoise() < vClose ) discard; // the close form stands here instead (near-trees.js)')
-    .replace('float lum = dot( base,', TREE_CHERRY_GLSL + '  float lum = dot( base,')
+    .replace('float lum = dot( base,', (fragment.includes('#ifdef TREE_CHERRY') ? '' : TREE_CHERRY_GLSL) + '  float lum = dot( base,')
     // Inject before the output, not by matching its old colour expression: main
     // now multiplies by uDayLight. Preserve day tint and receive real shadows.
     .replace('gl_FragColor = vec4(', 'col *= mix(1., mix(.64, 1., getShadowMask()), uDirect);\n  gl_FragColor = vec4(');
@@ -102,9 +107,299 @@ void impostorSample( out vec4 ic, out vec3 n ) { ic = vec4( vData, 1. ); n = nor
   material.userData.depth = depth;
   return material;
 }
-const batches = [];
-// near-trees.js: added(scene, mesh) for every batch of near trees, updated(camera) once their instances are chosen
-export const NEAR_TREE_HOOKS = { added: null, updated: null };
+const woodCells=LOOK_COST.forestCells?makeWoodCellCache():null;
+const batches = [], gpuNear = new Map(), gpuSources = [];
+const FIELDS = ['aPos', 'aNrm', 'aInfo', 'aLow'];
+
+// The source geometries never enter the render tree. A pass publishes a dense
+// prefix in source order and leaves the common prefix (including GPU versions)
+// untouched. Each pass owns its buffers: a recursive shadow render must never
+// overwrite a vertex buffer referenced by the main pass.
+export function forestPrefix(shape, material, depth = false) {
+  const mesh = markKind(new THREE.Mesh(new THREE.InstancedBufferGeometry(), material), 'tree');
+  mesh.geometry.instanceCount = 0;
+  Object.assign(mesh.userData, { aloft: false, pilotWoods: true });
+  mesh.castShadow = depth;
+  if(depth)rememberForestShadowPrefix(mesh);
+  mesh.customDepthMaterial = material.userData.depth;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
+  return { mesh, shape, previous: [], room: 0, useWoodCells:!!(material.isNodeMaterial&&woodCells) };
+}
+// r186 WebGPU issues one writeBuffer per range. Allow one extra write only
+// to skip at least 16 KiB of untouched Float32 data, even after missed draws.
+const MIN_PREFIX_GAP = 4096;
+function addPrefixRanges(attr, lo, hi, gapStart, gapEnd) {
+  if (gapEnd > gapStart) {
+    attr.addUpdateRange(lo, gapStart - lo);
+    attr.addUpdateRange(gapEnd, hi - gapEnd);
+  } else attr.addUpdateRange(lo, hi - lo);
+}
+function queuePrefixRanges(attr, lo, hi, gapStart, gapEnd) {
+  const ranges = attr.updateRanges;
+  if (ranges.length) {
+    addPrefixRanges(attr, lo, hi, gapStart, gapEnd);
+    // A cached shadow can skip multiple uploads. Cover the union, never
+    // cutting a hole through an older write that is still awaiting a draw.
+    ranges.sort((a, b) => a.start - b.start);
+    lo = ranges[0].start; hi = lo + ranges[0].count;
+    gapStart = gapEnd = 0;
+    for (let i = 1; i < ranges.length; i++) {
+      const { start, count } = ranges[i];
+      if (start - hi >= MIN_PREFIX_GAP && start - hi > gapEnd - gapStart) {
+        gapStart = hi; gapEnd = start;
+      }
+      hi = Math.max(hi, start + count);
+    }
+    attr.clearUpdateRanges();
+  }
+  addPrefixRanges(attr, lo, hi, gapStart, gapEnd);
+  attr.needsUpdate = true;
+}
+export function publishForestPrefix(pool, groups, indexed = false) {
+  const { mesh, previous } = pool;
+  let count = 0, first = Infinity, endRow = 0;
+  if (indexed) {
+    // Near IDs already correspond one-to-one to output rows. Compare in place:
+    // even a stationary view publishes these lists on every Three pass.
+    for (const group of groups) for (const i of group.ids) {
+      const id = group.base + i;
+      if (previous[count] !== id) {
+        if (first === Infinity) first = count;
+        previous[count] = id;
+        endRow = count + 1;
+      }
+      count++;
+    }
+    if (previous.length !== count) previous.length = count;
+  } else {
+    // Far tiles can have different row counts. Compare the borrowed list
+    // before saving it, since the caller reuses it for the next species.
+    let change = groups.length;
+    for (let i = 0; i < groups.length; i++) {
+      if (first === Infinity && previous[i] !== groups[i]) {
+        first = count;
+        change = i;
+      }
+      count += groups[i].geometry.instanceCount;
+    }
+    endRow = count;
+    // Only an aligned tail can keep its existing offsets.
+    if (count === mesh.geometry.instanceCount) {
+      let a = groups.length, b = previous.length;
+      while (a > change && b > change && groups[a - 1] === previous[b - 1]) {
+        endRow -= groups[a - 1].geometry.instanceCount;
+        a--; b--;
+      }
+    }
+    for (let i = change; i < groups.length; i++) previous[i] = groups[i];
+    if (previous.length !== groups.length) previous.length = groups.length;
+  }
+  if (first === Infinity) {
+    mesh.geometry.instanceCount = count;
+    return count;
+  }
+  const fields=pool.useWoodCells?[...FIELDS,...WOOD_ATTRIBUTES]:FIELDS;
+  const grow = count > pool.room;
+  if (grow) {
+    const room = Math.max(256, pool.room * 2, count);
+    const old = mesh.geometry, g = new THREE.InstancedBufferGeometry();
+    g.index = pool.shape.index?.clone() ?? null;
+    // Own these attributes too: Three disposes all attributes of the old geometry.
+    for (const [name, attr] of Object.entries(pool.shape.attributes)) g.setAttribute(name, attr.clone());
+    for (const name of fields) {
+      const size = groups[0].geometry.attributes[name]?.itemSize??4;
+      // Three WebGPU uploads DynamicDrawUsage on every draw, even at the same version.
+      g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(room * size), size));
+    }
+    pool.room = room; mesh.geometry = g;
+    old.dispose();
+    first = 0;
+    endRow = count;
+  }
+  const g = mesh.geometry;
+  if (first < endRow) {
+    for (const name of fields) {
+      const attr = g.attributes[name], n = attr.itemSize, dst = attr.array;
+      let out = first * n, skip = first, lo = Infinity, hi = 0;
+      const end = endRow * n;
+      const slot=pool.useWoodCells?WOOD_ATTRIBUTES.indexOf(name):-1;
+      let gapStart = 0, gapEnd = 0;
+      const mark = (start, limit) => {
+        if (lo === Infinity) lo = start;
+        else if (start - hi >= MIN_PREFIX_GAP && start - hi > gapEnd - gapStart) {
+          gapStart = hi; gapEnd = start;
+        }
+        hi = limit;
+      };
+      const put=value=>{
+        if(grow || !Object.is(dst[out],value)){
+          dst[out]=value;mark(out,out+1);
+        }
+        out++;
+      };
+      const writeMissing=()=>{put(0);put(0);put(0);put(1);};
+      for (const group of groups) {
+        const size=indexed?group.ids.length:group.geometry.instanceCount;
+        if(skip>=size){skip-=size;continue;}
+        const src=slot<0?group.geometry.attributes[name].array:woodCells.get(group.geometry.attributes.aPos)?.[slot];
+        if (indexed) {
+          const ids = group.ids;
+          for (let j=skip;j<ids.length && out<end;j++){
+            if(src){for(let k=0;k<n;k++)put(src[ids[j]*n+k]);}else writeMissing();
+          }
+        } else if(src) {
+          if(grow){dst.set(src,out);out+=src.length;}
+          else {
+            // Keep bulk copies for far pages: scan only equal edges, then
+            // copy the changed interval. Constant attributes don't write.
+            const length=Math.min(src.length,end-out);
+            let left=0,right=length;
+            while(left<right && Object.is(dst[out+left],src[left]))left++;
+            while(right>left && Object.is(dst[out+right-1],src[right-1]))right--;
+            if(left<right){
+              dst.set(src.subarray(left,right),out+left);
+              mark(out+left,out+right);
+            }
+            out+=length;
+          }
+        } else {
+          for(let j=0;j<size && out<end;j++)writeMissing();
+        }
+        if(out>=end)break;
+        skip = 0;
+      }
+      // A fresh GPU buffer already takes the whole array on its first draw.
+      // A different tree ID can still have identical packed data, especially normals.
+      if (grow || lo===Infinity) continue;
+      queuePrefixRanges(attr, lo, hi, gapStart, gapEnd);
+    }
+  }
+  g.instanceCount = count;
+  return count;
+}
+
+export function addGPUNearSource(scene, geometry, shape, material, register) {
+  let species = gpuNear.get(material);
+  if (!species) {
+    const main = forestPrefix(shape, material), shadow = forestPrefix(shape, material, true);
+    main.mesh.userData.pilotNear = shadow.mesh.userData.pilotNear = true;
+    species = { main, shadow, sources: [], selected: null, groups: [], size: 0,enabledValue:undefined };
+    gpuNear.set(material, species);
+    register(main.mesh); register(shadow.mesh);
+  }
+  // The close-form hook sees original tile order and immutable attribute arrays;
+  // only its list of selected indices is compacted, never a per-tile vertex buffer.
+  const ids = [], near = { geometry: shape, material, userData: { source: geometry, selection: ids } };
+  const entry = { geometry, near, ids, species,base: species.size, candidates: [], candidateEpoch: -1 };
+  species.size += geometry.instanceCount;
+  species.sources.push(entry); gpuSources.push(entry);
+  entry.cardSource = NEAR_TREE_HOOKS.added?.(scene, near);
+  return species;
+}
+const NEAR_MOVE = .28, NEAR_TURN = .012;
+const nearAnchor = new THREE.Vector3(), nearProjection = new THREE.Matrix4(), nearFrustum = new THREE.Frustum();
+let nearEpoch = 0;
+function rebuildNearCandidates(entry, parented, atAnchor) {
+  const { geometry, candidates, ids } = entry, { aPos: pos, aInfo: info } = geometry.attributes;
+  candidates.length = 0;
+  for (let i=0; i<geometry.instanceCount; i++) {
+    const size=info.getX(i), radius=Math.max(.35,size*2), reach=TREE_LOD.end*treeDetailScale(size)+radius;
+    const p=treeSphere.center.fromBufferAttribute(pos,i);p.y+=size*.5;
+    const range=reach+NEAR_MOVE;
+    // With unchanged projection, a plane's signed distance changes by at most
+    // the translation plus normal delta * distance from the anchor. Any tree
+    // the exact selector can use is inside this padded distance and frustum.
+    const distance2=p.distanceToSquared(nearAnchor);
+    if (!(distance2<=range*range)) continue;
+    // On the anchor frame the exact and padded frusta have identical planes.
+    // An exact hit is also a padded hit; only misses need the wider check.
+    const reach2=reach*reach;
+    if (atAnchor && distance2<=reach2 && intersectsNearTreeSphere(frustum.planes,p.x,p.y,p.z,radius)) {
+      ids.push(i);
+    } else if (!parented) {
+      treeSphere.radius=radius+NEAR_MOVE+NEAR_TURN*range+1e-6;
+      if (!nearFrustum.intersectsSphere(treeSphere)) continue;
+    }
+    candidates.push(i,p.x,p.y,p.z,radius,reach2);
+  }
+  entry.candidateEpoch=nearEpoch;
+}
+function planesTurned(planes,prior){
+  for(let i=0;i<6;i++)if(planes[i].normal.distanceToSquared(prior[i].normal)>NEAR_TURN*NEAR_TURN)return true;
+  return false;
+}
+export function intersectsNearTreeSphere(planes,x,y,z,radius){
+  // Same arithmetic and strict boundary as Three's Frustum.intersectsSphere.
+  // Candidate centres already live in a dense scalar array.
+  for(let i=0;i<6;i++){
+    const {normal:n,constant}=planes[i];
+    if(n.x*x+n.y*y+n.z*z+constant < -radius)return false;
+  }
+  return true;
+}
+const gpuLast=new THREE.Matrix4(), selectedCards = [];
+let lastWinterLots = false;
+export function selectGPUNearTrees(camera) {
+  camera.updateMatrixWorld();
+  matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  // The near prefix depends on the winter handoff even at a stationary eye.
+  const winterLots = NEAR_TREE_HOOKS.winterLots?.() ?? false;
+  let changed = winterLots !== lastWinterLots;
+  lastWinterLots = winterLots;
+  for(const [material,species] of gpuNear){
+    const value=material.uniforms.uNearEnabled.value;
+    if(!Object.is(value,species.enabledValue)){species.enabledValue=value;changed=true;}
+  }
+  if(gpuSources.length===lastSourceCount&&matrix.equals(gpuLast)&&!changed)return false;
+  lastSourceCount=gpuSources.length;gpuLast.copy(matrix);
+  // Match the legacy selector's default clip convention (separate from Three's pass culling).
+  frustum.setFromProjectionMatrix(matrix);
+  const eye=camera.position, parented=!!camera.parent;
+  const atAnchor = !nearEpoch || parented || !nearProjection.equals(camera.projectionMatrix) || eye.distanceToSquared(nearAnchor)>NEAR_MOVE*NEAR_MOVE ||
+      planesTurned(frustum.planes,nearFrustum.planes);
+  if (atAnchor) {
+    nearEpoch++;nearAnchor.copy(eye);nearProjection.copy(camera.projectionMatrix);nearFrustum.copy(frustum);
+  }
+  // Keep source order, but don't rescan empty tiles for every render pass.
+  // The close-form hook can compact these IDs further, even between passes.
+  // Until the first selection, callers can publish directly from source IDs.
+  selectedCards.length = 0;
+  for (const species of gpuNear.values()) (species.selected ??= []).length = 0;
+  for (const entry of gpuSources) {
+    const { near, geometry, ids, candidates,species }=entry;
+    ids.length=0;
+    const sphere=geometry.boundingSphere;
+    if (species.enabledValue>0 && eye.distanceTo(sphere.center)-sphere.radius<TREE_LOD.end*1.2 && frustum.intersectsSphere(sphere)) {
+      if (entry.candidateEpoch!==nearEpoch) rebuildNearCandidates(entry,parented,atAnchor);
+      // A fresh epoch already emitted exact IDs. Tiles first visited later in
+      // the epoch still need the current eye and planes, not the anchor's.
+      if (!atAnchor) for(let j=0;j<candidates.length;j+=6) {
+        const x=candidates[j+1],y=candidates[j+2],z=candidates[j+3],dx=x-eye.x,dy=y-eye.y,dz=z-eye.z;
+        if(dx*dx+dy*dy+dz*dz>candidates[j+5])continue;
+        if(intersectsNearTreeSphere(frustum.planes,x,y,z,candidates[j+4]))ids.push(candidates[j]);
+      }
+    } else if (entry.candidateEpoch!==nearEpoch) candidates.length=0;
+    near.visible=ids.length>0;
+    if (near.visible) {
+      species.selected.push(entry);
+      // Unlike species lists, cards must retain global tile registration order.
+      if (entry.cardSource) selectedCards.push(entry.cardSource);
+    }
+  }
+  NEAR_TREE_HOOKS.updated?.(camera, batches.length ? undefined : selectedCards, frustum, winterLots);
+  return true;
+}
+let lastSourceCount = -1;
+export function publishGPUNearTrees(species, view, depth) {
+  const { groups } = species;
+  groups.length = 0;
+  for (const source of species.selected ?? species.sources) if (source.ids.length && view.intersectsSphere(source.geometry.boundingSphere)) groups.push(source);
+  return publishForestPrefix(depth ? species.shadow : species.main, groups, true);
+}
+// added returns an optional card source. The selection and frustum passed to
+// updated are borrowed for this call only; standalone updates rebuild the view.
+export const NEAR_TREE_HOOKS = { added: null, updated: null, winterLots: null };
 export function addNearTrees(scene, source, geometry, material) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = geometry.index;
@@ -154,5 +449,8 @@ export function updateNearTrees(camera) {
   }
   NEAR_TREE_HOOKS.updated?.(camera);
 }
-export const nearTreeStats = () => ({ batches: batches.length, activeBatches: batches.filter(m => m.visible).length,
-  activeInstances: batches.reduce((n, m) => n + (m.visible ? m.geometry.instanceCount : 0), 0) });
+export const nearTreeStats = () => {
+  const meshes = gpuNear.size ? [...gpuNear.values()].map(s => s.main.mesh) : batches;
+  return { batches: meshes.length, activeBatches: meshes.filter(m => m.visible).length,
+    activeInstances: meshes.reduce((n, m) => n + (m.visible ? m.geometry.instanceCount : 0), 0) };
+};

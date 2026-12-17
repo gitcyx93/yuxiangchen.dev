@@ -1,3 +1,4 @@
+import { nearSurfaceNodes } from './map-surface-nodes.js';
 // The ground's own surface close up, one square of near-ground.js at a time. From afar a town is plots on one flat
 // colour; close up that reads as every house on its own coaster with nothing between. Here the ground between is made:
 //   · lots: the ground rises to each plot's top and falls away over a few metres, so the plot's step is buried and
@@ -19,6 +20,7 @@ import { getRoadPaths, getLanePaths } from './roads.js';
 import { VILLAGE_PLAN } from './settle.js';
 import { nearRiver, railDistance, onLand, landAt } from './world.js';
 import { seasonUniforms, SEASON_GLSL } from './season-blend.js';
+import { NIGHT_POOL_UNIFORMS } from './ground.js';
 import { smooth } from './scale-law.js';
 import { FURUMACHI_ON, inFurumachi } from './furumachi.js';
 
@@ -233,7 +235,8 @@ function instances(name, geometry, material, list, scale, tone) {
 // lots' raised ground stays (white), the rest is the map's own snow.
 function seasoned(material, name, { surface = false, flower = false } = {}) {
   material.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, seasonUniforms);
+    Object.assign(sh.uniforms, seasonUniforms, surface ? NIGHT_POOL_UNIFORMS : {}); // (the lamps' light: map-surface-nodes.js lampPool)
+    nearSurfaceNodes(sh,{surface,flower});
     sh.vertexShader = `varying vec3 vSurfaceAt;\n${flower ? SEASON_GLSL : ''}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec4 surfaceAt = vec4( position, 1. );
     #ifdef USE_INSTANCING

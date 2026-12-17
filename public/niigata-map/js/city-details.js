@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, SURF } from './scene.js';
+import { renderer,scene,SURF } from './scene.js';
 import { cityHouses } from './city.js';
 import { HOUSE_FOOTPRINTS } from './house-footprints.js';
 import { seedFor } from './random.js';
 import { setFade } from './fade.js';
+import { stageTileObjectFade } from './tile-object-fade.js';
 import { markKind } from './show-law.js';
 
 const C = { frame: 0xe5ded0, glass: 0x607b80, wood: 0x826449, metal: 0x89948e,
@@ -116,7 +117,9 @@ function frontageGeometry(type, planted) {
 export function buildCityDetails(items = cityHouses()) {
   items = items.filter(h => !h.nearScene); // (古町's houses: their scene lays its own, city-block.js)
   for (const mesh of meshes) {
-    scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh.customDepthMaterial?.dispose();
+    scene.remove(mesh);mesh.geometry.dispose();
+    if(!mesh.userData.tileObjectFade)mesh.material.dispose();
+    mesh.customDepthMaterial?.dispose();
   }
   meshes.length = 0;
   const groups = new Map();
@@ -146,6 +149,7 @@ export function buildCityDetails(items = cityHouses()) {
     });
     mesh.computeBoundingSphere();
     mesh.castShadow = mesh.receiveShadow = true;
+    stageTileObjectFade(mesh,renderer,'frontage');
     setFade(mesh, 1); scene.add(mesh); meshes.push(mesh); houses += list.length;
   }
   return { houses, batches: meshes.length };

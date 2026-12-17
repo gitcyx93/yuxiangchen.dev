@@ -3,10 +3,10 @@
 // each side, thatched houses standing in two rows with their ends to the street, the hill with the Koyasu Kannon at
 // the north end, fields and wooded slopes on both sides of the valley. Two stops of the guests' first day in one place.
 // Built in metres, y up, +x east, +z south; the origin is the middle of the street. The houses are the asset library's
-// thatched farmhouse (js/assets/buildings/farmhouses.js minka-thatch), the trees the map's own, no grass tufts. Sources and estimates: OUCHI below.
+// thatched farmhouse (js/assets/buildings/farmhouses.js minka-thatch), the trees the asset library's (scene-trees.js), no grass tufts. Sources and estimates: OUCHI below.
 import * as THREE from 'three';
 import { SceneResources, breather } from './scene-resources.js';
-import { buildTreeSet, TREE_U } from '../../app/pilots/piecewise/trees.js';
+import { seasonalTrees, toStems } from './scene-trees.js';
 import { buildAsset, makeContext } from '../assets/index.js';
 import { canopyMaterial } from './canopy.js';
 import { ALONE_GAIN, MAP_GAIN, liftShadows } from './standalone-look.js';
@@ -210,7 +210,7 @@ function buildChannels() {
 
 // trees: sugi and keyaki on the slopes, a persimmon or a cherry behind some houses, the Kannon's hill wooded [est]
 const CELL = 50;
-async function buildTrees(r, rest) {
+async function buildTrees(r, rest, { gain, snow, wind }) {
   const cells = new Map(), place = (x, z, kind, h, noNear = false) => { const s = siteAt(x, z); if (s.kind === 1 || s.kind === 3 || s.kind === 5 || nearHouse(x, z, 1)) return;
     const key = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); if (!cells.has(key)) cells.set(key, { i: Math.floor(x / CELL), j: Math.floor(z / CELL), list: [] });
     cells.get(key).list.push({ x, y: s.h - .1, z, h, kind, noNear }); };
@@ -221,30 +221,8 @@ async function buildTrees(r, rest) {
   for (const h of HOUSES) if (r() < .45) { const [x, z] = at(h.s + (r() - .5) * 6, h.u + h.side * (h.d / 2 + 5 + r() * 6)); place(x, z, r() < .6 ? 'kaki' : 'cherry', 5 + r() * 3); }
   for (const h of HOUSES) if (r() < .3) { const [x, z] = at(h.s + h.side * (h.w / 2 + 1.2), h.side * (OUCHI.front + 1.5)); place(x, z, 'maple', 3 + r() * 1.5); } // (a small maple at the yard's corner)
   for (let i = 0; i < 14; i++) { const [x, z] = at(LEN + 20 + r() * 40, (r() - .5) * 60); if (!nearHouse(x, z, 2)) place(x, z, r() < .5 ? 'sugi' : 'keyaki', 14 + r() * 6); } // (the Kannon's hill)
-  const leafU = { uAutumn: { value: 0 }, uSpring: { value: 0 } };
-  const yearly = src => { const m = src.clone(); m.onBeforeCompile = (sh, rd) => { src.onBeforeCompile(sh, rd); Object.assign(sh.uniforms, leafU);
-      sh.vertexShader = 'varying vec3 vLeafW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-  { vec4 lw = vec4(transformed, 1.);
-  #ifdef USE_INSTANCING
-    lw = instanceMatrix * lw;
-  #endif
-    vLeafW = (modelMatrix * lw).xyz; }`);
-      sh.fragmentShader = 'uniform float uAutumn, uSpring; varying vec3 vLeafW;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float lfL = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.2, .82) + vec3(.03, .05, 0.), uSpring * .8);
-  float hue = fract(sin(dot(floor(vLeafW.xz / 5.), vec2(12.9898, 78.233))) * 43758.5453); // (by place: neighbouring crowns turn differently, as the photos' hill)
-  vec3 autumn = hue < .35 ? vec3(2.4, 1.05, .25) : hue < .55 ? vec3(2.3, .8, .22) : hue < .85 ? vec3(2.4, 1.4, .32) : vec3(1.7, 1.2, .4); // (ochre, orange, gold, olive-brown: the map's autumn, no pink-reds)
-  diffuseColor.rgb = mix(diffuseColor.rgb, lfL * autumn * (.9 + .3 * smoothstep(.1, .4, lfL)), uAutumn * .94); }
-#include <roughnessmap_fragment>`); };
-    m.customProgramCacheKey = () => 'ouchi-yearly-leaves'; return m; };
-  const group = new THREE.Group(), leaves = [], materials = []; group.name = 'trees';
-  for (const { i, j, list } of cells.values()) {
-    await rest();
-    const cx = (i + .5) * CELL, cz = (j + .5) * CELL, sphere = new THREE.Sphere(new THREE.Vector3(cx, heightAt(cx, cz) + 10, cz), CELL * .72 + 24);
-    const set = buildTreeSet(list, 9100 + i * 71 + j * 13, { sphere }), dm = yearly(set.material); materials.push(set.material, set.depth, dm);
-    for (const m of set.group.children) if (m.userData.deciduous) { m.material = dm; leaves.push(m); }
-    group.add(set.group);
-  }
-  return { group, materials, setSeason(k) { leafU.uSpring.value = k === 0 ? 1 : 0; leafU.uAutumn.value = k === 2 ? 1 : 0; for (const m of leaves) m.visible = k !== 3; } };
+  // the asset library's trees at these places (scene-trees.js: tree-round's keyaki, maple, persimmon and cherry, the cedar)
+  return seasonalTrees({ stems: toStems([...cells.values()].flatMap(c => c.list)), seed: 9100, gain, snow, wind, name: 'trees' });
 }
 
 // the houses and the street's things, from the asset library
@@ -381,22 +359,23 @@ async function buildScene(resources, initialSeason) {
   let season = initialSeason, town = buildTown(snow, wind, season); group.add(town); await rest();
   const hasa = town.userData.hasa; group.add(hasa);
   const smoke = buildSmoke(); group.add(smoke.group);
-  const trees = await buildTrees(r, rest); group.add(trees.group); materials.push(...trees.materials);
+  const trees = await buildTrees(r, rest, { gain: { value: VALLEY ? ALONE_GAIN : MAP_GAIN }, snow, wind }); group.add(trees.group);
+  trees.set(season); group.userData.trees = trees.trees;
   const eye = new THREE.Vector3(); let focal = 1000; ground.mesh.frustumCulled = false;
   ground.mesh.onBeforeRender = (renderer, scene, camera) => { if (camera.isOrthographicCamera) return;
     group.worldToLocal(eye.copy(camera.position)); focal = renderer.domElement.clientHeight / 2 * camera.projectionMatrix.elements[5]; };
   function setSeason(k) {
     ground.mesh.geometry.attributes.color.array.set(ground.cols[k]); ground.mesh.geometry.attributes.color.needsUpdate = true;
     if (ground.backdrop) { ground.backdrop.geometry.attributes.color.array.set(ground.backdrop.userData.colors[k]); ground.backdrop.geometry.attributes.color.needsUpdate = true; } for (const m of ground.canopies) m.userData.setSeason(k);
-    trees.setSeason(k); hasa.visible = k === 2;
+    hasa.visible = k === 2;
   }
   setSeason(SEASONS.indexOf(season));
   return { group, heightAt, staticTransforms: true,
     update(t, env) {
       if (resources.closed) return;
-      if (env?.season && env.season !== season && SEASONS.includes(env.season)) { season = env.season; setSeason(SEASONS.indexOf(season)); }
       snow.value = env?.roofSnow ?? 0; wind.time.value = t || 0; smoke.update(t || 0);
-      TREE_U.uTime.value = t || 0; TREE_U.uEye.value.copy(eye); TREE_U.uFocalPx.value = focal; if (env?.sunDir) TREE_U.uSunW.value.copy(env.sunDir);
+      // a new season grows that season's trees (returned for scene-switch.js to put on the scene's layer)
+      if (env?.season && env.season !== season && SEASONS.includes(env.season)) { season = env.season; setSeason(SEASONS.indexOf(season)); return trees.set(season); }
     },
     dispose() { resources.dispose(); } };
 }

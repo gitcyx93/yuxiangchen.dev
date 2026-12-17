@@ -35,14 +35,29 @@ export const treeTypify = z => SCALE_TUNING.fixed ? 1 : clamp(z / TREES_FULL_WIT
 
 // Stations, planes, ferries and the other traffic landmarks keep their size on screen through the middle distances.
 export const stationScale = withHouses(z => clamp(z / 30, .25, 1));
+// Two quantities. stationScale is Niigata Station, one of the city's three landmarks (city-landmark.js sets the tower's
+// height from it): unchanged. lineStationScale is every other Shinkansen station, a thing on the line: with the line
+// one house wide (RAILWAY_TO_HOUSES .25) a station at stationScale from 30 outward was a block eight times the line's
+// width. The same close up (.25), it grows only to .55 by zoom level 55, so from the middle distances outward it is a
+// little over half of stationScale and still the largest thing on the line.
+export const lineStationScale = withHouses(z => clamp(z / 55, .25, .55));
 export const trainScale = withHouses(z => clamp(z / 30, .12, 1));
 export const networkTrainScale = z => clamp(z / 60, .12, .45); // never longer than a row of houses
 // The Shinkansen is a thin line on the map from afar and a railway with trains only up close: its trains keep one
 // proportion to the houses and are not drawn from afar; the line follows them, and from afar keeps a thin width on screen.
-export const RAILWAY_TO_HOUSES = .55;
+// (.55 until 2026-12-11: the embankment's top, .44 wide at scale 1, was then 2.3 houses wide at every zoom level inside
+// 30 and the largest pale thing in the middle distances. At .25 the top is 1.06 houses wide and a car .82 of a house,
+// in every view where the line follows its trains. Beyond zoom level 25 the far width (z / 110) is the wider of the
+// two, so the line from afar is as it was from 60 outward and never thinner than about 5.6 px in a window 800 px tall.)
+export const RAILWAY_TO_HOUSES = .25;
 export const shinkansenScale = z => RAILWAY_TO_HOUSES * houseScale(z);
 export const railScale = z => Math.max(shinkansenScale(z), z / 110);
-export const CITY_RAIL_SCALE = .30; // inside Niigata city the railway keeps this one width at every zoom level
+export const CITY_RAIL_SCALE = .14; // (.30 with the trains at .55 of the houses: the same zoom level's width, about 9, at .25)
+// inside Niigata city the railway keeps this one width at every zoom level
+// A sea route is a line printed on the water, not a thing standing in the scene: its dashes (world.js, .2 wide) keep one
+// width on screen at every zoom level, about 3 px in a window 800 px tall, thinner than a house from the middle
+// distances inward. (They followed railScale: at zoom level 14 each dash was wider than a house, a row of white bricks.)
+export const seaRouteScale = z => z / 92;
 // The ferry also grows a little in the overview, like the place icons, so it is still seen at sea from afar.
 export const ferryGrow = z => 1 + .9 * smooth(z, 50, 150);
 
@@ -59,6 +74,23 @@ export const SPOT_GROW_MAX = 1.8; // how big the models get from afar (was 2.2; 
 // Only what a destination is known by grows from afar. Every other sight keeps to its own size at most, also while it
 // is the open place and stays shown from afar: being less conspicuous is the whole difference between the two.
 export const sightGrow = z => clamp(spotGrow(z), SPOT_GROW_MIN, 1);
+// A sight rebuilt from the asset library (sight-fine.js) is built in metres. Its metre is the houses' own drawn metre
+// (near-models.js: .01 map units at houseScale 1) at the zoom level where sightGrow leaves its floor (about 14.4),
+// times FINE_SIGHT_LIFT, so the houses beside it are its ruler and it stands a little above them, to be found at a
+// glance (the owner, 12-11: 「留一点放大」, about 1.5 to 2 times the houses between zoom 7 and 14, never back to
+// covering half a village). Against the houses' scale it is LIFT at zoom 14.4 and farther out (both grow with the
+// zoom level, the sight as z^.7 and the houses as z^.5), and nearer, where the houses go on shrinking toward true
+// size while the sight keeps its size on the ground (never smaller on screen), LIFT × √(14.4 / z): with 1.4 that is
+// 1.4 at zoom 14, 2.0 at 7, 2.4 at 5. The toy models stood at about five times.
+export const HOUSE_METRE = .01, FINE_SIGHT_MATCH = 45 * Math.pow(SPOT_GROW_MIN, 1 / SPOT_POWER);
+export const FINE_SIGHT_LIFT = 1.4; // (tried at 1.25, 1.4 and 1.6 on the same views at zoom 5, 7 and 14: docs/art-baseline/README.md)
+export const fineSightMetre = () => HOUSE_METRE * clamp(Math.sqrt(FINE_SIGHT_MATCH / 30), .2, 1) * FINE_SIGHT_LIFT;
+// Beyond where its close form has gone (sight-fine.js SIGHT_FINE.swap) a rebuilt place is a few plain blocks a third the
+// height of the toy model it replaced, and was lost at zoom 22 and 30 (art review 12-11, far/). It grows a little more
+// there, by as much as the promise above allows: with sightGrow's z^.7 the two together are z^1, so zooming in it holds
+// its size on screen and never shrinks. 1.1 times at zoom 22, 1.21 at 30, 1.36 at 45, at most FINE_FAR_LIFT.
+export const FINE_FAR_FROM = 16, FINE_FAR_POWER = .3, FINE_FAR_LIFT = 1.4;
+export const fineFarLift = z => clamp(Math.pow(z / FINE_FAR_FROM, FINE_FAR_POWER), 1, FINE_FAR_LIFT);
 export const citySpotGrow = withHouses(z => clamp(spotGrow(z), SPOT_GROW_MIN, .65));
 // A place with its own close-up is at its real size from that close-up's distance inward, and grows the same way beyond.
 export const areaLandmarkGrow = (z, near) => Math.pow(Math.max(near, z) / near, SPOT_POWER);

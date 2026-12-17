@@ -1,3 +1,4 @@
+import { bankNodes } from './world-detail-nodes.js';
 // Sparse dry-bank stones only: never a water surface or a continuous embankment.
 import { landWaterAt } from './river-map.js';
 import { WITHIN } from './show-law.js';
@@ -52,6 +53,7 @@ export function buildWaterBanks({ THREE, scene, grid, project, riverLines, nearR
   const material = new THREE.MeshStandardMaterial({ color: 0xa8a695, roughness: 1, flatShading: true });
   const zoom = { value: 190 };
   material.onBeforeCompile = shader => {
+    bankNodes(shader);
     shader.uniforms.uBankZoom = zoom;
     shader.vertexShader = 'varying float vBankDistance;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBankDistance = length(mvPosition.xyz);');
     shader.fragmentShader = 'uniform float uBankZoom; varying float vBankDistance;\n' + shader.fragmentShader.replace('void main() {', `void main() {

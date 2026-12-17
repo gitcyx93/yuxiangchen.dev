@@ -1,17 +1,22 @@
+import { railNodes, trainNodes, ferryNodes, cherryNodes } from './world-detail-nodes.js';
 // The diorama itself: land, sea, mountains, trees, rivers, rail and ferry routes.
 import { ART } from './art.js';
 import { TABLE } from './tabletop.js';
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { renderer } from './map-renderer.js';
 import { indexForestRoad } from './forest-road.js';
 import { rngFor } from './random.js';
 const rnd = rngFor('world');
-import { scene, camera, controls, P, C0, lonOf, latOf, K, KX, TOP, SURF, SEA, KM_PER_UNIT, lift, tmat } from './scene.js';
+import { SHINKANSEN_STOPS } from './shinkansen-stops.js';
+import { scene, camera, controls, P, C0, lonOf, latOf, K, KX, TOP, SURF, SEA, KM_PER_UNIT, lift, tmat, markMovingCaster } from './scene.js';
 import { D, SPOTS } from './data.js';
 import { S, OPT } from './state.js';
 import { TREE } from './trees.js';
 import { fadeMat, setFade } from './fade.js';
-import { railScale, trainScale, shinkansenScale, ferryGrow, houseScale } from './scale-law.js';
-import { pixelsOf, ridersShown, markKind, REACH } from './show-law.js';
+import { railScale, trainScale, shinkansenScale, ferryGrow, houseScale, seaRouteScale, smooth } from './scale-law.js';
+import { FAR_GEAR } from './far-detail.js';
+import { pixelsOf, ridersShown, markKind, REACH, WITHIN, shown } from './show-law.js';
 import { BLOOM } from './season-blend.js';
 import { FOLLOW, easeStep } from './motion-law.js';
 import { CITY_VIEW } from './city-view.js';
@@ -20,9 +25,10 @@ import { arrivalContains } from './terrain-sites.js';
 import { scenicContains } from './scenic-terrain.js';
 import { isPlaceSite } from './place-layout.js';
 import { FORMS } from './place-form.js';
+import { spotPropBlocked } from './spot-clearance.js';
 import { buildTransport, onTransport } from './transport.js';
 import { planShore, buildShore, SHORE_GLSL, shoreUniforms, riverUniforms, SHORE_T, FOOT, APRON, shoreSeason, shoreAt } from './shore.js';
-import { WATER_T, seaWater, inlandWater } from './water.js';
+import { WATER_T, seaWater, inlandWater, updateWaterQuality } from './water.js';
 import { WIND } from './season-blend.js';
 import { seaSeason, SEA_ZOOM } from './water-sea.js';
 import { updateWaterLight } from './water-light.js';
@@ -110,7 +116,7 @@ export function onLand(lon, lat) {
 export const onSado = ([lon, lat]) => inside(SADO, lon, lat);
 
 export const seaMat = tmat(0x47a6d6, { roughness: .6 });
-export const topMat = tmat(0x9cc46c, { roughness: .95 });
+export const topMat = tmat(0x9cc46c, { roughness: .95 }, renderer.isWebGPURenderer ? MeshStandardNodeMaterial : THREE.MeshStandardMaterial);
 export const sideMat = new THREE.MeshStandardMaterial({ color: 0xc4b495, roughness: .9 });
 // the cliff darkens toward its foot, where it meets the sea (a soft seam instead of a hard line)
 sideMat.onBeforeCompile = sh => {
@@ -139,7 +145,7 @@ export const sakuraMat = tmat(0xf7b6ca, { flatShading: true });
 { // the cherries' crowns swell as the blossom opens (season-blend.js BLOOM)
   const before = sakuraMat.onBeforeCompile, key = sakuraMat.customProgramCacheKey.call(sakuraMat);
   sakuraMat.onBeforeCompile = (sh, r) => {
-    before?.call(sakuraMat, sh, r); sh.uniforms.uBloom = BLOOM;
+    before?.call(sakuraMat, sh, r); cherryNodes(sh); sh.uniforms.uBloom = BLOOM;
     sh.vertexShader = 'uniform float uBloom;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed *= uBloom;');
   };
   sakuraMat.customProgramCacheKey = () => 'cherry-bloom:' + key;
@@ -199,8 +205,9 @@ function reachesSpot(s, x, z, radius) {
 const onSite = (s,x,z,pad) => scenicContains(s.id,x,z,pad) || arrivalContains(s,x,z,pad,P);
 export const nearFixedSite = (x, z, pad = 0) => SPOTS.some(s => s.terrainSite ? onSite(s,x,z,pad)
   : isPlaceSite(s) && reachesSpot(s,x,z,spotClear(s)+pad));
-export const nearModel = (x, z, pad = 0) => SPOTS.some(s => s.terrainSite ? onSite(s,x,z,pad) : reachesSpot(s, x, z, spotClear(s) + pad));
-export const nearSpot = (x, z, pad = 0) => SPOTS.some(s => s.terrainSite ? onSite(s,x,z,pad) : reachesSpot(s, x, z, spotClear(s) + (s.clear === undefined ? pad : 0)));
+export const nearModel = (x, z, pad = 0) => spotPropBlocked(x,z,pad,'岸松／林团') || SPOTS.some(s => s.terrainSite ? onSite(s,x,z,pad) : reachesSpot(s, x, z, spotClear(s) + pad));
+// (skip: places left out of the test, for a caller that weighs them by their real footprint instead: settle.js harbours)
+export const nearSpot = (x, z, pad = 0, skip) => SPOTS.some(s => !skip?.(s) && (s.terrainSite ? onSite(s,x,z,pad) : reachesSpot(s, x, z, spotClear(s) + (s.clear === undefined ? pad : 0))));
 
 // Startup builds the world in two parts (main.js): the sea, land and relief are enough for the opening picture;
 // the routes, roads and rivers follow while that picture is already on screen.
@@ -208,7 +215,7 @@ const seaBoard = () => { const [x0, z0] = P(TABLE.board[0], TABLE.board[3]), [x1
 export function buildWorldBase(rasters = null) {
   ({ main: MAIN, sado: SADO, awa: AWA, aizu: AIZU = [] } = D.outline); LAND = D.land.rings; landMask(rasters?.land); prefGrid = insideGrid(DETAIL_RINGS());
   const shoreBuilt = planShore(LAND); // the built-up field is only needed while planning shore paths below
-  const oceanMat = new THREE.MeshBasicMaterial(); // its own shading, no lighting (water.js seaWater); seaMat keeps the season's colour for the coves
+  const oceanMat = renderer.isWebGPURenderer ? new MeshBasicNodeMaterial() : new THREE.MeshBasicMaterial(); // its own shading, no lighting (water.js seaWater); seaMat keeps the season's colour for the coves
   seaWater(oceanMat, LAND); // the sea's colours, surf and caps, from the real coastline (water.js)
 
   // ---------- sea ----------
@@ -233,7 +240,9 @@ export function buildWorldBase(rasters = null) {
       smaller.rotateX(-Math.PI / 2); smaller.translate(0, -.6, 0);
       refineCityCoast(g, smaller, lonOf, latOf, shoreAt);
     }
-    const m = new THREE.Mesh(g, [topMat, sideMat]); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, [topMat, sideMat]); m.castShadow = m.receiveShadow = true;
+    // Let the relief write depth first. The slab still fills plains and coast gaps before the sea (1).
+    m.renderOrder = .5; scene.add(m);
     if (inside(ring, 138.4, 38.0)) sadoLand = m;
   });
 
@@ -257,18 +266,10 @@ export function buildWorldRoutes() {
   // Agano: Fukushima border → Gosen → past Hyoko → sea east of Niigata city
   river([[139.555, 37.66], [139.46, 37.69], [139.36, 37.7], [139.27, 37.735], [139.2, 37.79], [139.16, 37.86], [139.135, 37.92], [139.125, 37.963]], .35, .8);
 
-  // ---------- 50 km scale ruler in the sea ----------
-  const rulerLen = 50 / KM_PER_UNIT, ruler = new THREE.Group();
-  for (let i = 0; i < 5; i++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(rulerLen / 5, .35, .9), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffffff : 0x24425a }));
-    b.position.x = rulerLen / 10 + i * rulerLen / 5; b.castShadow = true; ruler.add(b);
-  }
-  ruler.position.copy(RULER_AT); scene.add(ruler);
+  // (the scale is no longer a striped rod afloat in the sea: it is a line in the label layer, ruler.js)
 
   SPOTS.forEach(s => s.sado = onSado(s.lonlat));
 }
-export const RULER_AT = lift(137.62, 37.32, SEA + .3);
-export const RULER_LABEL_AT = RULER_AT.clone().add(new THREE.Vector3(50 / KM_PER_UNIT / 2, .4, 0));
 
 // every mountain piece has its own materials so it can turn see-through on its own; colours still follow the season
 const MTN_HEX = [0x6fb36a, 0x5aa25f, 0x7fbf73];
@@ -390,7 +391,7 @@ const THIN = { value: 1 };
 const railScaleAt = (scale, x, z) => THREE.MathUtils.lerp(scale, CITY_RAIL_SCALE, cityRailWeight(lonOf(x), latOf(z)));
 // eighth-unit squares the railway passes through: houses and trees leave them (and their neighbours) clear
 let railLast = null; const railPoints = new Map(); // the railway's own line, sampled, by cell: for houses that stand beside it
-const railCells = new Set(), ferryMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fb, roughness: .6 });
+const railCells = new Set(), ferryMat = new THREE.MeshStandardMaterial({ color: 0xf5efe0, roughness: .6 }); // the sea route's dashes: the labels' warm paper white
 // (eighth-unit squares: quarter units kept about 1 km clear either side, a bare strip through every town on the line)
 // (for houses in a city: only the cell the line itself runs through, about 170 m either side. nearRail keeps a
 // neighbouring cell clear as well, which in a city of several lines emptied whole districts)
@@ -419,6 +420,7 @@ export const nearRail = (x, z) => { const i = Math.round(x * 8), j = Math.round(
 // a line whose width follows THIN: each vertex knows the middle of its cross-section (aCentre) and is pulled toward it
 function thinning(mat, extra) {
   mat.onBeforeCompile = sh => {
+    railNodes(sh,CITY_RAIL_SCALE,extra?TRACK_W:0);
     sh.uniforms.uThin = THIN;
     sh.vertexShader = 'attribute vec3 aCentre;\nattribute float aCityRail;\nuniform float uThin;\nvarying float vRailThin;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vRailThin = mix(uThin, ${CITY_RAIL_SCALE.toFixed(4)}, aCityRail);
@@ -430,8 +432,11 @@ function thinning(mat, extra) {
 }
 // embankment width and height (overview): pale, a little brighter than the ground so the line reads from afar, with a
 // dark track strip down the middle (TRACK) — the map's way of saying "railway" without a loud colour
+// (RAIL was 0xe6dfd2, near white: in the sun at the middle distances the embankment, two houses wide by the trains' rule
+// (scale-law.js RAILWAY_TO_HOUSES), was the brightest and largest thing in view. A weathered concrete instead: still
+// paler than fields and roads, darker than a white wall, so the houses beside it come first.)
 const RAIL_NEAR = 3; // the closest view a house beside the line must still fit in
-const RAIL_W = .44, RAIL_H = .1, RAIL = 0xe6dfd2, TRACK = 0x59606b;
+const RAIL_W = .44, RAIL_H = .1, RAIL = 0xc2bbab, TRACK = 0x59606b;
 const railMat = thinning(new THREE.MeshStandardMaterial({ color: RAIL, roughness: .9, flatShading: true }));
 // the track strip: from afar one dark line; once it is wide enough on screen it shows two rails on sleepers.
 // aRail = (distance along the line, position across: ±1 at the top edges). The sleepers' spacing follows the strip's
@@ -452,13 +457,17 @@ const trackMat = thinning(new THREE.MeshStandardMaterial({ color: TRACK, roughne
   }`);
 });
 // the embankment: a flat-topped strip with sloping sides, following the curve on the ground
-function embankment(curve, n, W = RAIL_W, H = RAIL_H, base = -.03) {
+// inside: the stretches (0..1 along the curve, tunnelsOf) where the line is in a mountain. Nothing is drawn there:
+// the ground dips between two ridges of one tunnel, and the strip showed on the slope as a grey sliver above the
+// portal (Muikamachi, 12-11). A piece that is only partly inside stays, so the line still runs into its portal.
+function embankment(curve, n, W = RAIL_W, H = RAIL_H, base = -.03, inside = []) {
+  const buried = i => inside.some(([a, b]) => i / n > a && (i + 1) / n < b);
   const pos = [], centre = [], rail = [], city = [], idx = [], up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), L = curve.getLength();
   for (let i = 0; i <= n; i++) {
     const p = curve.getPointAt(i / n); side.crossVectors(curve.getTangentAt(i / n), up).setY(0).normalize();
     const weight = cityRailWeight(lonOf(p.x), latOf(p.z));
     [[-.7, base], [-.5, H], [.5, H], [.7, base]].forEach(([w, h]) => { pos.push(p.x + side.x * w * W, p.y + h, p.z + side.z * w * W); centre.push(p.x, p.y, p.z); rail.push(L * i / n, w / .5); city.push(weight); });
-    if (i < n) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = a + 4; idx.push(a, a + 1, b, a + 1, b + 1, b); } // wound to face up and out
+    if (i < n && !buried(i)) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = a + 4; idx.push(a, a + 1, b, a + 1, b + 1, b); } // wound to face up and out
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aCentre', new THREE.Float32BufferAttribute(centre, 3));
   geo.setAttribute('aRail', new THREE.Float32BufferAttribute(rail, 2)); geo.setAttribute('aCityRail', new THREE.Float32BufferAttribute(city, 1)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
@@ -476,6 +485,7 @@ function carMat(len, nose) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45, metalness: .05 });
   const win = nose ? [-len / 2 + .06, len / 2 - NOSE + .02] : [-len / 2 + .05, len / 2 - .05], cab = len / 2 - NOSE;
   m.onBeforeCompile = sh => {
+    trainNodes(sh,win,cab,nose);
     sh.vertexShader = 'attribute float aBand;\nvarying float vBand; varying vec3 vCar; varying vec3 vCarN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBand = aBand; vCar = position; vCarN = normal;');
     sh.fragmentShader = 'varying float vBand; varying vec3 vCar; varying vec3 vCarN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   {
@@ -512,7 +522,7 @@ function e7Car(len, nose) {
   });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('aBand', new THREE.Float32BufferAttribute(band, 1)); geo.setIndex(idx); geo.computeVertexNormals();
-  const g = new THREE.Group(), body = new THREE.Mesh(geo, carMat(len, nose)); body.castShadow = true; g.add(body);
+  const g = new THREE.Group(), body = new THREE.Mesh(geo, carMat(len, nose)); body.castShadow = true; markMovingCaster(body); g.add(body); g.name = 'e7-car';
   return g;
 }
 
@@ -525,6 +535,7 @@ let ferryParts = null;
 function ferryBodyMat() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7, flatShading: true });
   m.onBeforeCompile = sh => {
+    ferryNodes(sh);
     sh.vertexShader = 'varying vec3 vFy; varying vec3 vFn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFy = position; vFn = normal;');
     sh.fragmentShader = 'varying vec3 vFy; varying vec3 vFn;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   {
@@ -558,6 +569,7 @@ function ferry() {
   if (!ferryParts) {
     const body = ferryBodyMat(), funnel = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, flatShading: true });
     funnel.onBeforeCompile = sh => {
+      ferryNodes(sh,true);
       sh.vertexShader = 'varying float vFy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFy = position.y;');
       sh.fragmentShader = 'varying float vFy;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { float aa = max( fwidth( vFy ), .002 ); vec3 c = vec3( .96, .96, .95 );
@@ -584,7 +596,7 @@ function ferry() {
     ferryParts = { body, funnel, fg, decks, hull: ferryHull(), wakeGeo, wakeMat, boat: new THREE.BoxGeometry(.05, .04, .16), orange: new THREE.MeshStandardMaterial({ color: 0xf28a2e, roughness: .7 }) };
   }
   const F = ferryParts, g = new THREE.Group(), ship = new THREE.Group(); g.userData.ferry = true; ship.scale.setScalar(FERRY_S); g.add(ship);
-  const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = mat !== F.wakeMat; ship.add(m); return m; };
+  const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = mat !== F.wakeMat; if (m.castShadow) markMovingCaster(m); ship.add(m); return m; };
   add(F.hull, F.body); F.decks.forEach(d => add(d, F.body));
   const fun = add(F.fg, F.funnel, 0, .61, -.36); fun.rotation.x = -.12; // raked back a little
   [-1, 1].forEach(sd => [-.25, -.02].forEach(z => add(F.boat, F.orange, sd * FERRY_W * .41, .4, z)));
@@ -626,7 +638,7 @@ function portal() {
   const face = new THREE.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: false }); face.translate(0, 0, -.12); // (a thick face, so it reads from the side too)
   // a short dark tube behind the opening, so you look into darkness, not into the hill's inside
   const back = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(hole.getPoints())), holeMat); back.position.z = -.2;
-  const g = new THREE.Group(); const f = new THREE.Mesh(face, portalMat); f.castShadow = f.receiveShadow = true; g.add(f, back); return g;
+  const g = new THREE.Group(); const f = new THREE.Mesh(face, portalMat); f.castShadow = f.receiveShadow = true; g.add(f, back); g.name = 'rail-portal'; return g;
 }
 const portals = [];
 // The line climbs with the valleys it runs along (Yuzawa and Urasa stand in mountain valleys, well above the plain):
@@ -642,11 +654,16 @@ function valleyLine(flat) {
 }
 // where along a line (0..1) it is inside a mountain: the ground there stands above the line. Short
 // dips between two stretches are bridged (the line stays inside), very short humps ignored.
+// (TUNNEL_GAP was .25. Between two tunnels the line often lies along a hillside for a unit or so, level with the
+// ground and half sunk in it: it showed as a grey sliver on the slope with no portal at either end (Muikamachi, 12-11).
+// A stretch in the open shorter than this now stays inside, unless a station stands in it (Urasa's is .4 long).)
+const TUNNEL_GAP = 1.7;
 function tunnelsOf(curve) {
-  const N = 1600, L = curve.getLength(), inside = [];
+  const N = 1600, L = curve.getLength(), inside = [], stops = SHINKANSEN_STOPS.map(([lon, lat]) => P(lon, lat));
+  const stopIn = (a, b) => { for (let u = a; u <= b; u += 1 / N) { const p = curve.getPointAt(u); if (stops.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < .8)) return true; } return false; };
   for (let i = 0; i <= N; i++) { const p = curve.getPointAt(i / N); inside.push(heightAtXZ(p.x, p.z) > (p.y - SURF) + .04); } // from where the slope starts to rise over the line, so the portal stands at the hill's foot
   let spans = []; for (let i = 0; i <= N; i++) if (inside[i]) { const a = i; while (i < N && inside[i + 1]) i++; spans.push([a / N, i / N]); }
-  spans = spans.reduce((out, s) => { const l = out[out.length - 1]; if (l && (s[0] - l[1]) * L < .25) l[1] = s[1]; else out.push(s); return out; }, []);
+  spans = spans.reduce((out, s) => { const l = out[out.length - 1]; if (l && ((s[0] - l[1]) * L < .25 || ((s[0] - l[1]) * L < TUNNEL_GAP && !stopIn(l[1], s[0])))) l[1] = s[1]; else out.push(s); return out; }, []);
   return spans.filter(([a, b]) => (b - a) * L > .3);
 }
 function buildRoutes() {
@@ -661,14 +678,14 @@ function buildRoutes() {
         if(heightAtXZ(p.x,p.z) > p.y-SURF+.04)flushForestRail();else surfaceRun.push(p);
       }
       flushForestRail();
-      const line = new THREE.Mesh(embankment(curve, 240), railMat); line.receiveShadow = true; line.frustumCulled = false; scene.add(line);
       const tunnels = tunnelsOf(curve);
+      const line = new THREE.Mesh(embankment(curve, 600, RAIL_W, RAIL_H, -.03, tunnels), railMat); line.receiveShadow = true; line.frustumCulled = false; scene.add(line);
       tunnels.forEach(span => span.forEach((u, e) => { // a portal at each end, facing out of the mountain
         const p = curve.getPointAt(u), out = curve.getTangentAt(u).setY(0).normalize().multiplyScalar(e ? 1 : -1);
         const g = portal(); g.position.set(p.x, p.y, p.z); g.lookAt(p.x + out.x, p.y, p.z + out.z);
         g.userData.home = { p, out }; portals.push(g); scene.add(g);
       }));
-      const track = new THREE.Mesh(embankment(curve, 600, TRACK_W, RAIL_H + .025, RAIL_H - .01), trackMat); track.receiveShadow = true; track.frustumCulled = false; scene.add(track);
+      const track = new THREE.Mesh(embankment(curve, 600, TRACK_W, RAIL_H + .025, RAIL_H - .01, tunnels), trackMat); track.receiveShadow = true; track.frustumCulled = false; scene.add(track);
       if (r.toTokyo) { // a small flat arrow at the end of the line, pointing on toward Tokyo
         const p0 = curve.getPointAt(0), dir = p0.clone().sub(curve.getPointAt(.02)).setY(0).normalize();
         const sh = new THREE.Shape(); sh.moveTo(0, .55); sh.lineTo(.4, 0); sh.lineTo(-.4, 0); sh.lineTo(0, .55);
@@ -703,13 +720,17 @@ const arrows = [];
 
 // trains run, boats shuttle; the line is a thin strip from afar and a railway with its trains up close (THIN)
 export function animateWorld(t, dist) {
-  shoreSeason(); seaSeason(); updateWaterLight(); SEA_ZOOM.value = dist; WATER_T.value = t; SHORE_T.value = t; WIND.time.value = t;
+  shoreSeason(); seaSeason(); updateWaterLight(); updateWaterQuality(); SEA_ZOOM.value = dist; WATER_T.value = t; SHORE_T.value = t; WIND.time.value = t;
   const kl = railScale(dist);
   if (THIN.value !== kl) {
     THIN.value = kl;
     arrows.forEach(a => { const { p0, dir } = a.userData.home; a.scale.setScalar(kl); a.position.copy(p0).addScaledVector(dir, .05 * kl); });
-    portals.forEach(g => g.scale.setScalar(railScaleAt(kl, g.position.x, g.position.z)));
   }
+  // from afar a portal's pale face is wider and brighter than the thin line it stands on: a run of tunnels read as a
+  // string of white blocks (12-11). Each sinks away by its own distance from the camera over the far view's gear
+  // (far-detail.js FAR_GEAR.portals) and the line alone is left.
+  portals.forEach(g => { const k = 1 - smooth(g.position.distanceTo(camera.position), ...FAR_GEAR.portals);
+    g.visible = k > 0; if (k > 0) g.scale.setScalar(railScaleAt(kl, g.position.x, g.position.z) * Math.max(k, .001)); });
   const kt = trainScale(dist), kr = shinkansenScale(dist); // boats; the Shinkansen's trains
   movers.forEach(m => {
     // City trains keep the same proportions as their fixed track and station.
@@ -731,7 +752,7 @@ export function animateWorld(t, dist) {
     const p = m.curve.getPointAt(u), q = m.curve.getPointAt(Math.min(.999, Math.max(.001, u + .002 * fwd)));
     if (m.tunnels) {
       // a train is drawn where its line is wide enough on screen to be a railway (show-law.js), judged where the train is
-      const shown = Math.round(ridersShown(pixelsOf(RAIL_W * railScaleAt(kl, p.x, p.z), camera.position.distanceTo(p), CITY_VIEW.pixelScale)) * 16) / 16;
+      const shown = Math.round(ridersShown(pixelsOf(RAIL_W * railScaleAt(kr, p.x, p.z), camera.position.distanceTo(p), CITY_VIEW.pixelScale)) * 16) / 16;
       if (m.shown !== shown) { m.shown = shown; setFade(m.obj, shown); }
       m.obj.visible = shown > 0 && !m.tunnels.some(([a, b]) => u > a && u < b); // in a tunnel: out of sight, between its portals
     }
@@ -739,16 +760,16 @@ export function animateWorld(t, dist) {
     if (m.roll) m.obj.rotateZ(Math.sin(t * 1.3) * m.roll); // a big ship rolls slowly
     if (m.dashes) { // the route's dashes give way under the ship and its wake, so the line never runs through the boat
       const L = FERRY_L * FERRY_S * ks, fx = q.x - p.x, fz = q.z - p.z, fl = Math.hypot(fx, fz) || 1;
-      const route = m.dashes, widthChanged = route.width !== kl; let changed = false;
+      const route = m.dashes, kd = seaRouteScale(dist), widthChanged = route.width !== kd; let changed = false;
       route.segments.forEach((d, i) => {
         const dx = d.position.x - p.x, dz = d.position.z - p.z, along = (dx * fx + dz * fz) / fl, across = Math.abs(dx * fz - dz * fx) / fl;
         const visible = !d.land && !(across < L * .4 && along < L * .65 && along > -L * 2.2);
         if (!widthChanged && visible === d.visible) return;
         d.visible = visible; dashPose.position.copy(d.position); dashPose.quaternion.copy(d.quaternion);
-        dashPose.scale.set(visible ? kl : 0, visible ? 1 : 0, visible ? d.length : 0);
+        dashPose.scale.set(visible ? kd : 0, visible ? 1 : 0, visible ? d.length : 0);
         dashPose.updateMatrix(); route.mesh.setMatrixAt(i, dashPose.matrix); changed = true;
       });
-      route.width = kl; if (changed) route.mesh.instanceMatrix.needsUpdate = true;
+      route.width = kd; if (changed) route.mesh.instanceMatrix.needsUpdate = true;
     }
   });
 }

@@ -2,8 +2,8 @@
 // five-roofed keep on its stone base in the north-west of the honmaru, the turrets joined to it running south to the
 // Kurogane gate and the Hoshii turret, the honmaru's high stone walls standing in the wet moat, the red-railed Rōka
 // bridge across the east moat, cherries along the banks. Built in metres, y up, the keep's centre at the origin, +x
-// east, +z south. The buildings, walls and bridge are the asset library's (js/assets/buildings/castle.js); the trees
-// are the map's own leaf-by-leaf trees (app/pilots/piecewise/trees.js), no grass tufts.
+// east, +z south. The buildings, walls and bridge are the asset library's (js/assets/buildings/castle.js), and so are the
+// trees (flora/tree-grove.js: tree-round's cherry and keyaki, conifers.js's tall black pine; scene-trees.js), no grass tufts.
 //
 // Where the numbers come from (gathered 2026-11-26; [est] is an estimate, not a published figure):
 //   keep: 5 roofs, 5 floors, rebuilt 1965 in concrete; an 11 m stone base of rough fieldstone (野面積み) and a building of
@@ -23,7 +23,7 @@
 //   cherries: about 1,000 trees (Somei-yoshino and others) — ANA travel planner; where they stand: [est], along the banks.
 import * as THREE from 'three';
 import { SceneResources, breather } from './scene-resources.js';
-import { buildTreeSet, TREE_U } from '../../app/pilots/piecewise/trees.js';
+import { seasonalTrees, toStems } from './scene-trees.js';
 import { buildAsset, makeContext } from '../assets/index.js';
 import { batter } from '../assets/parts/castle.js';
 import { canopyMaterial } from './canopy.js';
@@ -123,7 +123,7 @@ async function buildGround(rest) {
 // tree], a few black pines in the honmaru, keyaki in the outer grounds. In spring the cherries flower (their leaves
 // turn the blossom's pale pink), in autumn they turn, in winter they are bare; the pines stay green.
 const CELL = 46;
-async function buildTrees(r, rest, taken) {
+async function buildTrees(r, rest, taken, { gain, snow, wind }) {
   const cells = new Map();
   const place = (x, z, kind, h, noNear = false) => { const s = siteAt(x, z); if (s.kind === 2 || s.kind === 3 || taken(x, z)) return;
     const key = (kind === 'cherry' ? 'c' : 'o') + Math.floor(x / CELL) + ',' + Math.floor(z / CELL); if (!cells.has(key)) cells.set(key, { cherry: kind === 'cherry', i: Math.floor(x / CELL), j: Math.floor(z / CELL), list: [] });
@@ -136,31 +136,9 @@ async function buildTrees(r, rest, taken) {
   // inside the honmaru: black pines standing alone and cherries in groups on the lawns [est]
   for (const [x, z] of [[40, -20], [56, -28], [70, 12], [96, 60], [112, -14], [30, 120], [60, 140], [-20, 140], [118, 30], [8, 92]]) place(x + r() * 4, z + r() * 4, 'pine', 10 + r() * 4);
   for (const [cx, cz, n] of [[60, 80, 6], [100, 100, 5], [20, 150, 5], [85, 25, 4], [-25, 120, 4]]) for (let i = 0; i < n; i++) place(cx + (r() - .5) * 26, cz + (r() - .5) * 20, 'cherry', 7 + r() * 2.5);
-  const blossom = { uAutumn: { value: 0 }, uSpring: { value: 0 } };
-  const yearly = (src, cherry) => { const m = src.clone(); m.onBeforeCompile = (sh, rd) => { src.onBeforeCompile(sh, rd); Object.assign(sh.uniforms, blossom);
-      sh.vertexShader = 'varying vec3 vLeafW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-  { vec4 lw = vec4(transformed, 1.);
-  #ifdef USE_INSTANCING
-    lw = instanceMatrix * lw;
-  #endif
-    vLeafW = (modelMatrix * lw).xyz; }`);
-      sh.fragmentShader = 'uniform float uAutumn, uSpring; varying vec3 vLeafW;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float lfL = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-  ${cherry ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .8, .82) * (.72 + lfL * 1.15), uSpring * .9);' : 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.2, .82) + vec3(.03, .05, 0.), uSpring * .8);'}
-  float hue = fract(sin(dot(floor(vLeafW.xz / 5.), vec2(12.9898, 78.233))) * 43758.5453); // (by place: the cherries' autumn is orange, red and brown, not one yellow)
-  vec3 autumn = hue < .35 ? vec3(2.4, 1.05, .25) : hue < .55 ? vec3(2.3, .8, .22) : hue < .85 ? vec3(2.4, 1.4, .32) : vec3(1.7, 1.2, .4); // (ochre, orange, gold, olive-brown: the map's autumn, no pink-reds)
-  diffuseColor.rgb = mix(diffuseColor.rgb, lfL * autumn * (.9 + .3 * smoothstep(.1, .4, lfL)), uAutumn * .94); }
-#include <roughnessmap_fragment>`); };
-    m.customProgramCacheKey = () => 'tsuruga-leaves-' + cherry; return m; };
-  const group = new THREE.Group(), leaves = [], materials = []; group.name = 'trees'; let count = 0;
-  for (const { i, j, list, cherry } of cells.values()) {
-    await rest();
-    const cx = (i + .5) * CELL, cz = (j + .5) * CELL, sphere = new THREE.Sphere(new THREE.Vector3(cx, heightAt(cx, cz) + 8, cz), CELL * .72 + 22);
-    const set = buildTreeSet(list, 7100 + i * 71 + j * 13 + (cherry ? 5 : 0), { sphere }), dm = yearly(set.material, cherry); materials.push(set.material, set.depth, dm); count += list.length;
-    for (const m of set.group.children) if (m.userData.deciduous) { m.material = dm; leaves.push(m); }
-    group.add(set.group);
-  }
-  group.userData.trees = count;
-  return { group, materials, setSeason(k) { blossom.uSpring.value = k === 0 ? 1 : 0; blossom.uAutumn.value = k === 2 ? 1 : 0; for (const m of leaves) m.visible = k !== 3; } };
+  const list = [...cells.values()].flatMap(c => c.list);
+  // (each stem a whole library tree; near and far are the tree's own levels: flora/tree-grove.js)
+  return seasonalTrees({ stems: toStems(list), seed: 7100, gain, snow, wind, name: 'trees' });
 }
 
 // The castle: the asset library's keep, turrets, walls and bridge, each put where it stands.
@@ -238,22 +216,22 @@ async function buildScene(resources, initialSeason) {
   const ground = await buildGround(rest); group.add(ground.mesh, ground.water);
   const snow = { value: 0 }, wind = { strength: { value: .65 }, direction: { value: new THREE.Vector2(.8, .6) }, time: { value: 0 } };
   const castle = buildCastle(snow, wind); group.add(castle.group); await rest();
-  const trees = await buildTrees(r, rest, castle.taken); group.add(trees.group); materials.push(...trees.materials);
+  const trees = await buildTrees(r, rest, castle.taken, { gain: { value: ALONE ? ALONE_GAIN : MAP_GAIN }, snow, wind }); group.add(trees.group);
+  trees.set(initialSeason); group.userData.trees = trees.trees;
   const eye = new THREE.Vector3(); let focal = 1000, season = initialSeason; ground.mesh.frustumCulled = false;
   ground.mesh.onBeforeRender = (renderer, scene, camera) => { if (camera.isOrthographicCamera) return;
     group.worldToLocal(eye.copy(camera.position)); focal = renderer.domElement.clientHeight / 2 * camera.projectionMatrix.elements[5]; };
   function setSeason(k) {
     ground.mesh.geometry.attributes.color.array.set(ground.cols[k]); ground.mesh.geometry.attributes.color.needsUpdate = true; ground.mesh.userData.canopy.userData.setSeason(k);
     ground.water.material.color.copy(LOOK.water[k]);
-    trees.setSeason(k);
   }
   setSeason(SEASONS.indexOf(season));
   return { group, heightAt, staticTransforms: true,
     update(t, env) {
       if (resources.closed) return;
-      if (env?.season && env.season !== season && SEASONS.includes(env.season)) { season = env.season; setSeason(SEASONS.indexOf(season)); }
       snow.value = env?.roofSnow ?? 0; wind.time.value = t || 0;
-      TREE_U.uTime.value = t || 0; TREE_U.uEye.value.copy(eye); TREE_U.uFocalPx.value = focal; if (env?.sunDir) TREE_U.uSunW.value.copy(env.sunDir);
+      // a new season grows the trees of that season (scene-switch.js puts the returned subtree on the scene's layer)
+      if (env?.season && env.season !== season && SEASONS.includes(env.season)) { season = env.season; setSeason(SEASONS.indexOf(season)); return trees.set(season); }
     },
     dispose() { resources.dispose(); } };
 }

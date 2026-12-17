@@ -1,55 +1,24 @@
-// The close-up scenes: the only places where the map changes to its close-up form (the piece-built houses, card trees,
-// grass, paddies plant by plant, street furniture). Everywhere else coming close keeps the middle-distance drawing, and
-// the camera stops where that still looks right (areas.js zoomFloor). docs/map-rules.md, section 3.
-// No scene or DOM state: near-site.js, fade.js, the near-*.js files and the shaders read from here.
-//
-// A scene: { id, name, center: [x, z], radius } or { id, name, center, polygon: [[x, z], …] } in map units,
-// enabled (false: registered but not shown), feather (how far beyond its edge the close-up form thins out; FEATHER),
-// urban (a town's middle: no village ground grows in it or in its feather — the close-up grass, earth, gravel, pebbles
-// and weeds, the lanes' kerbs and signs; ruralWeight, nearRural), ownRoads (it lays its own roads at its own scale:
-// the map's roads give way to them close up, and keep a sharp corner inside it; roads.js, road-network.js).
-// To add one: export it from its own file (e.g. FURUMACHI_SCENE) and put it in the list below.
-//
-// Two kinds (user 11-18). 'place' (the default): the map changes to its close-up form where it stands, as above.
-// 'switch': the scene is a small world of its own, built in metres at its true proportions (the map draws a house some
-// ten times too long, so a true street does not fit between the map's houses); coming close the picture changes over
-// to it, going out it changes back (scene-switch.js, which also documents what a scene's content module exports).
-// A switch scene adds: enter / exit (camera distance, map units: it takes over nearer than `enter`, gives way beyond
-// `exit`), magnify (how many times larger than true it is shown, so that its houses are as large on screen as the
-// map's at `enter`). Nothing of the map changes in place for it: the functions below leave it out, and what was built
-// into the map for Furumachi and the Saito villa (city-block.js, saito-scene.js) is off. ?scenes=inplace: as before,
-// every scene of kind 'switch' is a 'place' again.
+// Legacy in-place masks. The map has no registered places; the empty masks keep its normal drawing intact.
+// Explicit shapes are still useful for testing and research. Future ArtLab registrations are separate and
+// cannot feed these masks, replace map buildings, or change camera limits.
 export const FEATHER = .8;
-export const SWITCH_ON = new URLSearchParams(globalThis.location?.search || '').get('scenes') !== 'inplace';
-export const SWITCH_DEFAULTS = Object.freeze({ enter: 2.0, exit: 2.4, magnify: 10 });
+export const PLACE_SCENES = Object.freeze([]);
 
-// The Nagaoka pilot village (the near-house review's site, near-site.js NEAR_SITE: x 3.7, z 7.38, radius 1).
-export const NAGAOKA_PILOT = defineNearScene({ id: 'nagaoka-pilot', name: '长冈试点村', center: [3.7, 7.38], radius: 1.0, enabled: true });
-
-export const NEAR_SCENES = Object.freeze([
-  NAGAOKA_PILOT,
-  // Furumachi (furumachi.js FURUMACHI_SCENE) and the Saito villa with Nishi-Ohata (saito-villa.js SAITO_SCENE). Their numbers are
-  // copied here, since this file imports nothing; tests/near-scenes.test.mjs checks that they still agree.
-  defineNearScene({ id: 'furumachi', name: '古町', center: [9.3252, -12.0533], radius: .147, feather: .25, urban: true, ownRoads: true, kind: 'switch' }),
-  defineNearScene({ id: 'saito', name: '旧齐藤家别邸・西大畑', center: [9.1438, -12.2665], radius: .2842, feather: .25, kind: 'switch' }),
-  // The Hoshitoge rice terraces (scenes/hoshitoge.js HOSHITOGE_SCENE: 130 m round the sight's own position). A hillside,
-  // not a town: it comes in nearer than the streets do, when the terraces fill the picture.
-  defineNearScene({ id: 'hoshi', name: '星峠梯田', center: [-6.9874, 19.8304], radius: .0468, feather: .12, kind: 'switch', enter: 1.4, exit: 1.75 }),
-  // Tsuruga Castle in Aizu (scenes/tsurugajo.js TSURUGAJO_SCENE: 170 m round the keep). The keep stands 37 m: it comes in a
-  // little farther out than the terraces.
-  defineNearScene({ id: 'tsuruga', name: '鹤之城', center: [37.3888, 5.2912], radius: 0.0613, feather: .12, kind: 'switch', enter: 1.8, exit: 2.2 }),
-  // Ouchi-juku with Misawaya (scenes/ouchijuku.js OUCHI_SCENE: 250 m round the bend in the street).
-  defineNearScene({ id: 'ouchi', name: '大内宿', center: [35.1935, 11.4960], radius: 0.0901, feather: .12, kind: 'switch', enter: 1.8, exit: 2.2 }),
-]);
-
-// the scenes that change the map where they stand, and the ones the picture changes over to
-export const isSwitch = s => SWITCH_ON && s.kind === 'switch';
-export const PLACE_SCENES = Object.freeze(NEAR_SCENES.filter(s => !isSwitch(s)));
-export const SWITCH_SCENES = Object.freeze(NEAR_SCENES.filter(s => s.enabled && isSwitch(s)));
-// what scene-switch.js asks of the camera each frame (near-site.js reads it; this file imports nothing):
-// floor: the nearest the camera may come inside a switch scene, map units; inside: the picture is a scene's (scene.js
-// fits the shadows to it)
-export const SWITCH_STATE = { floor: SWITCH_DEFAULTS.enter, inside: false };
+// ArtLab integration boundary: accept an explicit lazy loader, but don't invoke it or install a scene.
+// The consumer that will load and own a scene does not exist in the map yet.
+export function createArtLabSceneRegistry() {
+  const loaders = new Map();
+  return Object.freeze({
+    register(id, load) {
+      if (typeof id !== 'string' || !id.trim() || typeof load !== 'function') throw new TypeError('ArtLab scene: id and loader required');
+      if (loaders.has(id)) throw new Error(`ArtLab scene already registered: ${id}`);
+      loaders.set(id, load);
+    },
+    get: id => loaders.get(id),
+    ids: () => [...loaders.keys()],
+  });
+}
+export const artLabSceneRegistry = createArtLabSceneRegistry();
 
 // Checks and freezes a scene; throws on a malformed one, so a mistake shows when the map loads.
 export function defineNearScene(s) {
@@ -60,10 +29,7 @@ export function defineNearScene(s) {
     if (!Array.isArray(s.polygon) || s.polygon.length < 3 || !s.polygon.every(pair)) throw new TypeError(`near scene ${s.id}: polygon of [x, z], at least 3`);
   } else if (!num(s.radius) || s.radius <= 0) throw new TypeError(`near scene ${s.id}: radius or polygon`);
   if (s.feather != null && !(num(s.feather) && s.feather > 0)) throw new TypeError(`near scene ${s.id}: feather`);
-  if (s.kind != null && s.kind !== 'place' && s.kind !== 'switch') throw new TypeError(`near scene ${s.id}: kind`);
-  const sw = s.kind === 'switch' ? { ...SWITCH_DEFAULTS, ...(s.enter && { enter: s.enter }), ...(s.exit && { exit: s.exit }), ...(s.magnify && { magnify: s.magnify }) } : null;
-  if (sw && !(num(sw.enter) && num(sw.exit) && num(sw.magnify) && sw.enter > 0 && sw.exit > sw.enter && sw.magnify >= 1)) throw new TypeError(`near scene ${s.id}: enter < exit, magnify >= 1`);
-  return Object.freeze({ ...s, ...sw, kind: s.kind ?? 'place', name: s.name ?? s.id, enabled: s.enabled !== false, feather: s.feather ?? FEATHER,
+  return Object.freeze({ ...s, name: s.name ?? s.id, enabled: s.enabled !== false, feather: s.feather ?? FEATHER,
     center: Object.freeze([...s.center]), ...(s.polygon && { polygon: Object.freeze(s.polygon.map(p => Object.freeze([...p]))) }) });
 }
 

@@ -1,3 +1,4 @@
+import { middleNodes, boardNodes } from '../town-material-nodes.js';
 // The middle town's opaque shell. A recorder consumes the same builders as the detailed town: repetitions of
 // cladding and roofing become a surface, with metric coordinates for the seam pattern. Large attachments stay solid.
 import * as THREE from 'three';
@@ -165,6 +166,7 @@ export function boardMaterial(U, {foot={reach:1.3,dark:.3}}={}) {
   const m=new THREE.MeshStandardMaterial({vertexColors:true,metalness:0});
   m.userData.nearLit='house'; m.userData.kind='house';
   m.onBeforeCompile=sh=>{
+    boardNodes(sh,foot);
     sh.uniforms.uRoofSnow=U.uRoofSnow; sh.uniforms.uNearLight=U.uNearLight;
     const vary='varying vec3 vPw, vPwG, vPwWo, vPwM; varying vec4 vPwP; varying float vNearUp;\n';
     sh.vertexShader=`attribute vec4 aBoardFinish,aBoardFoot; attribute vec3 aBoardLocal,aBoardGrain;\n${vary}`+sh.vertexShader
@@ -195,6 +197,7 @@ export function middleMaterial(U, tileColors = null) {
   const m=new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.82 });
   m.userData.nearLit='house'; m.userData.kind='house';
   m.onBeforeCompile=sh=>{
+    middleNodes(sh,tileColors);
     sh.uniforms.uRoofSnow=U.uRoofSnow; sh.uniforms.uTileColors={value:tileColors};
     sh.vertexShader='attribute vec2 aSkin; attribute vec2 aCourse; varying vec2 vSkin, vMetric; flat out ivec2 vCourse;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSkin=aSkin; vMetric=uv; vCourse=ivec2(round(aCourse));');
     sh.fragmentShader=`uniform float uRoofSnow; uniform sampler2D uTileColors; varying vec2 vSkin,vMetric; flat in ivec2 vCourse;

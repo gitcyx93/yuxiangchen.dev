@@ -22,12 +22,8 @@
 const C0 = [138.75, 37.62], K = 40, KX = K * Math.cos(37.6 * Math.PI / 180);
 const P = (lon, lat) => [(lon - C0[0]) * KX, -(lat - C0[1]) * K];
 
-import { SWITCH_ON } from './near-scenes.js';
-const query = new URLSearchParams(globalThis.location?.search || '');
-// ?furumachi=off (or ?near=off, ?pieces=off): the map as it was here
-// (11-18: Furumachi is now a scene the picture changes over to, scene-switch.js; what was built into the map here is
-// kept and comes back with ?scenes=inplace)
-export const FURUMACHI_ON = !SWITCH_ON && !['furumachi', 'near', 'pieces'].some(k => query.get(k) === 'off');
+// Historical layout data only; there is no in-place map replacement.
+export const FURUMACHI_ON = false;
 export const METRE = .0035;                                // map units per metre of this scene (about the city's own houses)
 const CROSS = P(139.04285, 37.92225);                      // bus stop 古町 (data/network.json node 10720), on 柾谷小路
 const NISHI = P(139.04123, 37.92258);                      // 西堀通 meets 柾谷小路 (the data's corner)

@@ -46,7 +46,7 @@ export async function loadTerrainDetail() {
       tex.colorSpace = THREE.NoColorSpace; tex.flipY = false;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.generateMipmaps = true; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.generateMipmaps = true; tex.anisotropy = Math.min(8, (renderer.getMaxAnisotropy?.() ?? renderer.capabilities.getMaxAnisotropy()));
       tex.needsUpdate = true;
       return tex;
     } catch (error) { bitmap?.close(); resourceFailure(resource, error); return null; }

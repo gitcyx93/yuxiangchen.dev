@@ -1,21 +1,28 @@
+import { houseBodyNodes, houseRoofNodes, roofSnowNodes } from './map-material-nodes.js';
+import { NATIVE_HOUSE_KIND } from './native-map/materials/house-landmark.js';
 // Fifteen code-built building types share two material batches per type and tile.
 // Local +z is the street frontage; the layout uses the full eave/porch envelope.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SURF } from './scene.js';
+import { SURF, camera, invalidateShadows } from './scene.js';
 import { instanceByTile, fadeDelays } from './details.js';
 import { ROOF_SNOW, ROOF_SNOW_FULL } from './kit.js';
-import { HOUSE_MODELS, HOUSE_GLASS, HOUSE_PLOTS } from './house-models.js';
+import { ART } from './art.js';
+import { HOUSE_MODELS, HOUSE_GLASS, HOUSE_SKY_GLASS, HOUSE_PLOTS } from './house-models.js';
 import { DAY_UNIFORMS } from './daytime.js';
 import { HOUSE_FOOTPRINTS } from './house-footprints.js';
 import { pilotScale, yardTree } from './mountain.js';
-import { NIIGATA_REGION } from './city-regions.js';
+import { NIIGATA_REGION, CITY_REGION_UNIFORMS } from './city-regions.js';
 import { markKind } from './show-law.js';
 import { SNOW_LIES, SNOW_SLIDE } from './season-blend.js';
 import { CITY_DISTANCE } from './fade.js';
 import { MID_TYPES, MID_TILE, midHouseModel } from './mid-houses.js';
+import { MID_SWAP } from './mid-swap.js';
 import { pickForm, formChoices, formMetal } from './piece-types.js';
 export { HOUSE_FOOTPRINTS, HOUSE_TYPES, houseFootprint } from './house-footprints.js';
+import { LOOK as ASSET_LOOK } from './assets/core/look.js';
+// the design's house colours (js/assets/core/look.js albedo.house, linear) as the sRGB numbers the tables below use
+const DESIGN = ASSET_LOOK.albedo.house, hexOf = (lin, k = 1) => new THREE.Color().setRGB(lin[0] * k, lin[1] * k, lin[2] * k).getHex();
 
 // ---------- each house's own colours ----------
 // Which roof a house has is the region's (settle.js: silver-grey tile on the plain and the coast, red-brown and blue
@@ -26,13 +33,19 @@ export { HOUSE_FOOTPRINTS, HOUSE_TYPES, houseFootprint } from './house-footprint
 //   blue-green · flat: a concrete roof, never pure white.
 // (the reds are dark red-brown: brighter, a red roof out-shouted the grey ones, the walls and the trees beside it)
 // Both forms of a house (the plain one and the close-up one) take the same tone, so nothing jumps when they change.
-export const ROOF_COLOURS = { red: 0x6f3d33, terracotta: 0x87523a, slate: 0x76787c, blue: 0x4e6a85, flat: 0xd3cec1 };
+// slate (12-09, b2-house): the design's silver-grey glazed tile #626A76 (DESIGN.md 「三、颜色」), a little blue, so under
+// the map's warm light it reads silver and not the brown-grey the old #76787c turned into; its tones keep the old
+// spread (silver most, a darker glazed one, a lighter weathered one, a browner replaced batch), each ×.88–1.15.
+// flat (midview 12-13): a concrete roof a step under the walls (it was #d3cec1, as light as the concrete walls, and lit
+// from above the top of a block read lighter than its sides, so an apartment was one pale box with no top); weathered
+// concrete and the grey sheet on it, about .8 of the walls' lightness, which the sun lifts back to about the walls'
+export const ROOF_COLOURS = { red: 0x6f3d33, terracotta: 0x87523a, slate: hexOf(DESIGN.tile), blue: 0x4e6a85, flat: 0xb3afa6 };
 const ROOF_TONES = {
-  slate: [0x7d7f84, 0x7d7f84, 0x727478, 0x8e9094, 0x56585e, 0x606167, 0x807a72],
+  slate: [hexOf(DESIGN.tile), hexOf(DESIGN.tile), hexOf(DESIGN.tile, .86), hexOf(DESIGN.tile, 1.22), hexOf(DESIGN.tile, .74), hexOf(DESIGN.tileShade, 1.3), 0x67696c],
   red: [0x6f3d33, 0x6f3d33, 0x66382f, 0x7a4436, 0x5c342d],
   terracotta: [0x87523a, 0x8f5c40, 0x7c4b36],
   blue: [0x4f6c88, 0x45607c, 0x587a8a, 0x3f5672, 0x4f7a76],
-  flat: [0xd6d1c4, 0xc9c5ba, 0xd2c9b6, 0xc4c6c0],
+  flat: [0xb6b2a8, 0xaba8a0, 0xb4ac9d, 0xa7a9a4],
 };
 // A farmhouse's old thatch sheathed in painted steel (茅葺トタン覆い): red-brown, blue, green, chocolate
 const SHEATHED = [0x7a3a2c, 0x6c3328, 0x3f5b78, 0x4a6a52, 0x5c4436];
@@ -52,26 +65,32 @@ export function roofSystem(it) {
 // toned concrete. Mostly light and warm (the houses stay the brightest things on the ground, show-law.js), with a dark
 // timber house now and then, so neighbours differ. Boards (the weatherboards low on a wall, a shed, a deck) run from
 // fresh cedar to burnt black-brown.
+// (12-09, b2-house: the design's warm white plaster #EDE6D6 and pale mortar #D8C7A6, DESIGN.md; the boarded houses
+// went from a light orange cedar, which made a village read as brown boxes, to the deep timber #4B3A2F and its
+// weathered grey #5A524A, and are fewer: the design keeps dark wood to small faces)
 const WALLS = {
-  plaster: [0xf3eee1, 0xefe7d6, 0xeadfc6, 0xe6d8ba], earth: [0xdcc59e, 0xd4ba8c, 0xcdb086], mortar: [0xddd6c6, 0xd3cdbd, 0xdad9cb, 0xe3d6c4],
-  cedar: [0xb08a62, 0x9c7b5a, 0x8d745c], burnt: [0x5a493d, 0x4f4037, 0x655245], grey: [0xa29a90, 0x958f87, 0xaba398], concrete: [0xe4dfd2, 0xd8d4c9, 0xe6dbc8, 0xd2d5ce, 0xdccfbe],
+  plaster: [hexOf(DESIGN.plaster), hexOf(DESIGN.plaster, .96), hexOf(DESIGN.plaster, 1.03), 0xe8dfcc], earth: [0xdcc59e, 0xd4ba8c, 0xcdb086], mortar: [hexOf(DESIGN.mortar), hexOf(DESIGN.mortar, 1.06), 0xdbcfb4, 0xd4c7ab],
+  // (a boarded house's name now says only which boards it has: its plaster above them is the warm white, piece-types.js lighter)
+  cedar: [hexOf(DESIGN.plaster, .97), 0xe9e0cc], burnt: [hexOf(DESIGN.plaster), 0xe6ddca], grey: [hexOf(DESIGN.plaster, .95), 0xe4dccb], concrete: [0xe4dfd2, 0xd8d4c9, 0xe6dbc8, 0xd2d5ce, 0xdccfbe],
 };
 // (most boards are natural cedar, fresh to weathered; the burnt black-brown ones are the accent, about one house in six,
 // counting the burnt-walled houses: with half the boards dark the village read dark and heavy)
 // (grey: bare boards left to weather silver, a shed's or an old barn's)
-const BOARDS = [0xb38f63, 0x9c7a55, 0x7d6551, 0x58473b, 0x483b33, 0x8f8a83, 0x7f7a73, 0x9b958c], LIGHT_BOARDS = [0, 0, 1, 1, 1, 2, 2, 3], WOOD_BOARDS = [0, 1, 1, 2], DARK_BOARDS = [3, 4, 4], GREY_BOARDS = [5, 6, 7];
+const BOARDS = [0x5e4a3a, hexOf(DESIGN.woodDeep), hexOf(DESIGN.woodOld), 0x45372e, 0x3e322b, 0x6d675f, 0x625c55, 0x78726a], LIGHT_BOARDS = [0, 0, 1, 1, 1, 2, 2, 3], WOOD_BOARDS = [0, 1, 1, 2], DARK_BOARDS = [3, 4, 4], GREY_BOARDS = [5, 6, 7];
 // A wall's name is also how the house is built close up (piece-types.js): plaster and earth between the posts,
 // cedar, burnt and grey boards to the eaves, mortar a modern house's pale siding.
+// (shares 12-09, b2-house, after japan-look/README.md: board + white plaster about 3 in 10, beige mortar or siding 4–5
+// in 10; the board-to-the-eaves house stays, one in six or seven)
 const WALL_MIX = {
-  old: [['plaster', .3], ['earth', .24], ['cedar', .18], ['burnt', .1], ['grey', .18]],
-  town: [['plaster', .34], ['earth', .16], ['mortar', .16], ['cedar', .16], ['burnt', .1], ['grey', .08]],
-  modern: [['plaster', .3], ['mortar', .22], ['earth', .13], ['cedar', .18], ['burnt', .09], ['grey', .08]],
+  old: [['plaster', .44], ['earth', .1], ['mortar', .16], ['cedar', .12], ['burnt', .06], ['grey', .12]],
+  town: [['plaster', .4], ['earth', .08], ['mortar', .26], ['cedar', .12], ['burnt', .08], ['grey', .06]],
+  modern: [['plaster', .34], ['mortar', .4], ['earth', .06], ['cedar', .1], ['burnt', .05], ['grey', .05]],
   store: [['plaster', 1]], big: [['concrete', 1]],
 };
 const WALL_KIND = { kura: 'store', shed: 'old', garden: 'old', grove: 'old', temple: 'old', home: 'modern', villa: 'modern',
   block: 'big', apartment: 'big', office: 'big', civic: 'big', school: 'big', warehouse: 'big', konbini: 'big', roadside: 'big', parking: 'big' };
 // the farmsteads' walls and boards, and how much of the wall the boards cover (near-models.js FARMS, the same three)
-const FARM_LOOKS = [[0xefe8d8, 0xb08a5e, .42], [0xd4b888, 0x58473b, .78], [0xe6d9bd, 0x8f7458, .55]];
+const FARM_LOOKS = [[hexOf(DESIGN.plaster), hexOf(DESIGN.woodDeep), .42], [hexOf(DESIGN.mortar), 0x58473b, .72], [0xe8dfcc, hexOf(DESIGN.woodOld), .55]]; // (12-09: A 老屋 white over deep wood, B mortar, C)
 // a number in 0..1 that belongs to the place a house stands on
 export const spot = (it, n) => { const v = Math.sin(it.x * 127.1 * n + it.z * 311.7 + n * 1.7) * 43758.5453; return v - Math.floor(v); };
 const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -81,7 +100,7 @@ const TIMBERS = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1.3, 1.22, 1.12], [1.45, 1.36
 const LOOK = { wall: new THREE.Color(), boards: new THREE.Color(), timber: [1, 1, 1], packed: 0, name: '' };
 export function houseLook(it) {
   const tone = .95 + .1 * spot(it, 5);
-  if (it.type === 'farm') { const [wall, boards, share] = pick(FARM_LOOKS, spot(it, 1)); LOOK.wall.setHex(wall); LOOK.boards.setHex(boards).lerp(LOOK.wall, (1 - share) * .6); LOOK.name = 'farm'; }
+  if (it.type === 'farm') { const [wall, boards, share] = pick(FARM_LOOKS, spot(it, 1)); LOOK.wall.setHex(wall); LOOK.boards.setHex(boards).lerp(LOOK.wall, (1 - share) * .25); LOOK.name = 'farm'; }
   else {
     const mix = WALL_MIX[WALL_KIND[it.type] || 'town']; let r = spot(it, 4), name = mix[0][0];
     for (const [key, share] of mix) { name = key; if ((r -= share) < 0) break; }
@@ -118,16 +137,17 @@ export function houseForm(it) {
 // follows the zoom level: the middle one nearer than MID_HOUSE.swap[0], the icon beyond swap[1], and between the two
 // each house changes at its own point, pixel by pixel (the icon takes the pixels the other leaves). ?midhouse=off
 // keeps the icon at every distance.
-export const MID_HOUSE = Object.freeze({ swap: [12, 16], enabled: new URLSearchParams(globalThis.location?.search || '').get('midhouse') !== 'off' });
+// swap: from the camera to the house itself (mid-swap.js, midview 12-13), no longer the camera's distance to its target
+export const MID_HOUSE = Object.freeze({ swap: MID_SWAP, enabled: new URLSearchParams(globalThis.location?.search || '').get('midhouse') !== 'off' });
 const MID_HEAD_V = 'attribute float aMidSwap; uniform float uMidDist; varying float vMidK, vMidSide;\n';
 const MID_VERTEX = `
     vMidSide = 0.; vMidK = 1.;
     #ifdef USE_INSTANCING
     vMidSide = aMidSwap;
     if ( aMidSwap != 0. ) {
-      vec2 midO = ( modelMatrix * instanceMatrix * vec4( 0., 0., 0., 1. ) ).xz;
+      vec3 midAt = ( modelMatrix * instanceMatrix * vec4( 0., 0., 0., 1. ) ).xyz; vec2 midO = midAt.xz;
       float midLot = .15 + .7 * fract( sin( dot( floor( midO * 997. ), vec2( 27.17, 61.43 ) ) ) * 43758.5453 );
-      vMidK = smoothstep( midLot - .1, midLot + .1, 1. - smoothstep( ${MID_HOUSE.swap[0].toFixed(1)}, ${MID_HOUSE.swap[1].toFixed(1)}, uMidDist ) );
+      vMidK = smoothstep( midLot - .1, midLot + .1, 1. - smoothstep( ${MID_HOUSE.swap[0].toFixed(1)}, ${MID_HOUSE.swap[1].toFixed(1)}, distance( cameraPosition, midAt ) ) );
       if ( ( aMidSwap > 0. && vMidK <= 0. ) || ( aMidSwap < 0. && vMidK >= 1. ) ) gl_Position = vec4( 2., 2., 2., 1. );
     }
     #endif`;
@@ -141,19 +161,35 @@ function midSwap(sh) {
   sh.fragmentShader = MID_HEAD_F + sh.fragmentShader.replace('void main() {', MID_FRAGMENT);
 }
 // (a batch whose form no house shows at this zoom level is not handed to the graphics card, nor casts a shadow)
-const midBatches = [], noteMid = k => mesh => { mesh.userData.midSide = k; midBatches.push(mesh); };
+const midBatches = [];
+let lastMidDistance;
+// (midview 12-13: the houses change by their own distance from the camera, mid-swap.js, so a batch is handed over while
+// any of its houses can show its form: the nearest point of its tile's sphere within swap[1] for the middle form, the
+// farthest beyond swap[0] for the icon; the camera's distance to its target until the sphere is known)
+const midSphere = new THREE.Sphere();
+function showMid(mesh, dist) {
+  let near = dist, far = dist; const s = mesh.boundingSphere;
+  if (s && camera?.position && !s.isEmpty() && s.radius > 0) { midSphere.copy(s).applyMatrix4(mesh.matrixWorld); const d = midSphere.center.distanceTo(camera.position); near = d - midSphere.radius; far = d + midSphere.radius; }
+  mesh.visible = (mesh.userData.midSide > 0 ? near < MID_HOUSE.swap[1] : far > MID_HOUSE.swap[0]) && (mesh.userData.fade ?? 1) > 0;
+}
+// A progressive job may finish AFTER updateMidHouses and before this frame's colour/shadow pass.
+// Initialise after setFade, before scene.add; never expose a mesh with yesterday's (or no) LOD.
+const noteMid = k => mesh => {
+  mesh.userData.midSide = k; showMid(mesh, lastMidDistance ?? CITY_DISTANCE.value); midBatches.push(mesh);
+};
 export function updateMidHouses(dist) {
-  const far = dist >= MID_HOUSE.swap[1], near = dist <= MID_HOUSE.swap[0];
-  for (const m of midBatches) m.visible = (m.userData.midSide > 0 ? !far : !near) && (m.userData.fade ?? 1) > 0;
+  lastMidDistance = dist; updateCoarseShadows();
+  for (const m of midBatches) showMid(m, dist);
 }
 const PLOT_TOP = .009; // a plot's top above its house's base (house-models.js ground())
 const TONE = new THREE.Color();
 export function roofTone(it, name) { const tones = it.type === 'farm' && roofSystem(it) === 'metal' ? SHEATHED : ROOF_TONES[name] || ROOF_TONES.slate; return TONE.setHex(pick(tones, spot(it, 8))).multiplyScalar(.94 + .12 * spot(it, 9)); }
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: true });
 // at night about two windows in three light up, warm (daytime.js uLights): the panes are the models' glass colour
-const GLASS = new THREE.Color(HOUSE_GLASS);
+const GLASS = new THREE.Color(HOUSE_GLASS), SKY_GLASS = new THREE.Color(HOUSE_SKY_GLASS);
 bodyMat.onBeforeCompile = sh => {
-  sh.uniforms.uLights = DAY_UNIFORMS.uLights; sh.uniforms.uGlass = { value: GLASS };
+  houseBodyNodes(sh);
+  sh.uniforms.uLights = DAY_UNIFORMS.uLights; sh.uniforms.uGlass = { value: GLASS }; sh.uniforms.uSkyGlass = { value: SKY_GLASS };
   sh.uniforms.uRoofSnow = ROOF_SNOW;
   // a wall or a board takes its house's own colour (house-models.js aPart; the instance colour is the wall's)
   sh.vertexShader = 'varying vec3 vGlowPos; attribute float aPart, aBoards;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
@@ -170,10 +206,10 @@ bodyMat.onBeforeCompile = sh => {
     glowP = instanceMatrix * glowP;
     #endif
     vGlowPos = ( modelMatrix * glowP ).xyz;`);
-  sh.fragmentShader = 'uniform float uLights; uniform vec3 uGlass; varying vec3 vGlowPos;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  sh.fragmentShader = 'uniform float uLights; uniform vec3 uGlass, uSkyGlass; varying vec3 vGlowPos;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     #ifdef USE_COLOR
     if ( uLights > 0. ) {
-      float pane = 1. - smoothstep( .01, .03, distance( vColor.rgb, uGlass ) );
+      float pane = 1. - smoothstep( .01, .03, min( distance( vColor.rgb, uGlass ), distance( vColor.rgb, uSkyGlass ) ) );
       float lit = step( .34, fract( sin( dot( floor( vGlowPos * 70. ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) );
       totalEmissiveRadiance += vec3( 1., .58, .22 ) * pane * lit * uLights * 1.1;
     }
@@ -189,7 +225,10 @@ bodyMat.customProgramCacheKey = () => 'house-body-lights-snow-own-mid';
 // (its own colour is only a shade: the eaves' slab and the ridge are darker than the tiles)
 const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .8, flatShading: true, side: THREE.DoubleSide });
 bodyMat.userData.cityViewRole = roofMat.userData.cityViewRole = 'house'; markKind(bodyMat, 'house'); markKind(roofMat, 'house');
+bodyMat.userData.nativeHouseKind = NATIVE_HOUSE_KIND.body;
+roofMat.userData.nativeHouseKind = NATIVE_HOUSE_KIND.roof;
 roofMat.onBeforeCompile = sh => {
+  houseRoofNodes(sh,MID_TILE);
   sh.uniforms.uRoofSnow = ROOF_SNOW;
   sh.fragmentShader = 'uniform float uRoofSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>',
     '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .93, .95, .97 ), uRoofSnow * .5 );'); // frost: the snow itself is the cap below
@@ -197,13 +236,18 @@ roofMat.onBeforeCompile = sh => {
   // tiles' rolls and courses, a steel roof's seams, drawn as shade; they fade out before they are finer than a pixel.
   sh.vertexShader = 'attribute vec3 aTile; varying vec3 vTile;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vTile = aTile;');
   sh.fragmentShader = 'varying vec3 vTile;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    if ( vTile.z > .5 ) {
+    if ( vTile.z > 2.5 ) { float endU = vTile.x / ${MID_TILE.roll.toFixed(4)};
+      diffuseColor.rgb *= mix( 1., ( .5 + .5 * cos( 6.2832 * endU ) ) * .42 + .82, 1. - smoothstep( .3, .7, fwidth( endU ) ) ); // the eave tiles' round ends (b2-house)
+    } else if ( vTile.z > .5 ) {
       bool steel = vTile.z > 1.5;
       float tileU = vTile.x / ( steel ? ${MID_TILE.seam.toFixed(4)} : ${MID_TILE.roll.toFixed(4)} ), tileV = vTile.y / ${MID_TILE.course.toFixed(4)};
       float tileFine = 1. - smoothstep( .3, .7, fwidth( tileU ) ), courseFine = 1. - smoothstep( .3, .7, fwidth( tileV ) );
       float roll = steel ? smoothstep( .1, .0, abs( fract( tileU ) - .5 ) ) * -.22 + .04 : cos( 6.2832 * tileU ) * .13;
       float course = steel ? 0. : ( smoothstep( .78, 1., fract( tileV ) ) * -.2 + .04 ) * courseFine;
       diffuseColor.rgb *= 1. + roll * tileFine + course;
+      vec3 tileCell = vec3( floor( tileU ), floor( tileV ), vTile.z * 7. );
+      float tileOwn = steel ? 1. : .9 + .2 * fract( sin( dot( tileCell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) + .2 * step( .94, fract( sin( dot( tileCell + 17.3, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) );
+      diffuseColor.rgb *= mix( 1., tileOwn, tileFine * courseFine ); // each tile its own shade, ×.9–1.3 (b2-house)
     }`);
   midSwap(sh);
 };
@@ -243,6 +287,7 @@ function snowCap(roof) {
 const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: .95, flatShading: true, side: THREE.DoubleSide });
 snowMat.userData.cityViewRole = 'house'; markKind(snowMat, 'house');
 snowMat.onBeforeCompile = sh => {
+  roofSnowNodes(sh,ROOF_SNOW_FULL);
   sh.uniforms.uRoofSnow = ROOF_SNOW; sh.uniforms.uSnowLies = SNOW_LIES; sh.uniforms.uSnowSlide = SNOW_SLIDE;
   sh.vertexShader = 'uniform float uRoofSnow, uSnowLies, uSnowSlide; attribute float aSnowLift; attribute vec3 aSnowSlide;\n' + sh.vertexShader
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -255,6 +300,7 @@ snowMat.onBeforeCompile = sh => {
 };
 snowMat.customProgramCacheKey = () => 'house-snow-cap-slide-mid';
 const caps = new Map(), capOf = roof => caps.get(roof) || caps.set(roof, snowCap(roof)).get(roof);
+const capBuild = build => ({ ...build, roofSnowCap: true });
 const ROOF_COL = Object.fromEntries(Object.entries(ROOF_COLOURS).map(([k, hex]) => [k, new THREE.Color(hex)]));
 // items: { type, x, y, z, a (turn), roof (colour name), s (scale, default 1), road (which of the plot's sides face a road:
 // a bit mask of the house's own sides, 1 front +z, 2 right +x, 4 back, 8 left; default the front; piece-yard.js runs the
@@ -292,34 +338,38 @@ export function drawHouses(items, rnd) {
   const fine = HOUSE_HOOKS.fine, far = { ...plain, userData: { nearSwap: 'plain' } }, build = t => fine?.models[t] ? far : plain;
   // (a village house's icon gives way to its middle-distance form nearer the camera: MID_HOUSE)
   const mid = t => MID_HOUSE.enabled && MID_TYPES.includes(t), side = (t, list, a, k) => mid(t) ? { ...a, aMidSwap: () => k } : a;
-  const icon = t => mid(t) ? { ...build(t), made: noteMid(-1) } : build(t), middle = t => ({ ...build(t), made: noteMid(1) });
+  const icon = t => mid(t) ? { ...build(t), beforePublish: noteMid(-1) } : build(t), middle = t => ({ ...build(t), beforePublish: noteMid(1) });
   byType.forEach((list, t) => instanceByTile(list, HOUSE_MODELS[t].body, bodyMat, putBody, 'always', true, () => rnd() * .6, false, side(t, list, bodyAttrs(list), -1), icon(t)));
   // A plot is its house and its yard trees (house-models.js HOUSE_PLOTS): the trees are the map's own (mountain.js
   // yardTree), each where the plot says, turned and sized with the house. Where the map has no trees the plain ones stand in.
   byType.forEach((list, t) => {
-    const plot = HOUSE_PLOTS[t]; if (!plot?.length) return;
+    const template = HOUSE_PLOTS[t]; if (!template?.length) return;
+    // On the apartment lots the strip at the back is hidden from the street.
+    // A pair beside the entry gives both sides of that street garden trees.
+    const plot = t === 'block' && ART.model ? [...template,
+      {x:-.068,z:.026,h:.046,kind:'broad'}, {x:.068,z:.014,h:.052,kind:'broad'}] : template;
     const bare = list.filter(it => { const k = (it.s || 1) * pilotScale(it.x, it.z, 'house'), c = Math.cos(it.a ?? 0), n = Math.sin(it.a ?? 0); let planted = true;
-      for (const tr of plot) planted = yardTree(it.x + (tr.x * c + tr.z * n) * k, SURF + (it.y ?? 0) + PLOT_TOP * k, it.z + (tr.z * c - tr.x * n) * k, tr.h * k, tr.kind) && planted;
+      for (const tr of plot) planted = yardTree(it.x + (tr.x * c + tr.z * n) * k, SURF + (it.y ?? 0) + PLOT_TOP * k, it.z + (tr.z * c - tr.x * n) * k, tr.h * k, tr.kind, false, it.a ?? 0) && planted;
       return !planted; });
     if (bare.length) instanceByTile(bare, HOUSE_MODELS[t].trees, bodyMat, putBody, 'always', true, () => rnd() * .6, false, bodyAttrs(bare), plain);
   });
   byType.forEach((list, t) => {
     const delays = fadeDelays(list, 'always', () => rnd() * .6); // the cap comes in with its roof
     instanceByTile(list, HOUSE_MODELS[t].roof, roofMat, putRoof, 'always', true, delays, false, side(t, list, attrs(list), -1), icon(t));
-    instanceByTile(list, capOf(HOUSE_MODELS[t].roof), snowMat, put, 'always', false, delays, false, side(t, list, attrs(list), -1), icon(t));
+    instanceByTile(list, capOf(HOUSE_MODELS[t].roof), snowMat, put, 'always', false, delays, false, side(t, list, attrs(list), -1), capBuild(icon(t)));
     if (!mid(t)) return;
     // the middle-distance form: each house in its own form and roof system (houseForm), one batch per form
     const groups = new Map(); for (const it of list) { const f = houseForm(it), k = f.form * 2 + f.metal; (groups.get(k) || groups.set(k, []).get(k)).push(it); }
     for (const [k, own] of groups) { const model = midHouseModel(t, k >> 1, k & 1);
       instanceByTile(own, model.body, bodyMat, putBody, 'always', true, delays, false, side(t, own, bodyAttrs(own), 1), middle(t));
       instanceByTile(own, model.roof, roofMat, putRoof, 'always', true, delays, false, side(t, own, attrs(own), 1), middle(t));
-      instanceByTile(own, capOf(model.roof), snowMat, put, 'always', false, delays, false, side(t, own, attrs(own), 1), middle(t)); }
+      instanceByTile(own, capOf(model.roof), snowMat, put, 'always', false, delays, false, side(t, own, attrs(own), 1), capBuild(middle(t))); }
   });
   scened.forEach((list, t) => {
     const delays = fadeDelays(list, 'always', () => rnd() * .6), swap = { ...far, userData: { nearSwap: 'plain' } };
     instanceByTile(list, HOUSE_MODELS[t].body, bodyMat, putBody, 'always', true, delays, false, bodyAttrs(list), swap);
     instanceByTile(list, HOUSE_MODELS[t].roof, roofMat, putRoof, 'always', true, delays, false, attrs(list), swap);
-    instanceByTile(list, capOf(HOUSE_MODELS[t].roof), snowMat, put, 'always', false, delays, false, attrs(list), swap);
+    instanceByTile(list, capOf(HOUSE_MODELS[t].roof), snowMat, put, 'always', false, delays, false, attrs(list), capBuild(swap));
   });
   if (fine) byType.forEach((list, t) => {
     if (!fine.models[t]) return; fine.placed(t, list);
@@ -361,9 +411,13 @@ function blockGeometry(pitched) {
     ], 3));
     cap.computeVertexNormals(); parts.push(coloured(cap, 0xe6dfd0));
   }
-  // A single row of broad openings keeps the city legible and lit at night.
-  const band = coloured(new THREE.BoxGeometry(.914, .065, .914).translate(0, top * .62, 0), HOUSE_GLASS);
-  parts.push(band); const geometry = mergeGeometries(parts);
+  // Its floors as rows of broad openings, so the city is legible and lit at night. (midview 12-13: one row a block; from
+  // 14 the centre of Niigata, where these blocks stand for the houses, read as plain pale boxes, the owner's 「那个楼也
+  // 没有任何细节」. A row a floor, as the town's own apartments and offices now have, house-models.js band; a block is
+  // stretched to its members' height, so it keeps its rows at these fractions of it: three on a flat block, two under a
+  // pitched roof.)
+  for (const at of pitched ? [.3, .68] : [.24, .5, .76]) parts.push(coloured(new THREE.BoxGeometry(.914, .06, .914).translate(0, top * at, 0), HOUSE_GLASS));
+  const geometry = mergeGeometries(parts);
   parts.forEach(p => p.dispose()); return geometry;
 }
 const [regionalBodyMat, regionalRoofMat, regionalSnowMat] = [bodyMat, roofMat, snowMat].map(source => {
@@ -372,16 +426,28 @@ const [regionalBodyMat, regionalRoofMat, regionalSnowMat] = [bodyMat, roofMat, s
   material.userData.cityRegionalRole = 'coarse'; return material;
 }), regionalMaterials = [regionalBodyMat, regionalRoofMat];
 const regionalGeometry = [false, true].map(pitched => [blockGeometry(pitched), roofGeometry(pitched)]);
+// (midview 12-13) The coarse blocks cast no shadow when not one of their pixels shows: their colour is dithered away by
+// uCityRegionDistrict (fade.js), their shadow was not, so from 12 in the centre of Niigata lay under the long shadows of
+// blocks no longer there. Set when the district level crosses its end, for every block mesh made so far and as made.
+const COARSE = new Set();
+let coarseCasting = null;
+export function updateCoarseShadows(district = CITY_REGION_UNIFORMS.uCityRegionDistrict.value) {
+  const cast = district < .999;
+  let changed = cast !== coarseCasting; coarseCasting = cast;
+  for (const m of COARSE) if (m.castShadow !== cast) { m.castShadow = cast; changed = true; }
+  if (changed && COARSE.size) invalidateShadows();
+}
 function drawCityRoofs() {
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const put = (it, m) => m.compose(p.set(it.x, SURF + it.y, it.z), q.setFromAxisAngle(up, it.a), s.set(it.width, it.height, it.depth));
   const putRoof = (it, m, i, mesh) => { put(it, m); mesh.setColorAt(i, ROOF_COL[it.roof] || ROOF_COL.slate); };
   const build = { houseScale: it => Math.max(it.width, it.height, it.depth) };
+  const own = f => (it, m, i, im) => { if (im) COARSE.add(im); return f(it, m, i, im); };
   for (const pitched of [false, true]) {
     const blocks = NIIGATA_REGION.blocks.filter(b => b.pitched === pitched);
     const attributes = { aCityRegion: () => 1, aCityLimit: b => Math.min(...b.members.map(h => h.cityLimit ?? 1e5)) };
     for (let i = 0; i < 2; i++) instanceByTile(blocks, regionalGeometry[+pitched][i], regionalMaterials[i],
-      i ? putRoof : put, 'always', true, () => 0, false, attributes, build);
-    instanceByTile(blocks, capOf(regionalGeometry[+pitched][1]), regionalSnowMat, put, 'always', false, () => 0, false, attributes, build);
+      own(i ? putRoof : put), 'always', true, () => 0, false, attributes, build);
+    instanceByTile(blocks, capOf(regionalGeometry[+pitched][1]), regionalSnowMat, put, 'always', false, () => 0, false, attributes, capBuild(build));
   }
 }

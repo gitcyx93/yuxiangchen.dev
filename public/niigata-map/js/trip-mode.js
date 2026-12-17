@@ -21,7 +21,7 @@ import { cloudControls } from './clouds.js';
 import { SEASON_SNOW_LINES, SNOW_LINE } from './ground.js';
 import { SEASON_KEYS } from './season-transition.js';
 import { VIEW } from './render-policy.js';
-import { TRIP_MOTION, tripClockRun, reducedMotion } from './motion-law.js';
+import { TRIP_MOTION, tripClockRun, reducedMotion, flightEase } from './motion-law.js';
 import { driveRoute } from './route.js';
 import { reserveTripModels, buildTripModels, updateTripModels, focusTripModel, tripModelTop, tripModelOf, tripModelSpot } from './trip-models.js';
 import { localModelOf } from './beyond-local.js';
@@ -371,7 +371,7 @@ function rigStep(dt) {
   if (!rig.on || !(dt > 0)) return;
   if (rig.fly) { // along the path, eased in and out; the heading and tilt still ease as usual
     const f = rig.fly; f.t = Math.min(1, f.t + dt / f.dur);
-    const e = f.t < .5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2, q = f.path.at(e * f.path.S);
+    const e = flightEase(f.t), q = f.path.at(e * f.path.S); // (motion-law.js: the camera's own slow out, slow in)
     rig.t.lerpVectors(f.from, f.to, q.k); rig.t.y = SURF + Math.max(0, heightAtXZ(rig.t.x, rig.t.z)); rig.d = q.w / f.wide;
     if (f.t >= 1) { rig.fly = null; for (const k of ['x', 'y', 'z', 'd']) rig.v[k] = 0; }
     rig.ph = damp(rig.ph, rig.want.ph, 'ph', rig.smooth * 1.2, dt);

@@ -1,3 +1,5 @@
+import { foliageNodes, bankPlantNodes } from './near-nature-nodes.js';
+import { nearGrassNodes } from './grass-carpet-nodes.js';
 // The close-up form of the house types a village is made of (house-models.js holds the plain form the map draws from
 // afar): the farmhouse, the temple, the neighbourhood shrine in its grove, the apartment block, and the ordinary
 // houses: the home, the town house, the storehouse (蔵), the shed, the garden house. Same plot, same footprint, same
@@ -5,6 +7,7 @@
 // A house's yard trees are not here: they are its plot's (house-models.js HOUSE_PLOTS), drawn by the map's trees.
 // Built in "u" (1 u = .01 map units, about a metre of the drawn house) and scaled to map units at the end. No scene,
 // DOM or placement state. Each model is a list of { key, geometry }: one geometry per material (NEAR_MATERIALS).
+import { nearModelNodes } from './map-material-nodes.js';
 import * as THREE from 'three';
 import { ART } from './art.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -32,7 +35,8 @@ const WHITE = col(0xffffff);
 // The colours of house-models.js, so the close-up is the same house.
 const C = { plaster: col(0xf5f1e7), white: col(0xfaf8f0), timber: col(0xcfa873), wood: col(0x8a5f3e), dark: col(0x4b3d33), frame: col(0xe2d8c4), stone: col(0xb3ad9c),
   brick: col(0xb77b60), steel: col(0x869799), asphalt: col(0x8d9296), line: col(0xf2f0e8), pine: col(0x3f6b4a), leaf: col(0x5f8f55), torii: col(0xd8452f),
-  lawn: col(0xb4d68a), soil: col(0x9a7b5c), gravel: col(0xc9c3b2), hedge: col(0x4f8a52), shade: col(0x8f8a6e), paper: col(0xf4eedd), post: col(0x4a3a2e), gold: col(0xc69a55) };
+  lawn: col(0xb4d68a), soil: col(0x9a7b5c), gravel: col(0xcfc8ba), // (gravel: the design's yard #CFC8BA, b2-house)
+  hedge: col(0x4f8a52), shade: col(0x8f8a6e), paper: col(0xf4eedd), post: col(0x4a3a2e), gold: col(0xc69a55) };
 const k = (c, f) => c.clone().multiplyScalar(f);
 const G = .9; // the plot's top, where a house stands (house-models.js LIFT and ground())
 
@@ -182,7 +186,7 @@ function hedge(K, w, d, x, z, h, r, c = C.hedge) { if (!FURN) return; const alon
 // lawn with deep green between the lit tips. ?grass=0 keeps the earlier sparse tufts, to compare.
 export const MEADOW = ART.model && new URLSearchParams(globalThis.location?.search || '').get('grass') !== '0';
 const BLADES = MEADOW
-  ? { lawn: { n: 16, spread: .56, h: [.16, .52], w: .06, lean: .6, seg: 2, sod: .7, squared: true }, tall: { n: 10, spread: .34, h: [.6, 1.4], w: .08, lean: .46, seg: 3, sod: .46, squared: true }, verge: { n: 6, spread: .2, h: [.2, .46], w: .08, lean: .58, seg: 2, sod: .3, squared: true } }
+  ? { lawn: { n: 16, spread: .56, h: [.16, .52], w: .06, lean: .6, seg: 2, sod: .7, squared: false }, tall: { n: 10, spread: .34, h: [.6, 1.4], w: .08, lean: .46, seg: 3, sod: .46, squared: false }, verge: { n: 6, spread: .2, h: [.2, .46], w: .08, lean: .58, seg: 2, sod: .3, squared: true } }
   : { lawn: { n: 5, spread: .3, h: [.28, .5], w: .09, lean: .5, seg: 2, sod: .46 }, tall: { n: 7, spread: .26, h: [.7, 1.25], w: .06, lean: .42, seg: 3, sod: .4 }, verge: { n: 4, spread: .14, h: [.2, .38], w: .06, lean: .55, seg: 2, sod: .22 } };
 export function grassBlades(tufts, kind, r) {
   const o = BLADES[kind], pos = [], nor = [], colr = [], uv = [];
@@ -192,7 +196,7 @@ export function grassBlades(tufts, kind, r) {
     const a = r() * 6.283, sp = o.spread * Math.sqrt(r()) * t.s, ox = t.x + Math.cos(a * 1.7 + b) * sp, oz = t.z + Math.sin(a * 2.3 + b) * sp, dx = Math.cos(a), dz = Math.sin(a);
     const hr = r(), h = (o.h[0] + (o.h[1] - o.h[0]) * (o.squared ? hr * hr : hr)) * t.s, w = o.w * (.8 + .4 * r()) * Math.sqrt(t.s), lean = o.lean * (.5 + r()), tone = (t.tone ?? 1) * (.92 + .16 * r());
     const ring = i => { const u = i / o.seg, out = lean * h * u * u; return [ox + dx * out, h * u * (1 - .12 * u), oz + dz * out, w * (1 - Math.pow(u, 1.6)), (.66 + .46 * Math.pow(u, .8)) * tone]; };
-    const put = (q, side) => { pos.push(q[0] - dz * q[3] * side, t.y + q[1], q[2] + dx * q[3] * side); nor.push(dx * .36, .93, dz * .36); colr.push(q[4], q[4], q[4]); uv.push(0, q[1]); };
+    const put = (q, side) => { pos.push(q[0] - dz * q[3] * side, t.y + q[1], q[2] + dx * q[3] * side); MEADOW ? nor.push(0, 1, 0) : nor.push(dx * .36, .93, dz * .36); /* (the meadow: lit by the ground's normal, as the lab's grass is, so a lawn is calm) */ colr.push(q[4], q[4], q[4]); uv.push(0, q[1]); };
     for (let i = 0; i < o.seg; i++) { const q0 = ring(i), q1 = ring(i + 1); put(q0, -1); put(q0, 1); put(q1, 1); if (i < o.seg - 1) { put(q0, -1); put(q1, 1); put(q1, -1); } }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -296,9 +300,9 @@ export function nearYard(name) {
 // wing (a kitchen, or a plastered storehouse 土蔵), and what closes the yard (a board fence, or stones and a hedge).
 // (the walls and boards are houses.js FARM_LOOKS too: the plain form of each farmstead has the same colours)
 const FARMS = [
-  { seed: 11, rise: 3.5, wall: col(0xefe8d8), boards: col(0xb08a5e), post: C.post, board: .42, louvre: 1.2, fence: 'board', yard: col(0xcdbd95) },
-  { seed: 12, rise: 4.15, wall: col(0xd4b888), boards: col(0x58473b), post: col(0x3a2f28), board: .78, louvre: null, kura: true, fence: 'hedge', yard: col(0xc4b48e) },
-  { seed: 13, rise: 3.05, wall: col(0xe6d9bd), boards: col(0x8f7458), post: col(0x5a4636), board: .55, louvre: -1.8, fence: 'tall', yard: col(0xd2c49e) },
+  { seed: 11, rise: 3.5, wall: col(0xede6d6), boards: col(0x4b3a2f), post: C.post, board: .42, louvre: 1.2, fence: 'board', yard: C.gravel }, // (12-09 b2-house: houses.js FARM_LOOKS, the design's colours; every yard the gravel one)
+  { seed: 12, rise: 4.15, wall: col(0xd8c7a6), boards: col(0x58473b), post: col(0x3a2f28), board: .72, louvre: null, kura: true, fence: 'hedge', yard: C.gravel },
+  { seed: 13, rise: 3.05, wall: col(0xe8dfcc), boards: col(0x5a524a), post: col(0x5a4636), board: .55, louvre: -1.8, fence: 'tall', yard: C.gravel },
 ];
 const farm = o => (K, r) => {
   plot(K, 17.6, 13.6, o.yard, .35, 0, .4);
@@ -530,7 +534,7 @@ const steps = (K, x, z, n = 4) => { for (let i = 0; i < n; i++) K.cyl('stone', .
 
 // the home (住宅): one storey and a loft under a gable, a porch over the door, a hedge on two sides, the car on gravel
 type('home', 61, (K, r) => {
-  plot(K, 14.6, 13, C.lawn, .4, 0, .8); lowHedge(K, 14.6, .8, 0, -5.3, 1.0, r); lowHedge(K, .8, 9, -6.9, -1.2, 1.0, r);
+  plot(K, 14.6, 13, C.gravel, .4, 0, .8); lowHedge(K, 14.6, .8, 0, -5.3, 1.0, r); lowHedge(K, .8, 9, -6.9, -1.2, 1.0, r);
   pad(K, 3, 4, 5.2, 4.8, C.gravel); car(K, 5.2, 4.8, col(0xe9e6dc));
   body(() => { const H = gabled(K, 7.5, 6, 3.2, 2.5, .9, { side: 1.5 });
   sash(H.front, 2, 1.55, 2.2, 1.15, true, 3); genkan(H.front, -1.7, H.y0 + .02, 1.5, 1.95); pent(K, 3.6, -1.7, 3.0, 5.0, 2.45, 2.95); K.box('stone', 2.4, .16, 1.5, -1.7, G, 3.75, k(C.stone, 1.02));
@@ -540,7 +544,7 @@ type('home', 61, (K, r) => {
 }, true);
 // the town house (町家): two storeys close to the street, a lattice front under a tiled pent roof, boards below
 type('town', 62, (K, r) => {
-  plot(K, 12.4, 12.4, col(0xcfc6ae), .32, 0, .6); pad(K, 2.4, 3.6, -4.8, 4.4, C.asphalt); car(K, -4.8, 4.4, col(0x5f7f9c)); boardWall(K, 12.4, 0, -5.4, 1.4);
+  plot(K, 12.4, 12.4, C.gravel, .32, 0, .6); pad(K, 2.4, 3.6, -4.8, 4.4, C.asphalt); car(K, -4.8, 4.4, col(0x5f7f9c)); boardWall(K, 12.4, 0, -5.4, 1.4);
   body(() => { const H = gabled(K, 6.4, 6.4, 5.8, 2.3, .7, { band: 2 });
   for (const x of [-1.4, 1.4]) { sash(H.front, x, 4.0, 1.8, 1.2, x < 0, 3); sash(H.back, x, 4.0, 1.6, 1.2, x > 0); }
   // the ground floor's front: a lattice window (格子) and the door, under the pent roof that runs the width of the house
@@ -552,7 +556,7 @@ type('town', 62, (K, r) => {
 }, true);
 // the storehouse (蔵): thick white walls on a tiled skirt (海鼠壁), a heavy door under its own little roof, one barred window
 type('kura', 63, (K, r) => {
-  plot(K, 11, 10, C.lawn, .28, 0, .4); furn(() => plasterWall(K, 11, .5, 0, -4.5, 1.3));
+  plot(K, 11, 10, C.gravel, .28, 0, .4); furn(() => plasterWall(K, 11, .5, 0, -4.5, 1.3));
   body(() => { const R = K.at(0, 0, 0, PI / 2), H = gabled(R, 4.2, 5, 4.6, 2.6, .7, {}), sk = 1.2; // (its gable faces the lane)
   for (const [F, w] of [[H.front, 4.2], [H.back, 4.2], [H.left, 5], [H.right, 5]]) { F.box('plain', w + .08, sk, .08, 0, H.y0, 0, col(0x4a4f57)); const n = Math.round(w / .6); for (let i = 0; i <= n; i++) F.box('plaster', .08, sk, .05, -w / 2 + i * w / n, H.y0, .06, PALE); for (let j = 0; j <= 2; j++) F.box('plaster', w + .1, .08, .05, 0, H.y0 + j * (sk - .08) / 2, .065, PALE); }
   const F = H.right; F.box('plaster', 2.0, 2.7, .2, 0, H.y0, .06, PALE); F.box('plaster', 1.6, 2.45, .16, 0, H.y0, .16, PALE); F.box('wood', 1.2, 2.2, .1, 0, H.y0, .24, k(C.dark, .95)); for (const y of [.6, 1.2, 1.8]) F.box('plain', 1.2, .06, .03, 0, H.y0 + y, .3, col(0x2a2a2a));
@@ -617,11 +621,13 @@ const LEAF_GLSL = ` { float id = floor( vLeaf.x + .5 ); vec4 w = uSeason / max( 
 // Snow lies on what faces the sky (the map's ROOF_SNOW, like the plain houses); lit things glow by the map's night.
 function patch(mat, { snow = 1, glow, leaf } = {}) {
   mat.onBeforeCompile = sh => {
+    if(leaf)foliageNodes(sh);
+    nearModelNodes(sh,snow,glow);
     sh.uniforms.uRoofSnow = ROOF_SNOW; sh.uniforms.uLights = DAY_UNIFORMS.uLights;
     if (leaf) { sh.uniforms.uSeason = { value: landWeights }; sh.vertexShader = 'varying vec2 vLeaf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLeaf = uv;'); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + LEAF_GLSL); }
     sh.fragmentShader = 'uniform float uRoofSnow, uLights; uniform vec4 uSeason; varying vec2 vLeaf;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .93, .95, .97 ), ${snow.toFixed(2)} * min( 1., uRoofSnow * 1.35 ) * smoothstep( .45, .8, inverseTransformDirection( normal, viewMatrix ).y ) );`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (glow ? ` totalEmissiveRadiance += ${glow} * uLights;` : ''));
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (glow ? ` totalEmissiveRadiance += vec3(${glow.slice(0,3).join(',')}) * ${glow[3].toFixed(2)} * uLights;` : ''));
   };
   mat.customProgramCacheKey = () => 'near-house:' + snow + ':' + (glow || '') + (leaf ? ':leaf' : '');
   mat.userData.cityViewRole = 'house';
@@ -633,6 +639,7 @@ export const GRASS_COLOURS = { spring: 0x8ccc58, summer: 0x79bb4e, autumn: 0x9ab
 function grassMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), palette = { value: seasonPalette(m, SEASON_KEYS.map(k => GRASS_COLOURS[k])) };
   m.onBeforeCompile = sh => {
+    if (MEADOW) nearGrassNodes(sh, U); else bankPlantNodes(sh,'uGrass',U*.34,U); // (the meadow on WebGPU: grass-carpet-nodes.js)
     Object.assign(sh.uniforms, seasonUniforms, windUniforms, { uGrass: palette });
     sh.vertexShader = `varying vec4 vGrassSeason;\n${SEASON_GLSL}\n${WIND_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec4 grassAt = vec4( position, 1. );
@@ -659,9 +666,9 @@ export const NEAR_MATERIALS = {
   ground: std({ map: TEX.ground, roughness: 1 }), plain: std({ roughness: .8 }, { snow: .9 }), foliage: std({ roughness: 1, flatShading: true, side: THREE.DoubleSide }), leaf: std({ roughness: 1, flatShading: true, side: THREE.DoubleSide }, { leaf: true }),
   grass: grassMaterial(),
   glass: patch(new THREE.MeshStandardMaterial({ color: 0x4d6468, roughness: .2, metalness: .3 }), { snow: 0 }),
-  glassLit: patch(new THREE.MeshStandardMaterial({ color: 0x4d6468, roughness: .2, metalness: .3 }), { snow: 0, glow: 'vec3( 1., .62, .26 ) * 2.2' }),
-  shoji: patch(new THREE.MeshStandardMaterial({ color: 0xf4eedd, roughness: .9 }), { snow: 0, glow: 'vec3( 1., .70, .40 ) * 1.3' }),
-  lamp: patch(new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: .7 }), { snow: 0, glow: 'vec3( 1., .72, .40 ) * 3.' }),
+  glassLit: patch(new THREE.MeshStandardMaterial({ color: 0x4d6468, roughness: .2, metalness: .3 }), { snow: 0, glow: [1,.62,.26,2.2] }),
+  shoji: patch(new THREE.MeshStandardMaterial({ color: 0xf4eedd, roughness: .9 }), { snow: 0, glow: [1,.70,.40,1.3] }),
+  lamp: patch(new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: .7 }), { snow: 0, glow: [1,.72,.40,3] }),
 };
 // which materials take the house's own roof colour (the instance colour of houses.js)
 export const NEAR_ROOF_KEYS = new Set(['roof', 'tiles', 'flatroof']);

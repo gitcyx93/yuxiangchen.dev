@@ -14,7 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, wallFrame, slopeFrame, TILE } from './piece-kit.js';
 import { G, PAL } from './piece-build.js';
 import { formSpecs, PIECE_TYPES, formCount } from './piece-types.js';
-import { HOUSE_MODELS, HOUSE_GLASS, HOUSE_PARTS } from './house-models.js';
+import { HOUSE_MODELS, HOUSE_GLASS, HOUSE_SKY_GLASS, HOUSE_GLASS_FRAME, HOUSE_PARTS } from './house-models.js';
 
 const U = .01, UP = new THREE.Vector3(0, 1, 0);
 // how proud of the wall each layer stands (u): the bay's filling, an opening in it, the frame over both
@@ -28,6 +28,7 @@ const COL = {
   timber: lin(PAL.timber), timberDark: lin(PAL.timberDark), stone: lin(PAL.stone), concrete: lin(PAL.concrete), dark: lin(PAL.dark),
   shade: lin(PAL.eaveShade), paper: lin(PAL.paper), glass: lin(HOUSE_GLASS), lattice: blend(PAL.timberDark, PAL.paper, .45), koshi: blend(PAL.timberDark, PAL.paper, .18),
   mushiko: blend(PAL.dark, PAL.plaster, .45), door: lin(PAL.cedar), panelDoor: lin(PAL.door), alu: lin(PAL.aluDark), namako: blend('#7b8086', PAL.kuraWhite, .3),
+  skyGlass: lin(HOUSE_SKY_GLASS), glassFrame: lin(HOUSE_GLASS_FRAME), reveal: blend(PAL.eaveShade, PAL.plaster, .35), // (a window's head in the wall's thickness: its shadow)
   shutter: lin('#9c9e9c'), porch: lin('#71878e'), deck: blend(PAL.pale, PAL.cedar, .35), pale: lin(PAL.pale)
 };
 const PART = { wall: HOUSE_PARTS.wall, boards: HOUSE_PARTS.boards };
@@ -80,7 +81,7 @@ class Faces {
 // frame: slopeFrame (x along the eave, z down the slope, origin on the ridge); range(z) → [xa, xb]; breaks: the
 // distances down the slope where the plane's outline turns (a hip-and-gable's long plane turns at the gable's foot).
 // verges: which ends are a gable's verge (-1 the plane's start, 1 its end), down to z1.
-const ROOF = { lift: .06, thick: .2, under: .5, edge: .58 };
+const ROOF = { lift: .06, thick: .26, under: .5, edge: .58 }; // (thick .2 → .26, b2-house: a model's eave reads thick)
 function plane(R, f, range, L, { z0 = 0, breaks = [], verges = [], metal = false, edge = true } = {}) {
   const zs = [z0, ...breaks.filter(z => z > z0 + .01 && z < L - .01), L], kind = metal ? 2 : 1, n = new THREE.Vector3().setFromMatrixColumn(f, 1);
   const at = (x, z, y = ROOF.lift) => V(x, y, z).applyMatrix4(f), tl = (x, z) => [x, z, kind];
@@ -93,11 +94,24 @@ function plane(R, f, range, L, { z0 = 0, breaks = [], verges = [], metal = false
   }
   if (!edge) return;
   const [ea, eb] = range(L), down = new THREE.Vector3().setFromMatrixColumn(f, 2), e = [ROOF.edge, ROOF.edge, ROOF.edge];
-  R.poly([at(ea, L), at(eb, L), at(eb, L, ROOF.lift - ROOF.thick), at(ea, L, ROOF.lift - ROOF.thick)], down, e); // the eave's edge
+  // the eave's edge; on a tiled roof it carries the row of the eave tiles' round ends (aTile.z 3: the roof's shader, houses.js)
+  const ends = metal ? null : [[ea, 0, 3], [eb, 0, 3], [eb, 0, 3], [ea, 0, 3]];
+  R.poly([at(ea, L), at(eb, L), at(eb, L, ROOF.lift - ROOF.thick), at(ea, L, ROOF.lift - ROOF.thick)], down, metal ? e : [.78, .78, .78], 0, ends);
   for (const v of verges) { const z1 = v.z1 ?? L, x = zz => range(zz)[v.side < 0 ? 0 : 1], side = new THREE.Vector3().setFromMatrixColumn(f, 0).multiplyScalar(v.side);
     R.poly([at(x(z0), z0), at(x(z1), z1), at(x(z1), z1, ROOF.lift - ROOF.thick), at(x(z0), z0, ROOF.lift - ROOF.thick)], side, e); }
 }
 
+// ---------- glass ----------
+// A glazed opening as a model has it (12-09, b2-house): the wall is thick, so the opening sits in it with a shadow
+// under its head; the frame shows round it; the panes are split by thin bars. sky: the glass shows the sky (the
+// engawa's and the glass doors', DESIGN.md 「玻璃缘侧」: a bright band), else the darker window glass.
+function glazed(B, f, o, z, { sky = false, leaves = 2, frame = COL.glassFrame } = {}) {
+  const w = o.x1 - o.x0, h = o.y1 - o.y0, t = Math.min(.07, w * .06), n = Math.max(1, leaves);
+  B.rect(f, o.x0 - t, o.x1 + t, o.y0 - t, o.y1 + t, z, frame);
+  for (let i = 0; i < n; i++) { const a = o.x0 + i * w / n + (i ? t * .4 : 0), b = o.x0 + (i + 1) * w / n - (i < n - 1 ? t * .4 : 0);
+    B.rect(f, a, b, o.y0, o.y1, z + .015, sky ? COL.skyGlass : COL.glass); }
+  B.rect(f, o.x0, o.x1, o.y1 - Math.min(.16, h * .14), o.y1, z + .03, COL.reveal); // the head's shadow in the wall's depth
+}
 // ---------- one bay ----------
 // f: the wall's frame at the storey's floor; the bay from xa to xb, h high; yk its head (piece-build.js fillBay)
 function bay(B, f, xa, xb, type, h, yk) {
@@ -110,20 +124,24 @@ function bay(B, f, xa, xb, type, h, yk) {
     case 'half': boards(0, Math.min(.95, h * .45)); break;
     case 'low': boards(0, Math.min(.55, h * .3)); break;
     case 'plaster': case 'plain': case 'siding': break;
-    case 'window': { const d = Math.min(.56, w / 2 - .2); boards(0, top); lintel(); open({ x0: xc - d, x1: xc + d, y0: Math.min(.98, top - .7), y1: Math.min(1.62, top - .08) }, COL.lattice); break; }
+    case 'window': { const d = Math.min(.56, w / 2 - .2), y0 = Math.min(.98, top - .7); boards(0, y0 - .06); lintel(); open({ x0: xc - d, x1: xc + d, y0, y1: Math.min(1.62, top - .08) }, COL.lattice); break; } // (boards to the sill, plaster above: the design's light wall over deep wood, b2-house)
     case 'sash': case 'sashBoard': { const d = Math.min(.62, w / 2 - .22), o = { x0: xc - d, x1: xc + d, y0: Math.min(.9, h * .4), y1: Math.min(h - .35, 1.9) };
       if (type === 'sashBoard') boards(0, h); else boards(0, Math.min(.6, o.y0 - .2));
-      open(o, COL.glass); break; }
+      glazed(B, f, o, O); break; }
     case 'high': { const d = Math.min(.4, w / 2 - .25); boards(0, h); open({ x0: xc - d, x1: xc + d, y0: h - .95, y1: h - .45 }, COL.lattice); break; }
     case 'door': case 'doorPlain': lintel(); B.rect(f, xa, xb, 0, .8, O, COL.door, PART.boards); B.rect(f, xa, xb, .8, top, O, COL.paper); break;
     case 'genkan': lintel(); B.rect(f, xa, xb, 0, .7, O, COL.door, PART.boards); B.rect(f, xa, xb, .7, top, O, COL.koshi); break;
-    case 'shoji': lintel(); B.rect(f, xa, xb, 0, .42, O, COL.pale); B.rect(f, xa, xb, .42, top, O, COL.paper); break;
+    case 'shoji': lintel(); glazed(B, f, { x0: xa + .06, x1: xb - .06, y0: .06, y1: top - .04 }, O, { sky: true, leaves: 2 }); break; // (today's engawa: aluminium glass doors, not paper: japan-look/README.md 1)
     case 'koshi': lintel(); B.rect(f, xa, xb, 0, .4, O, COL.door, PART.boards); B.rect(f, xa, xb, .4, top, O, COL.koshi); break;
     case 'mushiko': B.rect(f, xa + .2, xb - .2, h * .3, h * .78, O, COL.mushiko); break;
     case 'open': lintel(); B.rect(f, xa, xb, 0, top, O, COL.dark); break;
     case 'sidingSash': case 'sidingTall': { const tall = type === 'sidingTall', d = Math.min(tall ? .45 : .68, w / 2 - .25);
-      open({ x0: xc - d, x1: xc + d, y0: tall ? .25 : Math.min(.85, h * .35), y1: Math.min(h - .4, 1.95) }, COL.glass); break; }
+      glazed(B, f, { x0: xc - d, x1: xc + d, y0: tall ? .25 : Math.min(.85, h * .35), y1: Math.min(h - .4, 1.95) }, O, { frame: COL.alu, leaves: tall ? 1 : 2 }); break; }
     case 'sidingDoor': { const dh = Math.min(2.05, h - .3); open({ x0: xc - .48, x1: xc + .24, y0: 0, y1: dh }, COL.panelDoor); open({ x0: xc + .26, x1: xc + .48, y0: dh * .2, y1: dh * .92 }, COL.glass); break; }
+    case 'sheet': for (let x = xa + .12; x < xb - .06; x += .24) B.rect(f, x, x + .06, 0, h, F, COL.wall.map(v => v * .86), PART.wall); break; // (the cladding's ribs: shade lines)
+    case 'shutter': { const dh = Math.min(2.25, h - .2), sw = w - .3; B.rect(f, xc - sw / 2, xc + sw / 2, 0, dh, O, COL.shutter);
+      for (let y = .18; y < dh - .05; y += .18) B.rect(f, xc - sw / 2, xc + sw / 2, y, y + .03, O + .01, COL.shutter.map(v => v * .8));
+      B.rect(f, xc - sw / 2 - .05, xc + sw / 2 + .05, dh, dh + .24, LAYER.frame, COL.alu); break; }
     case 'shop': { const tp = Math.min(2.25, h - .3); B.rect(f, xa, xb, 0, .36, O, COL.alu); B.rect(f, xa + .03, xb - .03, .36, tp, O, COL.glass); break; }
     default: throw new Error('unknown bay ' + type);
   }
@@ -166,9 +184,9 @@ function body(B, R, spec) {
       for (let i = 0; i < s.bays; i++) {
         if (siding) { bay(B, f, i * ken - (i ? 0 : .06), (i + 1) * ken + (i === s.bays - 1 ? .06 : 0), types[i % types.length], st.h, yk); continue; }
         bay(B, f, i * ken + .065, (i + 1) * ken - .065, types[i % types.length], st.h, yk);
-        B.rect(f, i * ken - .07, i * ken + .07, 0, st.h, F, COL.timber);                         // 柱
+        B.rect(f, i * ken - .05, i * ken + .05, 0, st.h, F, COL.timber);                         // 柱 (.14 → .1 wide, b2-house: from a little way off a frame of .14 read as a drawn grid)
       }
-      if (!siding) B.rect(f, s.len - .07, s.len + .07, 0, st.h, F, COL.timber);
+      if (!siding) B.rect(f, s.len - .05, s.len + .05, 0, st.h, F, COL.timber);
       if (k === 0 && storeys.length > 1) B.rect(f, -.05, s.len + .05, st.h, st.h + .12, F, siding ? COL.wall : COL.timber, siding ? wallPart : 0); // 胴差
     });
     if (!siding) { if (!poured) B.rect(f0, -.07, s.len + .07, -.14, 0, F, COL.timber);            // 土台
@@ -228,7 +246,10 @@ function extra(B, R, fr, sides, e, S) {
     const zp = depth - .25, yb = e.y - zp * Math.tan(pitch) - .17, posts = Math.max(1, Math.round(len / 1.9));
     for (let i = 0; i <= posts; i++) B.box(f, [xa + .2 + i * (len - .4) / posts, (yb + y0) / 2, zp], [.12, yb - y0, .12], COL.timber);
     B.box(f, [xa + len / 2, yb + .06, zp], [len + .1, .12, .12], COL.timber, 0, '');
-    if (e.type === 'engawa') B.box(f, [xa + len / 2, (y0 - .02) / 2, zp / 2], [len - .1, -y0 + .02, zp], COL.deck, 0, 'b');
+    if (e.type === 'engawa') { B.box(f, [xa + len / 2, (y0 - .02) / 2, zp / 2], [len - .1, -y0 + .02, zp], COL.deck, 0, 'b');
+      // the veranda closed in glass along its posts (ガラス戸の縁側): a bright band under the pent
+      for (let i = 0; i < posts; i++) { const a = xa + .2 + i * (len - .4) / posts + .07, b = xa + .2 + (i + 1) * (len - .4) / posts - .07;
+        glazed(B, f, { x0: a, x1: b, y0: .04, y1: yb - .08 }, zp + .02, { sky: true, leaves: 2 }); } }
   } else if (e.type === 'porch') {
     const top = e.h ?? 2.3, d = e.depth ?? 1.3, hh = top - y0;
     B.box(f, [xa + len / 2, y0 + hh / 2, d / 2], [len, hh, d], COL.porch);

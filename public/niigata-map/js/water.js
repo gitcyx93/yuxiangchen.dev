@@ -1,21 +1,31 @@
+import { liveWaterQuality } from './quality.js';
+import { inlandWaterNodes } from './inland-water-nodes.js';
+import { seaSurfaceNode } from './map-surface-nodes.js';
+import { texture } from 'three/tsl';
 // Map water: the sea, raised ponds and coves, rivers in the place models — and the lakes and rivers painted on the
 // ground (ground.js), which share this GLSL. Each kind has its own look (water-sea.js, water-lake.js, water-river.js).
 // Every water surface is lit the same way (water-light.js): the sky mirrored in it and the sun's glints on its moving
 // surface. No reflection pass.
 import { ART } from './art.js';
+import { GREENS } from './greens.js';
+import { seasonRow } from './season-air.js';
 import { SHORE_GLSL, shoreUniforms, riverUniforms, FOOT } from './shore.js';
 import { WATER100_GLSL } from './water-map.js';
 import { signedDistance } from './shore-distance.js';
 import * as THREE from 'three';
 import { P } from './scene.js';
+import { SNOW_AMOUNT, SNOW_LOOK, FROZEN_LAKE } from './snow-cover.js';
 import { cityCoastGLSL } from './city-coast.js';
-import { SEA_WIND, SEA_COLOURS, SEA_ZOOM, SEA_SHARED_GLSL, SEA_SURFACE_GLSL } from './water-sea.js';
+import { SEA_WIND, SEA_WIND_DIR, SEA_COLOURS, SEA_ZOOM, SEA_SHARED_GLSL, SEA_SURFACE_GLSL } from './water-sea.js';
 import { LAKE_UNIFORMS, LAKE_SURFACE_GLSL } from './water-lake.js';
 import { RIVER_SURFACE_GLSL } from './water-river.js';
 import { WATER_LIGHT, WATER_LIGHT_GLSL } from './water-light.js';
+import { WATER_LOOK, WATER_LOOK_UNIFORMS, setWaterTone } from './water-look.js';
 // where the mist over the Pacific begins and is full (map x of these longitudes): east of the Ou mountains
 const FAR_SEA = [P(140.35, 0)[0], P(140.8, 0)[0]];
 
+const SEA_WAVE_BANDS={value:6};
+export function updateWaterQuality(){SEA_WAVE_BANDS.value=[2,4,6][liveWaterQuality()];}
 export const WATER_T = { value: 0 }; // seconds, set every frame (world.js animateWorld)
 // while the snow melts (seasons.js): how strongly, 0..1, and how far the rivers have run ahead of the clock, seconds
 export const MELT = { value: 0 }, MELT_RUN = { value: 0 };
@@ -25,11 +35,44 @@ export const TYPE_UNIFORMS = Object.fromEntries(Object.entries({
   uLakeDeep:0x4e978c, uLakeShallow:0x96c6ad,
   uRiverDeep:0x588e9a, uRiverShallow:0x9cc9c1
 }).map(([key,hex])=>[key,{value:new THREE.Color(hex)}]));
+// SKETCH (winter redo, 水线): winter's rivers and lakes, darker and colder than the rest of the year. The palette's
+// colours (palettes.js) stay the base; winter draws them toward a cold slate, by `k` at most and by more as the snow
+// deepens (snow-cover.js SNOW_AMOUNT; `least` of that already in early December, when the rivers run cold before the
+// snow lies). Ours (编): Tiny Glade's winter freezes its water outright (niigata-art-lab-seasons study-water/rules.json
+// 「冬冰」), which Niigata's rivers and plain lagoons do not; so there is no measured colour to take. ?waterwinter=0 (or
+// ?snowlook=0): as before. dark: the lightness kept; sat: the colour kept; hue: the cold slate's hue (0..1, .56 a grey blue).
+// 12-10 (real-page shots, shot-live.sh): k .7 / dark .74 left the river only ~7% darker against the snow; now .8 / .6.
+const waterAsk = new URLSearchParams(globalThis.location?.search || '').get('waterwinter');
+export const WATER_WINTER = { on: waterAsk !== '0' && SNOW_LOOK.on, k: .8, least: .55, dark: .6, sat: .5, hue: .56 };
+const WATER_BASE = {}, WINTER_KEYS = ['uLakeDeep', 'uLakeShallow', 'uRiverDeep', 'uRiverShallow'], hsl = {}, cold = new THREE.Color();
+// the scheme's water colours (seasons.js setPalette), kept as the base the season works from
+export function setWaterPalette(hexes) { for (const [k, hex] of Object.entries(hexes)) { TYPE_UNIFORMS[k].value.setHex(hex); WATER_BASE[k] = TYPE_UNIFORMS[k].value.clone(); } }
+// weights: the season's mixture now, spring, summer, autumn, winter (seasons.js, with the sea and the rivers' own colours)
+const riverTone = new THREE.Color(), RIVER_TONES = [...GREENS.water, [1, 1, 1]], toneNow = [1, 1, 1];
+const LOOK_TONES = [...GREENS.water, [1, 1, 1]], lookTone = [1, 1, 1];
+export function waterSeason(weights) {
+  // (重做水, water-look.js) the season's water relative to summer's
+  if (WATER_LOOK.on) setWaterTone(seasonRow(LOOK_TONES, weights, lookTone).map((v, i) => v / GREENS.water[1][i]));
+  if (!WATER_WINTER.on && !GREENS.on) return;
+  const W = WATER_WINTER, winter = weights[3], k = W.on ? winter * W.k * (W.least + (1 - W.least) * SNOW_AMOUNT) : 0;
+  // (summer line 12-11, greens.js) outside winter the rivers and lakes a step darker and bluer, each season by its own
+  // tone (12-15: spring's, summer's and autumn's were one); winter's share of the mixture is no tone, as before
+  if (GREENS.on) riverTone.setRGB(...seasonRow(RIVER_TONES, weights, toneNow));
+  for (const key of WINTER_KEYS) { const base = WATER_BASE[key]; if (!base) continue;
+    base.getHSL(hsl); cold.setHSL(W.hue, hsl.s * W.sat, hsl.l * W.dark); TYPE_UNIFORMS[key].value.copy(base);
+    if (GREENS.on) TYPE_UNIFORMS[key].value.multiply(riverTone);
+    TYPE_UNIFORMS[key].value.lerp(cold, k); }
+}
+// a lake high in the mountains lies under snow in deep winter (map-surface-nodes.js groundWaterLight): from `high[0]` to
+// `high[1]` above the land's top (map height: Yuzawa's valley, ~350 m, stands at about .8, Okutadami at 2.4), never the
+// plain's lagoons; as the snow deepens (amount from `amount[0]` to `amount[1]`: they freeze after the snow has come); a
+// ring `ring` map units wide of grey ice at the shore (编: Tiny Glade's 「冬冰」 lays its snow just over the ice, so ice shows only where the snow thins).
+export { FROZEN_LAKE }; // (in snow-cover.js: the ground's shader reads it, and must not load this file — it loads the scene)
 // every uniform the water GLSL reads
-export const waterUniforms = () => ({ ...TYPE_UNIFORMS, ...SEA_COLOURS, ...LAKE_UNIFORMS, uWaterT: WATER_T, uMelt: MELT, uRiverRun: MELT_RUN, uSeaWind: SEA_WIND, uSeaZoom: SEA_ZOOM, ...WATER_LIGHT });
+export const waterUniforms = () => ({ ...TYPE_UNIFORMS, ...SEA_COLOURS, ...LAKE_UNIFORMS, uWaterT: WATER_T, uSeaWaveBands:SEA_WAVE_BANDS, uMelt: MELT, uRiverRun: MELT_RUN, uSeaWind: SEA_WIND, uSeaWindDir: SEA_WIND_DIR, uSeaZoom: SEA_ZOOM, ...WATER_LIGHT, ...WATER_LOOK_UNIFORMS });
 // GLSL shared by every water surface. shadeWater's type: 0 sea, 1 lake (and pools), 2 river
 export const WATER_GLSL = `
-uniform float uWaterT, uMelt, uRiverRun;
+uniform float uWaterT, uMelt, uRiverRun, uSeaWaveBands;
 float wHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float wNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( wHash( i ), wHash( i + vec2( 1, 0 ) ), f.x ), mix( wHash( i + vec2( 0, 1 ) ), wHash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
@@ -79,7 +122,7 @@ function seaField(rings) {
   for (let i = 0; i < W * H; i++) dist[i] = Math.max(0, dist[i]);
   const at = (x, y) => { x = Math.min(W - 1, Math.max(0, Math.round(x))); y = Math.min(H - 1, Math.max(0, Math.round(y))); return dist[y * W + x]; };
   const out = new Uint16Array(W * H * 4), hf = THREE.DataUtils.toHalfFloat;
-  const wx = -.78 * FIELD_PX, wz = -.63 * FIELD_PX; // a map unit upwind, in pixels
+  const wx = -SEA_WIND_DIR.value.x * FIELD_PX, wz = -SEA_WIND_DIR.value.y * FIELD_PX; // a map unit upwind, in pixels (the map's wind, season-blend.js)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, mx = x0 + (x + .5) / FIELD_PX, mz = z0 + (y + .5) / FIELD_PX;
     let shelter = 0;
@@ -96,7 +139,7 @@ function seaField(rings) {
 }
 // Beyond the square the map began as, the sea still knows how far the land is: a coarse distance to Japan's coast over
 // the whole board (tabletop.js fills it in the model art; until then, and in the classic art, it says "open sea").
-export const JAPAN_SEA = { tex: { value: new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat) }, grid: { value: new THREE.Vector4(0, 0, 1, 1) }, reach: 20 };
+export const JAPAN_SEA = { tex: texture(new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat)), grid: { value: new THREE.Vector4(0, 0, 1, 1) }, reach: 20 };
 JAPAN_SEA.tex.value.needsUpdate = true;
 export const SEA_FIELD_GLSL = `uniform sampler2D uSeaField, uJapanSea; uniform vec4 uSeaGrid, uJapanGrid; float seaInBox = 1.;
 vec4 seaFieldAt(vec2 p) { vec2 uv = (p - uSeaGrid.xy) / uSeaGrid.zw;
@@ -124,6 +167,10 @@ function header(sh) {
 // Drawn after the land (renderOrder), so the sea hidden under the land is never shaded.
 export function seaWater(mat,rings) {
   seaField(rings);
+  if (mat.isNodeMaterial) {
+    mat.colorNode = seaSurfaceNode({ ...waterUniforms(), ...shoreUniforms(), uSeaField: { value: SEA_FIELD.tex }, uSeaGrid: { value: SEA_FIELD.grid } }, FOOT, ART.mini ? JAPAN_SEA : null);
+    return;
+  }
   mat.onBeforeCompile=sh=>{
     header(sh);sh.uniforms.uSeaField={value:SEA_FIELD.tex};sh.uniforms.uSeaGrid={value:SEA_FIELD.grid};sh.uniforms.uJapanSea=JAPAN_SEA.tex;sh.uniforms.uJapanGrid=JAPAN_SEA.grid;Object.assign(sh.uniforms,shoreUniforms());
     Object.assign(sh.uniforms,riverUniforms());
@@ -185,6 +232,7 @@ export function inlandWater(mat,type='lake') {
   mat.roughness=ocean?.22:running?.24:.16;
   mat.onBeforeCompile=sh=>{
     header(sh);
+    inlandWaterNodes(sh,type);
     if(ocean)sh.fragmentShader=sh.fragmentShader.replace('waterPixelSize=length(abs(waterDx)+abs(waterDy));','waterPixelSize=length(abs(waterDx)+abs(waterDy)); waterExposure=.25;');
     // a model's river flows along its local Z axis, turned with the model
     if(running){

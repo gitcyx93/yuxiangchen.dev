@@ -1,8 +1,7 @@
 // Static simplification of nearly planar patches. The fine lattice is updated
 // to the SAME triangles, so placement/raycast heights do not change with zoom.
 // Curved ridges/gullies keep their 100–200m vertices; boundaries and holes stay fine.
-// A filtered normal/ridge field for quiet overview lighting. Only shading fades;
-// the canonical positions stay fixed at every camera distance.
+// A filtered normal/ridge field for quiet overview lighting.
 export function terrainMacro(g, dx, dz) {
   const W=g.nx+1,H=g.ny+1,r=Math.max(1,Math.min(12,Math.round(.005/((g.north-g.south)/g.ny))));
   let a=g.h,tmp=new Float32Array(a.length),out=new Float32Array(a.length);
@@ -18,6 +17,41 @@ export function terrainMacro(g, dx, dz) {
     data.set([Math.round(-gx/len*32767),Math.round(32767/len),Math.round(-gz/len*32767),Math.round(Math.max(-1,Math.min(1,ridge/8))*32767)],k*4);
   }
   return data;
+}
+
+// The far colour pass folds fine triangles onto the b–c diagonal of a 2×2 patch.
+// Keep the original geometry for placement, shadows, and every near view.
+export function overviewSurface(g, position) {
+  const {nx, ny, coverage, h, normal, cav} = g, w = nx+1;
+  const target = new Float32Array(position.length), shape = new Int16Array(h.length*4);
+  const set = (k,t) => {
+    for (let c=0;c<3;c++) {
+      target[3*k+c] = position[3*t+c];
+      shape[4*k+c] = Math.round(32767*normal[3*t+c]);
+    }
+    shape[4*k+3] = Math.round(32767*Math.min(1,Math.max(-1,cav[t]/8)));
+  };
+  // Preserve the low plain and sharp folds. At the end of the fade .026 is
+  // about .72 CSS pixels of height above or below the coarser edge.
+  const move = (k,d) => {
+    if (h[k]>=.20 && Math.abs(h[k]-(h[k+d]+h[k-d])*.5)<=.026) set(k,k+d);
+  };
+  for (let k=0;k<h.length;k++) set(k,k);
+  // Move edge midpoints along their own edge (+x or -row). Never cross a
+  // partial cell, the perimeter, or the rim around a finer inset grid.
+  for (let j=1;j<ny;j++) for (let i=1+(j&1);i<nx;i+=2) {
+    const c=j*nx+i;
+    if (coverage[c]===3 && coverage[c-1]===3 && coverage[c-nx]===3 && coverage[c-nx-1]===3) move(j*w+i,i&1?1:-w);
+  }
+  // A centre may follow only when all four edges fold too. Otherwise the
+  // triangles at a retained midpoint could turn into a vertical sliver.
+  const slidesX = k => target[3*k]!==position[3*k];
+  const slidesZ = k => target[3*k+2]!==position[3*k+2];
+  for (let j=1;j<ny;j+=2) for (let i=1;i<nx;i+=2) {
+    const k=j*w+i;
+    if (slidesX(k-w) && slidesX(k+w) && slidesZ(k-1) && slidesZ(k+1)) move(k,1-w);
+  }
+  return {target, shape};
 }
 
 export function adaptiveQuads(g, error = .004) {

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { lonOf, latOf, P, KX, K } from './scene.js';
 import { assetURL } from './asset-url.js';
 import { WATER_WIDEN, waterDistanceFromChannels, WATER_BANK_GLSL } from './water-distance.js';
+import { FAR_RIVERS } from './show-law.js';
 
 export const W100 = { west: 137.55, north: 38.6, cellLon: .00125, cellLat: 1 / 1200, cols: 2160, rows: 2280, px: null, tex: null, flow: null, along: null, grid: new THREE.Vector4() };
 export const WIDEN = WATER_WIDEN; // cells
@@ -30,9 +31,30 @@ async function bytes(url) {
 }
 export async function loadWater100() {
   const [water, flow, along] = await Promise.all([bytes('data/water100.png'), bytes('data/water100-flow.png'), bytes('data/water100-along.png')]);
-  W100.px = water.px; W100.tex = water.tex; W100.flow = flow.tex; W100.along = along.tex; // which way it runs (tools/build_water.py)
+  markPonds(water.px); W100.px = water.px; W100.tex = water.tex; W100.flow = flow.tex; W100.along = along.tex; // which way it runs (tools/build_water.py)
   const [x0, z0] = P(W100.west, W100.north), [x1, z1] = P(W100.west + W100.cols * W100.cellLon, W100.north - W100.rows * W100.cellLat);
   W100.grid.set(x0, z0, x1 - x0, z1 - z0);
+}
+// The small ponds (show-law.js FAR_RIVERS.pond), marked in the raster's alpha, which the file leaves at 255: 0 on a pond
+// and on the land two cells round it (so the filtered edge reads it too; never on another piece of water, so a lake or
+// a river beside a pond keeps its own shore). Each piece of water (eight-connected) is measured once.
+function markPonds(px) {
+  const { cols, rows } = W100, n = cols * rows, seen = new Uint8Array(n), stack = new Int32Array(n), pond = [];
+  const { cells, round } = FAR_RIVERS.pond;
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || px[s * 4] >= 128) continue;
+    let top = 0, count = 0, widest = 0, lake = 0; stack[top++] = s; seen[s] = 1; const piece = [];
+    while (top) { const k = stack[--top], i = k % cols, j = (k - i) / cols; count++; if (count <= cells) piece.push(k);
+      widest = Math.max(widest, px[k * 4 + 2] / 20); lake = Math.max(lake, px[k * 4 + 1]);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, y = j + dj;
+        if (x < 0 || y < 0 || x >= cols || y >= rows) continue; const q = y * cols + x;
+        if (!seen[q] && px[q * 4] < 128) { seen[q] = 1; stack[top++] = q; } } }
+    if (count < cells && !lake && count < round * Math.PI * widest * widest) pond.push(...piece);
+  }
+  for (const k of pond) { const i = k % cols, j = (k - i) / cols;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const x = i + di, y = j + dj;
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue; const q = y * cols + x;
+      if (q === k || px[q * 4] >= 128) px[q * 4 + 3] = 0; } }
 }
 // signed distance to the drawn water's edge (cells, + outside), filtered like the GPU does
 export function waterSD(x, z) {

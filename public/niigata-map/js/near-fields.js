@@ -1,3 +1,7 @@
+import { cutLimit } from './season-life.js'; // (summer line 12-11: the harvest by district)
+import { cropNodes, fieldFloorNodes, fieldRackNodes, TOWN } from './field-detail-nodes.js';
+import { ART } from './art.js';
+import { WATER_LIGHT } from './water-light.js';
 // The fields close up (near-site.js): round where the camera looks, every paddy carries its own plants as small clumps
 // of blades standing in rows (rice in the paddies, low leafy rows on the dry fields' furrows), and a small water gate
 // (minakuchi: two concrete cheeks and a board) sits in the ridge of each paddy. From afar nothing is built: the rice
@@ -12,27 +16,30 @@ import { rngFor } from './random.js';
 import { nameLayer } from './far-layers.js';
 import { markKind } from './show-law.js';
 import { PADDY_BASIN } from './field-policy.js';
-import { NEAR_SCENE_GLSL, sceneWeight } from './near-scenes.js';
+import { sceneWeight } from './near-scenes.js';
+import { FIELD_FORM, FIELD_NEAR, FIELD_NEAR_GLSL } from './field-display.js';
+export { FIELD_NEAR, FIELD_NEAR_GLSL } from './field-display.js';
 
 const dense = new URLSearchParams(globalThis.location?.search || '').get('rice') === 'dense'; // (?rice=dense: twice the plants, a choice)
 export const NEAR_FIELDS = Object.freeze({
-  cell: .6, reach: [.8, 1.15],     // laid in squares; the clumps stand full within the first distance of where the camera looks, none beyond the second
+  cell: .6, reach: FIELD_FORM.reach,     // laid in squares; the clumps stand full within the first distance of where the camera looks, none beyond the second
   // rows this far apart, a hill every so far along one. Planted as a transplanter plants: `pass` rows at a time, each pass a little off
   // the last and wandering on its own; `head` rows across both ends where the machine turned; a hill missing here and there, more in patches.
-  rice: { row: dense ? .0036 : .0045, along: dense ? .0024 : .003, tall: .0064, wide: .0062, pass: 5, head: 4, miss: .03 },
-  cut: .18, fallow: .05,           // of the paddies: reaped before the rest in autumn (stubble stands in them); left to the weeds
-  crop: { row: .012, along: .0075, tall: .0058, wide: .0135 },  // the dry fields' rows stand on their furrows (fields.js FURROW is `row`)
+  // (the town's plant and spacing, field-detail-nodes.js TOWN: along was .003, tall .0064 and wide .0062, a clump of four blades)
+  rice: { row: dense ? .0036 : TOWN.row, along: dense ? .0024 : TOWN.along, tall: TOWN.tall, wide: TOWN.bend, pass: 5, head: 4, miss: .03 },
+  tuft: { tall: .0064, wide: .0046 }, // (the spider lilies' clumps keep the size they had)
+  // The ridges' grass (second round, 12-09: it stood up to .5 m along every paddy's foot and hid the wet mud). The art lab's
+  // bank weeds (verge.mjs, 原): on the walking crest only, a clump every 1/17 m kept where hash < .5 + .45·patch, each
+  // .035 + .063·r + .036·patch m tall (× .72–1.2 per blade), blades .008–.017 m wide leaning .47 of their height. Here:
+  // step, a clump every .0024 map units along each paddy's side (two paddies share a ridge: some 12 a metre-wide ridge's
+  // length of .16 m, of the town's 17); crest, how far onto the ridge (half its .0045); wide, a clump .12 m across
+  // (ours, after the blades' lean); grown, the season's mean height factor the shader multiplies in (cropNodes bund:
+  // (.8 … 1.1) × (.55 + .8·own), about .95); slope, the bank's shoulder (fields.js BANK_SLOPE.ridge).
+  verge: { step: .0024, crest: .0035, wide: .0018, grown: .95, slope: 1.7 },
+  cut: TOWN.cut - TOWN.fallow, fallow: TOWN.fallow,           // of the paddies: reaped before the rest in autumn (stubble stands in them); left to the weeds
+  crop: TOWN.crop,                 // the dry fields' rows stand on their furrows (fields.js FIELD_PAINT.furrow is `row`; field-detail-nodes.js TOWN.crop)
   margin: .0028                    // kept bare along a paddy's sides: the wet mud at the foot of the ridge
 });
-// where the clumps stand, 0 … 1, for a place on the map: fields.js's layered rice uses the same (its complement)
-export const FIELD_NEAR = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z: where the camera looks; z: fine paint 0 … 1; w: clumps 0 … 1
-export const FIELD_NEAR_GLSL = `${NEAR_SCENE_GLSL}
-uniform vec4 uFieldNear;
-float fieldHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-float fieldNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
-  return mix( mix( fieldHash( i ), fieldHash( i + vec2( 1., 0. ) ), f.x ), mix( fieldHash( i + vec2( 0., 1. ) ), fieldHash( i + vec2( 1., 1. ) ), f.x ), f.y ); }
-float fieldNearMask( vec2 place ) { return uFieldNear.w * nearScene( place ) * ( 1. - smoothstep( ${NEAR_FIELDS.reach[0].toFixed(3)}, ${NEAR_FIELDS.reach[1].toFixed(3)}, distance( place, uFieldNear.xy ) ) ); }
-`;
 
 // one clump: a few blades from one root, each a narrow leaf bending outward; x, z in footprints, y 0 … 1 of its height
 // (uv.y), dark at the root and light at the tip, normals up and a little outward so a paddy takes the light as one pile
@@ -45,6 +52,38 @@ function clump(blades, seed) {
     for (let i = 0; i < seg; i++) { const q0 = ring(i), q1 = ring(i + 1); put(q0, -1); put(q0, 1); put(q1, 1); if (i < seg - 1) { put(q0, -1); put(q1, 1); put(q1, -1); } }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
+}
+// one vegetable on a dry field (second round, 12-09: the old one was the grass clump of five narrow pointed blades, which
+// read as spikes): a low rosette of `leaves` broad leaves (widest past their middle, rounded toward the tip) that rise
+// from the root and arch out, the inner ones more upright, so a row reads as a soft green mound; x, z in footprints, y
+// 0 … 1 of its height (uv.y), a little darker at the root than at the leaf (the shader's foot/tip shading does the rest)
+function vegetable(leaves, seed) {
+  const r = rngFor('near-crop', seed), pos = [], nor = [], col = [], uv = [], idx = [], seg = 3;
+  for (let b = 0; b < leaves; b++) {
+    const a = (b * 2.399 + .4 * r()), dx = Math.cos(a), dz = Math.sin(a), inner = b / (leaves - 1), out = .75 - .4 * inner + .1 * r(), up = .55 + .45 * inner, w = .34 + .1 * r(), s = pos.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg, reach = out * Math.sin(u * 1.35) / Math.sin(1.35), h = up * Math.sin(u * Math.PI * .62) / Math.sin(Math.PI * .62), half = w * Math.sin(Math.PI * Math.min(1, u * .8 + .12)) * (i === seg ? .35 : 1), shade = .72 + .32 * u;
+      for (const side of [-1, 1]) { pos.push(dx * reach - dz * half * side, h, dz * reach + dx * half * side); nor.push(dx * .3, .95, dz * .3); col.push(shade, shade, shade); uv.push(0, h); }
+    }
+    for (let i = 0; i < seg; i++) { const k = s + 2 * i; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
+}
+// one hill of rice, the town's (paddy-draw.mjs plantProto): seven leaves a golden angle apart, each leaning out by the
+// square of its length, widest at .6 of it and running to a point; x, z in reaches of the summer's leaf (.245 m), y
+// 0 … 1 of its height. uv: which leaf (a seedling has the first four, field-detail-nodes.js cropNodes) and how far up.
+// White: its colours are the season's, root to tip, in the shader. The town's leaf is .051 m wide.
+function hill() {
+  const pos = [], nor = [], col = [], uv = [], idx = [], W = .051 / .245, fr = x => x - Math.floor(x);
+  for (let j = 0; j < 7; j++) {
+    const a = j * 2.399 + .29, dx = Math.cos(a), dz = Math.sin(a), H = .88 + .12 * fr(Math.sin(j * 147.39 + 5 * 73.57) * 43758.54), s = pos.length / 3;
+    for (const [t, w] of [[0, -W / 2], [0, W / 2], [.6, -W * .6], [.6, W * .6], [1, 0]]) {
+      pos.push(dx * t * t - dz * w, H * t * (1 - .16 * t) / .84, dz * t * t + dx * w); nor.push(dx * .34, .94, dz * .34); col.push(1, 1, 1); uv.push((j + .5) / 7, t); }
+    idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2, s + 2, s + 3, s + 4);
+  }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
 }
 // the water gate: two concrete cheeks across the ridge and a wooden board between them; x across the ridge, z along it
@@ -79,6 +118,7 @@ function rack() {
 function plantMaterial(tints) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), R = NEAR_FIELDS.rice, C = NEAR_FIELDS.crop;
   m.onBeforeCompile = sh => {
+    cropNodes(sh,NEAR_FIELDS.reach,tints.length);
     Object.assign(sh.uniforms, seasonUniforms, windUniforms, { uFieldNear: FIELD_NEAR, uRiceTints: { value: tints.flat() } });
     sh.vertexShader = `attribute vec3 aRice; varying vec3 vRiceColour; varying float vRiceUp; uniform vec3 uRiceTints[${tints.length * 4}];\n${SEASON_GLSL}\n${WIND_GLSL}\n${FIELD_NEAR_GLSL}\n` + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -137,7 +177,8 @@ const FLOOR_NEAR = Object.freeze({ lift: .0005, rough: .0006, dip: .0004, level:
 function floorMaterial(water) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: !water, roughness: water ? .1 : .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), F = FLOOR_NEAR;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, seasonUniforms, { uFieldNear: FIELD_NEAR });
+    fieldFloorNodes(sh,water,F.level,NEAR_FIELDS.reach);
+    Object.assign(sh.uniforms, seasonUniforms, windUniforms, WATER_LIGHT, { uFieldNear: FIELD_NEAR });
     sh.vertexShader = `varying vec3 vFloorAt; varying vec4 vFloorSeason;\n${SEASON_GLSL}\n${FIELD_NEAR_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vFloorAt = ( modelMatrix * vec4( position, 1. ) ).xyz; vFloorSeason = seasonAt( vFloorAt );
   transformed.y += ${water ? `dot( vFloorSeason.xyz, vec3( ${F.level.map(v => v.toFixed(5)).join(', ')} ) )` : '0.'} - ( 1. - fieldNearMask( vFloorAt.xz ) * ( 1. - vFloorSeason.w ) ) * .012;`);
@@ -155,38 +196,39 @@ function floorMaterial(water) {
 // stands in autumn only, and only where the close view is laid
 function rackMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, seasonUniforms, { uFieldNear: FIELD_NEAR });
+  m.onBeforeCompile = sh => { fieldRackNodes(sh,NEAR_FIELDS.reach); Object.assign(sh.uniforms, seasonUniforms, { uFieldNear: FIELD_NEAR });
     sh.vertexShader = `${SEASON_GLSL}\n${FIELD_NEAR_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec3 root = ( modelMatrix * instanceMatrix * vec4( 0., 0., 0., 1. ) ).xyz; transformed *= smoothstep( .45, .8, seasonAt( root ).z ) * step( .03, fieldNearMask( root.xz ) ); }`); };
   m.customProgramCacheKey = () => 'near-field-rack';
   return m;
 }
 
-// floorAt(x, z, low, rise): a paddy's floor at a point (fields.js)
+// floorAt(x, z, low, rise, sink): a paddy's floor at a point (fields.js; sink: a sunk plain paddy's depth, b6)
 // broad soft patches, 0 … 1 (where hills failed, where the weeds stand thick)
 const pHash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 function patchy(x, y) { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
   return (pHash(i, j) * (1 - u) + pHash(i + 1, j) * u) * (1 - v) + (pHash(i, j + 1) * (1 - u) + pHash(i + 1, j + 1) * u) * v; }
 // a paddy's own state, the same every time it is laid: 0 rice, 2 reaped early, 3 left to the weeds; and how well it has grown (0 … .5)
-export function paddyState(x, z) { const r = rngFor('paddy-state', x.toFixed(5), z.toFixed(5)), k = r(); return { state: k < NEAR_FIELDS.fallow ? 3 : k < NEAR_FIELDS.fallow + NEAR_FIELDS.cut ? 2 : 0, vigour: .08 + .34 * r() }; }
+// (own: the paddy's number from fields.js, which the paddy's own shader reads too, so its stubble is there from afar)
+export function paddyState(x, z, own) { const r = rngFor('paddy-state', x.toFixed(5), z.toFixed(5)), first = r(), k = own ?? first; return { state: k < NEAR_FIELDS.fallow ? 3 : k < cutLimit(x, z, NEAR_FIELDS.fallow, NEAR_FIELDS.fallow + NEAR_FIELDS.cut) ? 2 : 0, vigour: .08 + .34 * r() }; }
 export function createNearFields({ tints, floorAt }) {
   const G = NEAR_FIELDS, CELL = G.cell, cellKey = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
   const laid = new Map(), cells = new Map(); let count = 0;
-  const geometry = clump(4, 1), leafy = clump(5, 2), gateGeometry = gate(), material = plantMaterial(tints), gateMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 });
+  const geometry = hill(), leafy = vegetable(7, 2), gateGeometry = gate(), material = plantMaterial(tints), gateMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 });
   const mudMaterial = floorMaterial(false), waterMaterial = floorMaterial(true), rackGeometry = rack(), racksMaterial = rackMaterial(), sheetGeometry = boxes([[-.00008, .00008, -.0004, .0011, -.00205, .00205, [.03, .03, .032]]]);
   // a paddy as it was laid: quad (four corners), low/rise (its floor), tint, dry, gate ([x, z, y, which way its end runs] or null)
-  function add(paddy) { if (!paddy.dry) Object.assign(paddy, paddyState((paddy.quad[0][0] + paddy.quad[2][0]) / 2, (paddy.quad[0][1] + paddy.quad[2][1]) / 2)); const k = cellKey((paddy.quad[0][0] + paddy.quad[2][0]) / 2, (paddy.quad[0][1] + paddy.quad[2][1]) / 2); (laid.get(k) || laid.set(k, []).get(k)).push(paddy); count++; }
+  function add(paddy) { if (!paddy.dry) Object.assign(paddy, paddyState((paddy.quad[0][0] + paddy.quad[2][0]) / 2, (paddy.quad[0][1] + paddy.quad[2][1]) / 2, paddy.own)); const k = cellKey((paddy.quad[0][0] + paddy.quad[2][0]) / 2, (paddy.quad[0][1] + paddy.quad[2][1]) / 2); (laid.get(k) || laid.set(k, []).get(k)).push(paddy); count++; }
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], at = (q, u, v) => mix(mix(q[0], q[1], u), mix(q[3], q[2], u), v), len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   function finish(cell, mesh, name) { mesh.name = name; mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.tier = 'always'; mesh.userData.shrink = false; mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); markKind(mesh, 'field'); scene.add(mesh); nameLayer(mesh, 'fields'); cell.meshes.push(mesh); }
   function build(i, j) {
-    const cell = { x: (i + .5) * CELL, z: (j + .5) * CELL, meshes: [], fades: [], k: -1 }, r = rngFor('near-fields', i, j), plants = { rice: [], crop: [] }, gates = [], mud = { pos: [], col: [], idx: [] }, water = { pos: [], idx: [] }, racks = [], sheets = [];
+    const cell = { x: (i + .5) * CELL, z: (j + .5) * CELL, meshes: [], fades: [], k: -1 }, r = rngFor('near-fields', i, j), plants = { rice: [], crop: [] }, gates = [], mud = { pos: [], col: [], idx: [] }, water = { pos: [], at: [], idx: [] }, racks = [], sheets = [];
     for (const p of laid.get(i + ',' + j) || []) {
       const q = p.quad, along = len(q[0], q[1]), across = len(q[0], q[3]), o = p.dry ? G.crop : G.rice, list = p.dry ? plants.crop : plants.rice;
       // rows run along the paddy's long side (as fields.js's furrows and layered rice do); on a dry field a row stands on each furrow's crest
       const longU = along >= across, L = longU ? along : across, W = longU ? across : along;
       const state = p.dry ? (r() < .3 ? 6 : 1) : (p.state || 0), mark = state + (p.dry ? .25 : p.vigour), weeds = state === 3;
       const hill = (a, cc, tall = 1) => { const [x, z] = longU ? at(q, a / L, cc / W) : at(q, cc / W, a / L), own = r();
-        list.push(x, floorAt(x, z, p.low, p.rise), z, r() * 6.283, o.wide * (.8 + .4 * r()) * (weeds ? 1.25 : tall > 1 ? .8 : 1), o.tall * (.8 + .36 * own) * tall, p.tint, own, mark); };
+        list.push(x, floorAt(x, z, p.low, p.rise, p.sink), z, r() * 6.283, o.wide * (.8 + .4 * r()) * (weeds ? 1.25 : tall > 1 ? .8 : 1), o.tall * (.8 + .36 * own) * tall, p.tint, own, mark); };
       if (weeds) { for (let n = Math.round(L * W / (o.row * o.along) * .62); n > 0; n--) { const a = G.margin + r() * (L - 2 * G.margin), c = G.margin + r() * (W - 2 * G.margin); if (patchy(a * 31 + p.quad[0][0] * 900, c * 31) > .22) hill(a, c, .55 + 1.2 * r() * r()); } }
       else if (p.dry) { for (let c = o.row * .25; c < W - G.margin; c += o.row) for (let a = G.margin + o.along * r(); a < L - G.margin; a += o.along * (.8 + .4 * r())) if (r() >= .03) hill(a, c); }
       else {
@@ -207,25 +249,32 @@ export function createNearFields({ tints, floorAt }) {
       // the ridges' grass and the ragged edge: tufts all round, some on the ridge, some at its foot in the mud, tall where the weeds have it
       for (let e = 0; e < 4; e++) { const A = q[e], B = q[(e + 1) % 4], l = len(A, B); if (l < .004) continue;
         let nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l; if (((A[0] + B[0]) / 2 - cx) * nx + ((A[1] + B[1]) / 2 - cz) * nz < 0) { nx = -nx; nz = -nz; }
-        const edgeAt = (t, off) => { const x = A[0] + (B[0] - A[0]) * t / l + nx * off, z = A[1] + (B[1] - A[1]) * t / l + nz * off; return [x, floorAt(x, z, p.low, p.rise) + PADDY_BASIN.bank * Math.max(0, Math.min(1, off / .0016)), z]; };
-        for (let t = r() * .002; t < l; t += .0009 + .0011 * r()) { const off = (1.7 * r() * r() - .32) * .003, [x, y, z] = edgeAt(t, off), rank = patchy(x * 420, z * 420), own = r();
-          plants.rice.push(x, y, z, r() * 6.283, R.wide * (.5 + .4 * r()), R.tall * (.2 + .42 * r() * r() + (off < .0009 ? .5 : .2) * rank * rank), p.tint, own, 4.25); }
-        if (r() < .12) for (let n = 8 + Math.floor(r() * 10), t0 = r() * l; n > 0; n--) { const [x, y, z] = edgeAt(Math.max(0, Math.min(l, t0 + (r() - .5) * .012)), .0008 + .002 * r()); plants.rice.push(x, y, z, r() * 6.283, R.wide * .34, R.tall * (.62 + .25 * r()), p.tint, r(), 5.25); }
+        // (off: out from the paddy's side; the crest starts there and the bank's shoulder runs down into the paddy, fields.js BANK_SLOPE)
+        // (b5: the crest is the ridge's or the farm track's own top beside the paddy, p.edge from fields.js, no longer
+        // always a ridge's bank over the floor: on a track side the tufts stood a little over it)
+        const edgeAt = (t, off) => { const x = A[0] + (B[0] - A[0]) * t / l + nx * off, z = A[1] + (B[1] - A[1]) * t / l + nz * off, floor = floorAt(x, z, p.low, p.rise, p.sink);
+          const bank = Math.max(1e-5, p.edge ? p.edge(x, z) - floor : PADDY_BASIN.bank); return [x, floor + bank * Math.max(0, Math.min(1, 1 + off / (bank * G.verge.slope))), z]; };
+        // (second round: the town's short weeds on the walking crest only, sparse, so the clay shoulders and the wet mud
+        // below them show; verge.mjs)
+        for (let t = r() * .002; t < l; t += G.verge.step * (.6 + .8 * r())) { const off = G.verge.crest * (.15 + .85 * r()), [x, y, z] = edgeAt(t, off), rank = patchy(x * 420, z * 420), own = r();
+          if (r() > .5 + .45 * rank) continue;
+          plants.rice.push(x, y, z, r() * 6.283, G.verge.wide * (.6 + .5 * r()), TOWN.metre * (.035 + .063 * r() + .036 * rank) * (.72 + .48 * r()) / G.verge.grown, p.tint, own, 4.25); }
+        if (r() < .12) for (let n = 8 + Math.floor(r() * 10), t0 = r() * l; n > 0; n--) { const [x, y, z] = edgeAt(Math.max(0, Math.min(l, t0 + (r() - .5) * .012)), .0008 + .002 * r()); plants.rice.push(x, y, z, r() * 6.283, G.tuft.wide * .34, G.tuft.tall * (.62 + .25 * r()), p.tint, r(), 5.25); }
         if (!p.dry && e === 0 && r() < .2) for (let t = .003; t < l - .003; t += .0042) { const [x, y, z] = edgeAt(t, -.0003); sheets.push([x, y + .0006, z, Math.atan2(B[0] - A[0], B[1] - A[1]), (r() - .5) * .16]); } // あぜ波: black sheets set along one ridge's foot
       }
       if (!p.dry && p.rise <= PADDY_BASIN.level) { // (a levelled floor: on a slope the paddy's own painted floor stays)
         const F = FLOOR_NEAR, nu = Math.max(3, Math.min(48, Math.round(along / .0032))), nv = Math.max(3, Math.min(48, Math.round(across / .0032))), v0 = mud.pos.length / 3, w0 = water.pos.length / 3, corner = q[Math.floor(r() * 4)];
         for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { const [x, z] = at(q, a / nu, b / nv), h = patchy(x * 110 + 5, z * 110) * .65 + patchy(x * 260, z * 260 + 3) * .35, dip = Math.exp(-Math.hypot(x - corner[0], z - corner[1]) / .03);
-          const up = Math.max(.00008, F.lift + (h - .5) * F.rough * 1.5 - F.dip * dip); mud.pos.push(x, floorAt(x, z, p.low, p.rise) + up, z); const k = Math.max(0, Math.min(1, (up - F.level[2]) / .0007)); mud.col.push(k, k, k); }
+          const up = Math.max(.00008, F.lift + (h - .5) * F.rough * 1.5 - F.dip * dip); mud.pos.push(x, floorAt(x, z, p.low, p.rise, p.sink) + up, z); const k = Math.max(0, Math.min(1, (up - F.level[2]) / .0007)); mud.col.push(k, k, k); }
         for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const i0 = v0 + b * (nu + 1) + a; mud.idx.push(i0, i0 + nu + 1, i0 + 1, i0 + 1, i0 + nu + 1, i0 + nu + 2); }
-        const base = floorAt(cx, cz, p.low, p.rise); for (const c of q) water.pos.push(c[0], base, c[1]); water.idx.push(w0, w0 + 3, w0 + 1, w0 + 1, w0 + 3, w0 + 2);
+        const base = floorAt(cx, cz, p.low, p.rise, p.sink); for (const c of q) water.pos.push(c[0], base, c[1]); water.at.push(0, 0, along, across, 1, 0, along, across, 1, 1, along, across, 0, 1, along, across); water.idx.push(w0, w0 + 3, w0 + 1, w0 + 1, w0 + 3, w0 + 2);
         if (state === 2 && r() < .45 && Math.min(along, across) > .03) racks.push([cx + (r() - .5) * .01, base + F.lift, cz + (r() - .5) * .01, longU ? Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) : Math.atan2(q[3][1] - q[0][1], q[3][0] - q[0][0])]);
       }
     }
     const m = new THREE.Matrix4(), quat = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), s = new THREE.Vector3();
     for (const kind of ['rice', 'crop']) {
       const list = plants[kind], n = list.length / 9; if (!n) continue;
-      const src = kind === 'rice' ? geometry : leafy, g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+      const src = kind === 'rice' ? geometry : leafy, g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index);
       const im = new THREE.InstancedMesh(g, material, n), own = new Float32Array(n * 3);
       for (let e = 0; e < n; e++) { const o = e * 9; im.setMatrixAt(e, m.compose(pos.set(list[o], list[o + 1], list[o + 2]), quat.setFromAxisAngle(up, list[o + 3]), s.set(list[o + 4], list[o + 5], list[o + 4]))); own.set([list[o + 6], list[o + 7], list[o + 8]], e * 3); }
       g.setAttribute('aRice', new THREE.InstancedBufferAttribute(own, 3)); finish(cell, im, 'near-field-' + kind);
@@ -245,7 +294,7 @@ export function createNearFields({ tints, floorAt }) {
       racks.forEach(([x, y, z, a], e) => im.setMatrixAt(e, m.compose(pos.set(x, y, z), quat.setFromAxisAngle(up, -a), s.set(1, 1, 1))));
       finish(cell, im, 'near-field-racks'); im.castShadow = true; }
     for (const [name, part, material] of [['near-field-mud', mud, mudMaterial], ['near-field-water', water, waterMaterial]]) { if (!part.idx.length) continue;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(part.pos, 3)); if (part.col) g.setAttribute('color', new THREE.Float32BufferAttribute(part.col, 3)); g.setIndex(part.idx); g.computeVertexNormals();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(part.pos, 3)); if (part.col) g.setAttribute('color', new THREE.Float32BufferAttribute(part.col, 3)); if (part.at) g.setAttribute('aPaddy', new THREE.Float32BufferAttribute(part.at, 4)); g.setIndex(part.idx); g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, material); mesh.name = name; mesh.receiveShadow = true; mesh.userData.tier = 'always'; mesh.userData.shrink = false; g.computeBoundingSphere(); markKind(mesh, 'field'); scene.add(mesh); nameLayer(mesh, 'fields'); cell.meshes.push(mesh); }
     return cell;
   }
@@ -256,7 +305,7 @@ export function createNearFields({ tints, floorAt }) {
     if (close > 0) {
       let best = null;
       for (let i = Math.floor((tx - far) / CELL); i <= Math.floor((tx + far) / CELL); i++) for (let j = Math.floor((tz - far) / CELL); j <= Math.floor((tz + far) / CELL); j++) {
-        const key = i + ',' + j; if (cells.has(key) || !laid.has(key) || !sceneWeight((i + .5) * CELL, (j + .5) * CELL, CELL * .72)) continue; // (only in a close-up scene: near-scenes.js)
+        const key = i + ',' + j; if (cells.has(key) || !laid.has(key) || !(ART.model || sceneWeight((i + .5) * CELL, (j + .5) * CELL, CELL * .72))) continue; // (the model: everywhere; else only in a close-up scene, near-scenes.js)
         const d = Math.hypot((i + .5) * CELL - tx, (j + .5) * CELL - tz); if (d < far && (!best || d < best.d)) best = { i, j, d, key };
       }
       if (best) cells.set(best.key, build(best.i, best.j));
@@ -269,6 +318,6 @@ export function createNearFields({ tints, floorAt }) {
     }
   }
   const report = () => { const meshes = [...cells.values()].flatMap(c => c.meshes), n = {}; meshes.forEach(mesh => { n[mesh.name] = (n[mesh.name] || 0) + (mesh.count ?? 1); });
-    return { paddies: count, squares: cells.size, instances: n, triangles: meshes.reduce((sum, mesh) => sum + (mesh.count ?? 1) * mesh.geometry.attributes.position.count / 3, 0) }; };
+    return { paddies: count, squares: cells.size, instances: n, triangles: meshes.reduce((sum, mesh) => sum + (mesh.count ?? 1) * (mesh.geometry.index || mesh.geometry.attributes.position).count / 3, 0) }; };
   return { add, update, report };
 }

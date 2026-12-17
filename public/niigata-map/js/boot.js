@@ -3,8 +3,10 @@
 import { S, L, on, emit, syncHash } from './state.js';
 import { endLoading, showPoster, startTips, plainOpening, initOpening } from './loading.js';
 import { hasReleasedGeometry } from './release.js';
+import { webGLRecoveryURL } from './share-state.js';
 import { startTripOpening, closeTripOpening } from './trip-opening.js';
 import { LITE } from './quality.js';
+import { PAGE } from './page-text.js';
 
 // Available before the content files or WebGL have loaded, including when either fails.
 const TEXT = {
@@ -38,7 +40,7 @@ function showFailure(error,contextLost=false){
  const webgl=contextLost||/webgl|context|gpu/i.test(String(error?.message||error));
  const panel=document.createElement('section');panel.id='map-startup-error';panel.setAttribute('role','alert');
  const title=document.createElement('h2');title.textContent=L(webgl?TEXT.webglTitle:TEXT.startupTitle);
- const text=document.createElement('p');text.textContent=L(contextLost?TEXT.contextLost:webgl?TEXT.unavailable:TEXT.reloadHelp);
+ const text=document.createElement('p');text.textContent=L(contextLost?TEXT.contextLost:webgl && !/webgpu/i.test(String(error?.message || error))?TEXT.unavailable:TEXT.reloadHelp);
  const retry=document.createElement('button');retry.textContent=L(TEXT.reload);retry.onclick=()=>location.reload();
  const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent=L(TEXT.details);pre.textContent=String(error?.message||error);details.append(summary,pre);panel.append(title,text,retry,details);document.body.append(panel);
 }
@@ -46,6 +48,16 @@ function renderBootLanguage() {
  document.title=L(TEXT.title); document.documentElement.lang={zh:'zh-CN',en:'en',ja:'ja'}[S.lang];
  const loading=document.getElementById('map-loading');
  if(loading) loading.textContent=L(TEXT.loading);
+ // The page shell's own words (niigata-play.html is written in Chinese).
+ const say=(selector,key,attr)=>document.querySelectorAll(selector).forEach(el=>attr?el.setAttribute(attr,L(PAGE[key])):el.textContent=L(PAGE[key]));
+ say('.ld-title','titleA'); const titleB=document.createElement('span'); titleB.textContent=L(PAGE.titleB);
+ document.querySelector('.ld-title')?.append(titleB);
+ say('#map-opening','openingLabel','aria-label'); say('#stage','stage','aria-label');
+ say('.ld-note','tipsLabel','aria-label'); say('.ld-note-label','tipsHead');
+ const hint=document.querySelectorAll('#map-arrival-hint span');
+ ['hintDrag','hintZoom','hintClick'].forEach((key,i)=>{ if(hint[i]) hint[i].textContent=L(PAGE[key]); });
+ say('#map-arrival-hint button','hintClose','aria-label');
+ say('a.lab-entry','artLab'); say('.srow a.trip-entry','trip');
  const liteLink=document.getElementById('opening-lite');
  if(liteLink) liteLink.textContent=L(TEXT.liteStart);
  const langs=document.getElementById('langs');
@@ -78,7 +90,19 @@ try{
  startTips();
  showPoster({ opening: plainOpening(), time: new URLSearchParams(location.search).get('time') });
  performance.mark('niigata:boot');
+ const { renderer, report } = await import('./map-renderer.js');
+ if (report.nativeWebGPU) {
+   renderer.backend.device.lost.then(info => {
+     if (info.reason === 'destroyed') return;
+     if (report.requested === 'auto') {
+       location.replace(webGLRecoveryURL(location.href, window.niigataMap));
+     } else {
+       showFailure('WebGPU: ' + (info.message || 'Device lost'));
+     }
+   });
+ }
  await import('./main.js');
+ window.niigataMap.renderBackend = () => report;
  document.getElementById('map-loading')?.remove();
  const canvas=document.querySelector('#stage canvas');
  canvas?.addEventListener('webglcontextlost',e=>{e.preventDefault();showFailure('WebGL context lost',true);});

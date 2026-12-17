@@ -20,18 +20,27 @@ export function tilePriority(view, sphere, { maxDistance = Infinity, minPixels =
   if (sphere.radius < 0 || !view.frustum.intersectsSphere(sphere)) return Infinity;
   const distance = Math.max(0, view.position.distanceTo(sphere.center) - sphere.radius);
   if (distance > maxDistance) return Infinity;
-  const center = sphere.center.clone().applyMatrix4(view.worldToView);
-  const radius = sphere.radius * view.scale, depth = -center.z, nearestDepth = depth - radius;
+  // Match Vector3.applyMatrix4 in two stages, without allocating or sharing scratch vectors.
+  const { x, y, z } = sphere.center, e = view.worldToView.elements;
+  const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+  const cx = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+  const cy = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+  const cz = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+  const radius = sphere.radius * view.scale, depth = -cz, nearestDepth = depth - radius;
   if (nearestDepth <= view.near) return distance * 1e-6;
   const denominator = view.orthographic ? 1 : Math.max(1e-6, nearestDepth);
-  // Bound perspective magnification across the whole tile, including off-axis objects.
-  const magnification = view.orthographic ? 1 : Math.hypot(1,
-    (Math.abs(center.x) + radius) / denominator, (Math.abs(center.y) + radius) / denominator);
-  if (objectRadius !== null && minPixels > 0 &&
-    2 * objectRadius * view.scale * view.focal * magnification / denominator < minPixels) return Infinity;
-  const ndc = center.applyMatrix4(view.projection), p = view.projection.elements;
+  if (objectRadius !== null && minPixels > 0) {
+    // Bound perspective magnification across the whole tile, including off-axis objects.
+    const magnification = view.orthographic ? 1 : Math.hypot(1,
+      (Math.abs(cx) + radius) / denominator, (Math.abs(cy) + radius) / denominator);
+    if (2 * objectRadius * view.scale * view.focal * magnification / denominator < minPixels) return Infinity;
+  }
+  const p = view.projection.elements;
+  const pw = 1 / (p[3] * cx + p[7] * cy + p[11] * cz + p[15]);
+  const ndcX = (p[0] * cx + p[4] * cy + p[8] * cz + p[12]) * pw;
+  const ndcY = (p[1] * cx + p[5] * cy + p[9] * cz + p[13]) * pw;
   const rx = radius * Math.abs(p[0]) / denominator, ry = radius * Math.abs(p[5]) / denominator;
-  const dx = Math.max(0, Math.abs(ndc.x) - rx), dy = Math.max(0, Math.abs(ndc.y) - ry);
+  const dx = Math.max(0, Math.abs(ndcX) - rx), dy = Math.max(0, Math.abs(ndcY) - ry);
   const coverage = Math.max(1e-9, Math.min(2, 2 * rx) * Math.min(2, 2 * ry));
   return (1 + dx * dx + dy * dy) / coverage + distance * 1e-6;
 }

@@ -1,3 +1,4 @@
+import { natureDetailNodes } from './near-nature-nodes.js';
 // The ground's small things close up: within a ring round where the camera looks, the ground between and beside the
 // houses is laid with real things one by one (ground-kit.js, the technique study's own shapes) — pebbles swept to the
 // foot of a kerb and kicked along a path's edges, weeds where nobody walks (a wall's foot, a kerb's foot, the ragged
@@ -45,6 +46,7 @@ function material(kind) {
   const plant = kind === 'plant', leaf = kind === 'leaf', water = kind === 'water';
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: water ? .06 : kind === 'stone' ? .9 : 1, vertexColors: plant, side: plant || leaf ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = sh => {
+    natureDetailNodes(sh,kind,BIG);
     Object.assign(sh.uniforms, seasonUniforms, windUniforms);
     sh.vertexShader = `varying vec4 vDetailSeason;\n${SEASON_GLSL}\n${WIND_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec4 detailAt = vec4( 0., 0., 0., 1. );

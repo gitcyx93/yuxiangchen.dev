@@ -1,8 +1,285 @@
 import * as THREE from 'three';
 import { roadSurfaceHeight, sampleRoad } from './road-network.js';
 
+const MAX_INDEX_RANGES = 8;
+// Only large immutable road pages can afford more than one resident view.
+// Use spare space in the existing index, never a second GPU allocation.
+const WINDOW_MIN_INDICES = 32768, MAX_WINDOW_PIECES = 4096;
+
+export function discardUploadedRanges(attribute, renderer) {
+  // Three r186 clears ranges after writes, but mapped-at-creation uploads the
+  // whole array without clearing them. Only retire those ranges if its recorded
+  // version is current; otherwise all ranges are still potentially pending.
+  const attributes = renderer?._attributes;
+  if (attribute.updateRanges.length && attributes?.has?.(attribute) &&
+      attributes.get(attribute).version === attribute.version) attribute.clearUpdateRanges();
+}
+
+// One scratch per device, not another atlas per road or field page. A
+// WebGPU copy may not read and write the same GPUBuffer. Stage every source
+// before writing any destination, even for overlapping moves or permutations.
+const relocationScratch = new WeakMap();
+function moveResidentIndices(renderer, index, moves, count) {
+  const backend = renderer?.backend, device = backend?.device;
+  if (!backend?.isWebGPUBackend || !device || count < WINDOW_MIN_INDICES || count > 4194304 || moves.length > 256) return false;
+  const attrs = renderer._attributes;
+  if (!attrs?.has(index) || attrs.get(index).version !== index.version) return false;
+  const gpu = backend.get(index).buffer;
+  if (!gpu || gpu.size < index.array.byteLength || (gpu.usage & 12) !== 12) return false;
+  let tmp = relocationScratch.get(device);
+  if (!tmp || tmp.size < count * 4) {
+    tmp?.destroy();
+    tmp = device.createBuffer({ label: 'map/visible-index-scratch', size: 2 ** Math.ceil(Math.log2(count * 4)),
+      usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    relocationScratch.set(device, tmp);
+  }
+  const enc = device.createCommandEncoder({ label: index.name });
+  let offset = 0;
+  for (const m of moves) {
+    enc.copyBufferToBuffer(gpu, m.src * 4, tmp, offset, m.count * 4);
+    offset += m.count * 4;
+  }
+  offset = 0;
+  for (const m of moves) {
+    enc.copyBufferToBuffer(tmp, offset, gpu, m.dst * 4, m.count * 4);
+    offset += m.count * 4;
+  }
+  device.queue.submit([enc.finish()]);
+  return true;
+}
+
+// Keep the default usage: Three's WebGPU uploader also writes DynamicDrawUsage
+// attributes on unchanged versions.
+export function visibleIndex(geometry, capacity, pieces, eligible = () => true, renderer, retainWindow = false, appendOnly = false) {
+  const index = new THREE.BufferAttribute(new Uint32Array(capacity), 1);
+  index.name = appendOnly ? 'map/road-index' : 'map/field-index';
+  geometry.setIndex(index);
+  geometry.setDrawRange(0, 0);
+  geometry.boundingSphere = new THREE.Sphere();
+  let previous = [], spare = [];
+  // Retained windows can reuse an exact resident sequence and extend its
+  // unchanged prefix in place. Physical entries still form a page from 0.
+  let packed = [], starts = [], packedCount = 0;
+  const multiple = retainWindow && appendOnly && capacity >= 2 * WINDOW_MIN_INDICES;
+  // Both call sites own immutable, disjoint piece indices. On large pages
+  // compare piece identities and offsets, not millions of individual words.
+  const resident = retainWindow && capacity >= 262144 ? new Map() : null;
+  const lastFrustum = new THREE.Frustum(), array = index.array;
+  let lastRevision, initialized = 0, scanned = 0;
+  return (frustum, revision = 0) => {
+    const sameView = lastRevision === revision && lastFrustum.planes.every((p, i) => p.equals(frustum.planes[i]));
+    if (sameView && (!appendOnly || scanned === pieces.length)) return previous.length > 0;
+    // Streamed road pages keep all prior pieces immutable. A changed gate,
+    // frustum or newly allocated index always starts at the beginning.
+    const resume = sameView && appendOnly && scanned < pieces.length;
+    if (!sameView) {
+      lastRevision = revision;
+      lastFrustum.copy(frustum);
+    }
+    // A moving frustum often selects the same pieces. Only write the changed
+    // suffix during selection; copy the prefix once we know the list changed.
+    const oldLength = previous.length, next = resume ? previous : spare;
+    let selected = resume ? oldLength : 0, matched = selected;
+    for (let i = resume ? scanned : 0; i < pieces.length; i++) {
+      const piece = pieces[i];
+      if (!eligible(piece) || !frustum.intersectsSphere(piece.sphere)) continue;
+      if (matched === selected && piece === previous[selected]) matched++;
+      else next[selected] = piece;
+      selected++;
+    }
+    scanned = pieces.length;
+    if (matched === selected && selected === oldLength) return selected > 0;
+    const storage = retainWindow ? packed : previous;
+    if (!resume) {
+      next.length = selected;
+      for (let i = 0; i < matched; i++) next[i] = previous[i];
+      spare = previous;
+      previous = next;
+    }
+    // On append the prior bounds already contain exactly the old sequence,
+    // in the same union order. Extend them even if the index must move to 0.
+    const bounds = geometry.boundingSphere;
+    if (!resume) bounds.makeEmpty();
+    let first = retainWindow && selected ? packed.indexOf(next[0]) : -1;
+    if (multiple && first >= 0) {
+      // A zoom reversal can find the same leading piece more than once.
+      // Use the longest exact sequence, not a hash or a camera approximation.
+      // Streaming resumes from the actual draw start, not another copy.
+      let longest = 0;
+      for (let j = first; j >= 0; j = packed.indexOf(next[0], j + 1)) {
+        if (resume) {
+          if (starts[j] === geometry.drawRange.start) { first = j; break; }
+          continue;
+        }
+        let k = 1;
+        while (k < selected && next[k] === packed[j + k]) k++;
+        if (k > longest) { longest = k; first = j; }
+        if (k === selected) break;
+      }
+    }
+    let base = first < 0 ? 0 : first, drawStart = first < 0 ? 0 : starts[first];
+    let count = resume ? geometry.drawRange.count : 0;
+    let prefix = resume ? oldLength : 0, offset = drawStart + count;
+    for (let i = prefix; i < selected; i++) {
+      const piece = next[i];
+      count += piece.indices.length;
+      bounds.union(piece.sphere);
+      if (i === prefix && (retainWindow ? piece === packed[base + i] : i < matched)) {
+        prefix++;
+        offset = drawStart + count;
+      }
+    }
+    if (base > 0 && drawStart + count > capacity) {
+      // The retained start no longer fits. Compare against the page origin instead.
+      base = drawStart = prefix = offset = 0;
+      while (prefix < selected && next[prefix] === packed[prefix]) offset += next[prefix++].indices.length;
+    }
+    if (prefix === selected) {
+      geometry.setDrawRange(drawStart, count);
+      return count > 0;
+    }
+
+    // A different first tile can otherwise move megabytes of unchanged
+    // road data in both passes. Preserve the old run only for a large,
+    // nearly complete replacement. Small suffix edits still patch in place.
+    if (multiple && offset < packedCount && count >= WINDOW_MIN_INDICES &&
+        (offset - drawStart) * 4 <= count && packedCount + count <= capacity &&
+        packed.length + selected <= MAX_WINDOW_PIECES) {
+      drawStart = offset = packedCount;
+      base = packed.length;
+      prefix = 0;
+    }
+    const prefixEnd = offset;
+    const dirty = [];
+    let collapsed = false;
+    function mark(start, end) {
+      const last = dirty[dirty.length - 1];
+      if (collapsed || (last && last.start + last.count === start)) last.count = end - last.start;
+      // On large pages these runs can straddle megabytes already relocated
+      // on the GPU. Cap only after the relocation path has been chosen.
+      else if (dirty.length === MAX_INDEX_RANGES && !resident) {
+        dirty[0].count = end - dirty[0].start;
+        dirty.length = 1;
+        collapsed = true;
+      } else dirty.push({ start, count: end - start });
+    }
+
+    // Skip identical pieces at the same offsets, including an aligned suffix.
+    let suffix = next.length, old = retainWindow ? packed.length : oldLength;
+    const drawEnd = drawStart + count;
+    if (drawEnd === (retainWindow ? packedCount : geometry.drawRange.count)) {
+      while (suffix > prefix && old > base + prefix && next[suffix - 1] === storage[old - 1]) {
+        suffix--;
+        old--;
+      }
+    }
+    const moves = [];
+    let moveCount = 0, cursor = base + prefix;
+    if (resident) {
+      resident.clear();
+      for (let i = 0; i < packed.length; i++) resident.set(packed[i], starts[i]);
+    }
+    for (let i = prefix; i < suffix; i++) {
+      const src = next[i].indices;
+      if (resident) {
+        while (cursor < packed.length && starts[cursor] < offset) cursor++;
+        if (starts[cursor] !== offset || packed[cursor] !== next[i]) {
+          array.set(src, offset);
+          const from = resident.get(next[i]);
+          if (from === undefined) mark(offset, offset + src.length);
+          else {
+            const last = moves[moves.length - 1];
+            if (last && last.src + last.count === from && last.dst + last.count === offset) last.count += src.length;
+            else moves.push({ src: from, dst: offset, count: src.length });
+            moveCount += src.length;
+          }
+        }
+        offset += src.length;
+        continue;
+      }
+      // Compare overlapping data at their destination, including a previously
+      // initialized tail. Newly initialized entries are dirty even if zero.
+      const overlap = Math.min(src.length, Math.max(0, initialized - offset));
+      let run = -1;
+      for (let j = 0; j < overlap; j++) {
+        if (array[offset + j] !== src[j]) {
+          array[offset + j] = src[j];
+          if (run < 0) run = offset + j;
+        } else if (run >= 0) {
+          mark(run, offset + j);
+          run = -1;
+        }
+      }
+      if (overlap < src.length) {
+        array.set(overlap ? src.subarray(overlap) : src, offset + overlap);
+        if (run < 0) run = offset + overlap;
+      }
+      offset += src.length;
+      if (run >= 0) mark(run, offset);
+    }
+    initialized = Math.max(initialized, drawEnd);
+    if (retainWindow) {
+      // Keep the resident prefix before this window. New pieces rewrite only
+      // the changed tail at its existing offsets; if it cannot fit, pack at 0.
+      packed.length = starts.length = base + prefix;
+      let start = prefixEnd;
+      for (let i = prefix; i < next.length; i++) {
+        packed.push(next[i]); starts.push(start); start += next[i].indices.length;
+      }
+      packedCount = drawEnd;
+    }
+    geometry.setDrawRange(drawStart, count);
+    let relocated = false;
+    if (moveCount) {
+      discardUploadedRanges(index, renderer);
+      if (!index.updateRanges.length && moveResidentIndices(renderer, index, moves, moveCount)) {
+        relocated = true;
+        // New pieces still follow Three's normal upload path. When everything
+        // was already resident the queue has consumed the whole new version.
+        if (!dirty.length) {
+          index.needsUpdate = true;
+          renderer._attributes.get(index).version = index.version;
+        }
+      } else {
+        // First use, pending uploads, WebGL or scratch limit: merge the moved
+        // regions with new data below. The CPU index is always authoritative.
+        for (const m of moves) dirty.push({ start: m.dst, count: m.count });
+      }
+    }
+    if (dirty.length) {
+      discardUploadedRanges(index, renderer);
+      // mark() already emits sorted, disjoint, bounded runs.
+      if (!index.updateRanges.length && (relocated ? dirty.length <= 64 : !moveCount && dirty.length <= MAX_INDEX_RANGES)) {
+        for (const { start, count } of dirty) index.addUpdateRange(start, count);
+        index.needsUpdate = true;
+        return count > 0;
+      }
+      // The selection can change multiple times before Three consumes the
+      // ranges. Merge with pending work, including any currently hidden tail.
+      const ranges = index.updateRanges.concat(dirty).sort((a, b) => a.start - b.start);
+      const merged = [];
+      for (const range of ranges) {
+        const last = merged[merged.length - 1], end = range.start + range.count;
+        if (last && range.start <= last.start + last.count) last.count = Math.max(last.start + last.count, end) - last.start;
+        else merged.push({ ...range });
+      }
+      index.clearUpdateRanges();
+      if (merged.length > MAX_INDEX_RANGES) {
+        const first = merged[0], last = merged[merged.length - 1];
+        index.addUpdateRange(first.start, last.start + last.count - first.start);
+      } else for (const { start, count } of merged) index.addUpdateRange(start, count);
+      index.needsUpdate = true;
+    }
+    return count > 0;
+  };
+}
+
 const TILE = 4;
-const PARTS = ['surface', 'shoulder', 'bed', 'stone', 'rail', 'dark', 'apron'];
+const PARTS = ['surface', 'shoulder', 'bed', 'stone', 'rail', 'dark', 'apron', 'strip'];
+// (redo-road 4) the expressway from afar (roads.js ROAD_FAR): its paving as one band, one quad across and one every
+// STRIP_STEP along (three of the route's .02 steps; on the tightest bends the chord is off the curve by well under a
+// pixel from where it is shown), without the embankment, walls and kerbs that are under a pixel there
+const STRIP_STEP = .06;
 const BASE_DEPTH = { expressway: .010, national: .008, local: .006 };
 const BRIDGE_DEPTH = { expressway: .022, national: .018, local: .014 };
 const halfWidth = (route, p) => p.halfWidth ?? route.halfWidth;
@@ -120,24 +397,41 @@ function* geometry(b, weld = false) {
 // outer verge falls back to the terrain; a hillside cannot fold up a traffic lane.
 // The roads can be made a tile at a time (roads.js builds the local roads only where the camera comes close):
 //   wanted(kind, key)  false leaves that tile out; it is then listed in the result's `later`, key → its routes
-//   routes             the routes to walk, in the network's order (a later call passes one tile's own)
+//   routes             the routes to walk, in the network's order
+//   deferredTile       replay a collected tile without scanning the entire network again
 // A tile comes out the same whichever call makes it: its triangles depend only on its routes and their order.
-export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, onFootprint, wanted = null, routes = network.routes, collectBounds = false, collectLater = true } = {}) {
+// painted(route): this road's stretches on the ground are painted into the ground (road-paint.js), not built: only its
+// bridges and tunnel portals are made here. Its footprints are reported all the same (the woods keep clear of it).
+export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, onFootprint, wanted = null, deferredTile = null, routes = deferredTile?.routes ?? network.routes, collectBounds = false, collectLater = true, painted = null } = {}) {
+  const onGround = (route, structure) => structure === 'surface' && !!painted?.(route);
   const tiles = new Map(), later = new Map(), boundsTargets = new Map();
+  const routeById = deferredTile ? deferredTile.routeById : new Map();
+  // The complete bounds pass sees every route before any tile can replay it.
+  // Keep only nonempty ranges, not outlines or terrain-dependent geometry.
+  const bendRanges = deferredTile?.bendRanges ?? (collectBounds ? new Map() : null);
   let walking = null;
   const stats = { surfaceSegments: 0, tunnelSegments: 0, bridgeSegments: 0, portals: 0, piers: 0, junctions: 0, compactBends: 0, closedSections: 0 };
-  const at = (kind, x, z) => {
+  const at = (kind, x, z, junction = null) => {
     const key = `${kind}:${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
     if (wanted && !wanted(kind, key)) {
       if (!collectLater && !collectBounds) return SINK;
       if (!later.has(key)) {
         later.set(key, { kind, x: (Math.floor(x / TILE) + .5) * TILE, z: (Math.floor(z / TILE) + .5) * TILE, routes: new Set() });
         if (collectBounds) {
-          const bounds = later.get(key).bounds = new THREE.Box3();
+          const entry = later.get(key);
+          entry.bendRanges = bendRanges;
+          const bounds = entry.bounds = new THREE.Box3();
           boundsTargets.set(key, boundsSink(bounds));
         }
       }
-      if (walking) later.get(key).routes.add(walking);
+      const entry = later.get(key);
+      // One walk in network order: the Set preserves first visits, even when
+      // a route leaves a tile and returns. Junctions follow in their own order.
+      if (walking) entry.routes.add(walking);
+      if (junction) {
+        (entry.junctions ??= []).push(junction);
+        entry.routeById = routeById; // a junction can reference roads outside this tile
+      }
       return collectBounds ? boundsTargets.get(key) : SINK;
     }
     if (!tiles.has(key)) tiles.set(key, { key, kind, ...Object.fromEntries(PARTS.map(part => [part, buffer()])) });
@@ -192,16 +486,19 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
     if (side > 0) quad(target, au, al, bu, bl, undefined, 0);
     else quad(target, au, bu, al, bl, undefined, 0);
   };
+  // the lip past the paving's edge, as a share of the half width: an expressway's is narrow (redo-road 3: its paved
+  // shoulder is the paving outside the white edge line; the lip is the grass verge before the slope)
+  const lipOf = route => route.kind === 'expressway' ? 1.04 : 1.10;
   function crossSection(route, p, structure) {
-    const depth = depthOf(route, structure), width = halfWidth(route, p), sides = {};
+    const depth = depthOf(route, structure), width = halfWidth(route, p), sides = {}, lip = lipOf(route);
     for (const side of [-1, 1]) {
-      const edge = point(route, p, side), bevel = point(route, p, side * 1.10, -.002), base = point(route, p, side * 1.10, -depth);
+      const edge = point(route, p, side), bevel = point(route, p, side * lip, -.002), base = point(route, p, side * lip, -depth);
       let foot = base, retaining = false;
       if (structure !== 'bridge') {
         const drop = Math.max(0, base.y - terrain(base));
         const k = THREE.MathUtils.smoothstep(drop, width * .4, width * .9);
         const spread = Math.max(width * .4, Math.min(width * 1.4, drop * 2));
-        const reach = (width * 1.10 + spread) * (1 - k) + width * 1.24 * k;
+        const reach = (width * lip + spread) * (1 - k) + width * (lip + .14) * k;
         foot = { x: p.x + p.nx * reach * side, y: 0, z: p.z + p.nz * reach * side };
         // The fill continues below the actual terrain, so its visible face has a
         // real contact edge even on a steep valley side.
@@ -236,7 +533,7 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
     for (const p of sorted.toReversed()) { while (upper.length > 1 && cross(upper.at(-2), upper.at(-1), p) <= 0) upper.pop(); upper.push(p); if (++count % 256 === 0) yield 'bend-hull'; }
     return [...lower.slice(0, -1), ...upper.slice(0, -1)];
   }
-  function* compactBends(route) {
+  function* scanBends(route) {
     const points = route.points, ranges = [];
     let first = -1;
     for (let i = 0; i <= points.length; i++) {
@@ -253,6 +550,13 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
       else ranges.push({ start, end, structure });
       first = -1;
     }
+    if (ranges.length) bendRanges?.set(route, ranges);
+    return ranges;
+  }
+  function* compactBends(route) {
+    const ranges = deferredTile?.bendRanges ? bendRanges.get(route) : (yield* scanBends(route));
+    if (!ranges?.length) return;
+    const points = route.points;
     for (const { start, end, structure } of ranges) {
       if (end <= start) continue;
       yield 'bend';
@@ -264,6 +568,7 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
       }
       const outline = yield* hull(rim); if (outline.length < 3) continue;
       onFootprint?.(outline);
+      if (onGround(route, structure)) { stats.compactBends++; continue; }
       const middle = { x: outline.reduce((s, p) => s + p.x, 0) / outline.length, z: outline.reduce((s, p) => s + p.z, 0) / outline.length };
       const tile = at(route.kind, middle.x, middle.z);
       if (tile.sink) { stats.compactBends++; continue; }
@@ -300,16 +605,27 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
   for (const route of routes) {
     yield 'route';
     const rows = [1, .5, 0, -.5, -1]; walking = route;
+    let stripFrom = null, stripTile = null;
+    const strip = (from, to, target) => quad(target.strip, point(route, from, 1), point(route, to, 1), point(route, from, -1), point(route, to, -1),
+      [[1, from.s], [1, to.s], [-1, from.s], [-1, to.s]], 1);
     for (let i = 0; i < route.points.length - 1; i++) {
       if (i && i % 256 === 0) yield 'segment-scan';
       const a = route.points[i], b = route.points[i + 1], structure = a.structure;
-      if (structure === 'tunnel') { stats.tunnelSegments++; continue; }
+      if (structure === 'tunnel') {
+        if (stripFrom && stripFrom !== a) strip(stripFrom, a, stripTile);
+        stripFrom = null; stats.tunnelSegments++; continue;
+      }
       const tile = at(route.kind, (a.x + b.x) / 2, (a.z + b.z) / 2);
+      if (route.kind === 'expressway') {
+        // one band per tile: a new tile closes the band so far in the tile it began in
+        if (tile !== stripTile || !stripFrom) { if (stripFrom && stripFrom !== a) strip(stripFrom, a, stripTile); stripFrom = a; stripTile = tile; }
+        if (b.s - stripFrom.s >= STRIP_STEP - 1e-9 || i + 2 >= route.points.length) { strip(stripFrom, b, tile); stripFrom = b; }
+      }
       if (tile.sink && !onFootprint) continue; // a later call for one tile: the rest of the route costs nothing
       const ca = crossSection(route, a, structure), cb = crossSection(route, b, structure);
       // Planting uses the actual bed edges, including asymmetrical hillside fill.
       onFootprint?.([ca.sides[-1].foot, ca.sides[1].foot, cb.sides[1].foot, cb.sides[-1].foot]);
-      if (tile.sink) { stats.surfaceSegments++; if (structure === 'bridge') stats.bridgeSegments++; continue; }
+      if (tile.sink || onGround(route, structure)) { stats.surfaceSegments++; if (structure === 'bridge') stats.bridgeSegments++; continue; }
       const junctionFade = Math.min(1, Math.min(a.s, route.length - b.s) / Math.max(.03, route.halfWidth * 1.6));
       for (let j = 1; j < rows.length; j++) {
         const u = rows[j - 1], v = rows[j];
@@ -335,7 +651,7 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
     yield* compactBends(route);
     for (const section of route.sections || []) {
       yield 'section';
-      if (section.structure !== 'tunnel') {
+      if (section.structure !== 'tunnel' && !onGround(route, section.structure)) {
         endCap(route, route.points[section.startIndex], section.structure, -1);
         endCap(route, route.points[section.endIndex], section.structure, 1);
         stats.closedSections++;
@@ -365,19 +681,24 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
     }
   }
   walking = null;
-  const routeById = new Map(); let scanned = 0;
-  for (const route of network.routes) { routeById.set(route.id, route); if (++scanned % 256 === 0) yield 'route-index'; }
-  scanned = 0;
-  for (const node of network.junctions || []) {
+  if (!deferredTile) {
+    let indexed = 0;
+    for (const route of network.routes) { routeById.set(route.id, route); if (++indexed % 256 === 0) yield 'route-index'; }
+  }
+  let scanned = 0;
+  for (const node of (deferredTile ?? network).junctions || []) {
     if (++scanned % 32 === 0) yield 'junction-scan';
     if (node.degree < 3) continue;
-    const tile = at(node.kind, node.x, node.z);
+    const tile = at(node.kind, node.x, node.z, node);
     if (tile.sink && !onFootprint) continue;
     const radius = node.halfWidth * 1.05, c = { x: node.x, y: node.y + .0008, z: node.z };
-    const bridge = node.routeIds.every(id => {
-      const r = routeById.get(id), section = r.startNode === node.id ? r.sections[0] : r.sections.at(-1);
-      return section.structure === 'bridge';
-    });
+    const endOf = id => { const r = routeById.get(id); return { r, section: r.startNode === node.id ? r.sections[0] : r.sections.at(-1) }; };
+    const bridge = node.routeIds.every(id => endOf(id).section.structure === 'bridge');
+    // (a junction of painted roads on the ground is painted too: each road's end is rounded off there, road-paint.js)
+    if (painted && node.routeIds.every(id => { const { r, section } = endOf(id); return onGround(r, section.structure); })) {
+      onFootprint?.(Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos(Math.PI * i / 8) * radius, y: c.y, z: c.z + Math.sin(Math.PI * i / 8) * radius })));
+      stats.junctions++; continue;
+    }
     const bottom = p => ({ ...p, y: bridge ? p.y - BRIDGE_DEPTH[node.kind] : Math.min(p.y - BASE_DEPTH[node.kind], terrain(p) - .005) });
     const floor = bottom(c), outline = [];
     for (let i = 0; i < 16; i++) {
@@ -396,7 +717,7 @@ export function* iterateRoadGeometry(network, { heightAt = () => 0, baseY = 0, o
   const built = [];
   for (const tile of tiles.values()) {
     const output = { key: tile.key, kind: tile.kind };
-    for (const name of PARTS) output[name] = yield* geometry(tile[name], name === 'surface' || name === 'shoulder' || name === 'bed');
+    for (const name of PARTS) output[name] = yield* geometry(tile[name], name === 'surface' || name === 'shoulder' || name === 'bed' || name === 'strip');
     built.push(output);
   }
   return { stats, later, tiles: built };

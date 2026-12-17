@@ -1,7 +1,9 @@
 // What says "a Japanese village" besides its houses (village-layout.js lays the plan, settle.js hands it here):
-//   · utility poles 電柱 along every lane and village road, one at about every second plot boundary, concrete with a
-//     crossarm and insulators, a transformer on some; the wires sag from pole to pole and a service drop runs to each
-//     house (after app/pilots/piecewise/village.js, in map units);
+//   · utility poles 電柱 along every lane and village road, one at about every second plot boundary (30–40 m),
+//     concrete, one short crossarm; two wires sag from pole to pole (assets/parts/village-bits.js; no transformer and no
+//     service drops since B3: niigata-art-lab DESIGN.md, 「电线一两条，不要变压器」);
+//   · a front garden 前庭 in a corner of some hamlet yards: a stone lantern, stepping stones, a rock or two, a clipped
+//     pine, its snow ropes 雪吊り in winter (frontGardens below);
 //   · a concrete irrigation channel 用水路 along one side of the lanes, a small slab bridge at each plot's way in;
 //   · a U字溝 under concrete lids along the other edge of each lane, a grating in it now and then; 止まれ painted on the
 //     lane where it meets its road and the sign beside it; red and white snow poles along the village roads;
@@ -11,23 +13,30 @@
 //   · a convex mirror カーブミラー where a lane meets its road, a guardrail where a village road runs beside the paddies;
 //   · a jizo with its little roofed shrine at some lane mouths, a small graveyard at the end of some lanes, vinyl
 //     greenhouses on the farmland at a hamlet's edge, a bus stop on its road, a vending machine at a town house.
+// The poles, lanterns, rocks and pines have a plain form (outline and colour only) farther off, P.lod.
 // Close forms only: built square by square round where the camera looks and only while it is as near as the close-up
 // houses are (near-site.js NEAR.swap), faded in with them, nothing at all from afar. Instanced, a few draws a square.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, controls, SURF } from './scene.js';
+import { renderer,scene,controls,SURF } from './scene.js';
 import { heightAtXZ } from './relief.js';
 import { setFade } from './fade.js';
-import { NEAR_ENABLED, NEAR } from './near-site.js';
+import { stageTileObjectFade } from './tile-object-fade.js';
+import { NEAR } from './near-site.js';
 import { ruralWeight } from './near-scenes.js'; // (village ground: not in a town's middle)
 import { nameLayer } from './far-layers.js';
 import { smooth } from './scale-law.js';
+import { spotPropBlocked, spotSpanBlocked } from './spot-clearance.js';
 import { rngFor } from './random.js';
 import { luAt, LU } from './lu100.js';
 import { inField, PARCELS } from './fields.js';
 import { HOUSE_FOOTPRINTS } from './house-footprints.js';
 import { NEAR_MATERIALS, NEAR_TUFTS } from './near-models.js';
+import { seasonWeights } from './season-blend.js';
+import { pilotScale } from './mountain.js';
+import { LOOK } from './assets/core/look.js';
+import { utilityPole, stoneLantern, steppingStone, gardenRock, gardenPine, snowRopes, snowed } from './assets/parts/village-bits.js';
 
 const M = .0072; // one metre, in map units, at the close-up houses' size (piece-houses.js h.metre: about .006 … .0077 in the villages)
 export const VILLAGE_PROPS = Object.freeze({
@@ -35,7 +44,16 @@ export const VILLAGE_PROPS = Object.freeze({
   // the small things (signs, mirrors, machines, stones, weeds…) go sooner than the houses (NEAR.swap): the camera nearer
   // than the first, all there; further than the second, none (poles, wires, channels and gutters stay with the houses)
   small: [2, 2.8],
-  pole: { every: .2, span: .34, height: 11 * M },
+  // 電柱 every 30–40 m along a village street (DESIGN-PARTS.md 「六」: was every .2, 28 m), 10 m tall, one or two wires
+  pole: { every: .25, span: .4, height: 10 * M },
+  // the full forms nearer than the first camera distance, only their outline and colour (the plain forms of
+  // village-bits.js) beyond the second, changing places pixel by pixel between (fade.js FADE_INVERSE). At 1.3 a 10 m pole
+  // is some 60 px tall and 2 px wide; its crossarm's insulators and step bolts are under a pixel
+  lod: [.9, 1.3],
+  // a front garden 前庭 in the corner of a hamlet's yard: a lantern (one a plot at most), stepping stones, a rock or two,
+  // a clipped pine roped against the snow in winter. How often, by the house (估: japan-look/README.md 「4」 sees one
+  // in front of most Showa-era houses, ~67 % of its sample; a farmhouse has one more often than a newer home)
+  garden: { farm: .7, home: .45, town: .25 },
   channel: { half: .0035, wall: .0011, high: .0022 },
 });
 const P = VILLAGE_PROPS;
@@ -58,15 +76,19 @@ const slabBox = (w, h, d) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 
 const cyl = (rt, rb, h, n = 8) => new THREE.CylinderGeometry(rt, rb, h, n).translate(0, h / 2, 0);
 const CONCRETE = 0xa9a79f, STEEL = 0x6a6c6c, PORCELAIN = 0xe8e6df, DARK = 0x3c4042;
 const PIECES = {
-  // 電柱: concrete pole, crossarm with three insulators for the high-voltage lines, a lower arm, step bolts, address plate
-  pole: () => piece([[cyl(.13 * M, .19 * M, 11 * M), CONCRETE], [box(.08 * M, .08 * M, 1.8 * M, .01 * M), STEEL, 0, 9.5 * M],
-    ...[-.7, 0, .7].map(s => [cyl(.07 * M, .09 * M, .25 * M, 6), PORCELAIN, 0, 9.58 * M, s * M]), [box(.07 * M, .07 * M, 1 * M, .01 * M), STEEL, 0, 8.2 * M],
-    ...[-.35, .35].map(s => [cyl(.06 * M, .07 * M, .18 * M, 6), PORCELAIN, 0, 8.27 * M, s * M]), [box(.36 * M, .02 * M, .03 * M, .005 * M), 0x5c5f60, 0, 3 * M],
-    [box(.36 * M, .02 * M, .03 * M, .005 * M), 0x5c5f60, 0, 4 * M, 0, 0, Math.PI / 2], [box(.2 * M, .36 * M, .02 * M, .005 * M), 0x2f6fae, 0, 1.8 * M, .19 * M]]),
-  // the same with a pole transformer 柱上変圧器
-  transformer: () => piece([[cyl(.13 * M, .19 * M, 11 * M), CONCRETE], [box(.08 * M, .08 * M, 1.8 * M, .01 * M), STEEL, 0, 9.5 * M],
-    ...[-.7, 0, .7].map(s => [cyl(.07 * M, .09 * M, .25 * M, 6), PORCELAIN, 0, 9.58 * M, s * M]), [box(.07 * M, .07 * M, 1 * M, .01 * M), STEEL, 0, 8.2 * M],
-    [cyl(.27 * M, .27 * M, .85 * M, 10), 0x8d918f, .42 * M, 6.8 * M], [cyl(.24 * M, .24 * M, .06 * M, 10), 0x7c807e, .42 * M, 7.66 * M], [box(.12 * M, .5 * M, .1 * M, .01 * M), STEEL, .18 * M, 6.9 * M]]),
+  // 電柱 (village-bits.js): its full form and its outline
+  pole: () => metres(utilityPole(LOOK, true)),
+  poleMid: () => metres(utilityPole(LOOK, false)),
+  // the front garden's things (village-bits.js); a ':snow' form of each for winter (snowed)
+  lantern: () => metres(stoneLantern(LOOK, rngFor('garden-lantern'), true)),
+  lanternMid: () => metres(stoneLantern(LOOK, rngFor('garden-lantern'), false)),
+  stepstone: () => metres(steppingStone(LOOK, rngFor('garden-step'))),
+  rock: () => metres(gardenRock(LOOK, rngFor('garden-rock'), true)),
+  rockMid: () => metres(gardenRock(LOOK, rngFor('garden-rock'), false)),
+  pine: () => metres(gardenPine(LOOK, rngFor('garden-pine'), true).geo),
+  pineMid: () => metres(gardenPine(LOOK, rngFor('garden-pine'), false).geo),
+  ropes: () => { const f = gardenPine(LOOK, rngFor('garden-pine'), true); return metres(snowRopes(LOOK, f.height, f.reach, true)); },
+  ropesMid: () => { const f = gardenPine(LOOK, rngFor('garden-pine'), true); return metres(snowRopes(LOOK, f.height, f.reach, false)); },
   // カーブミラー: orange post, a round mirror tilted toward the road
   mirror: () => piece([[cyl(.05 * M, .05 * M, 3 * M, 6), 0xb87850], [cyl(.42 * M, .42 * M, .1 * M, 14), 0xb87850, 0, 3.05 * M, .06 * M, Math.PI / 2 - .12],
     [cyl(.36 * M, .36 * M, .05 * M, 14), 0xc9d7df, 0, 3.05 * M, .12 * M, Math.PI / 2 - .12]]),
@@ -115,8 +137,17 @@ const PIECES = {
   // guardrail: a white corrugated rail on posts, one .045 length (a span of the road walked below)
   rail: () => piece([[box(.06 * M, .38 * M, .045, .01 * M), 0xeeeeea, .04 * M, .55 * M], ...[-.0225 + .0075, 0, .0225 - .0075].map(z => [cyl(.07 * M, .07 * M, .95 * M, 6), 0xd9d9d4, 0, 0, z])]),
 };
-const LARGE = new Set(['pole', 'transformer', 'channel', 'slab', 'lids', 'grate', 'rail', 'greenhouse']);
-const GEOMETRY = {}; const geometryOf = k => GEOMETRY[k] ||= PIECES[k]();
+const LARGE = new Set(['pole', 'channel', 'slab', 'lids', 'grate', 'rail', 'greenhouse', 'pine', 'lantern', 'rock', 'stepstone', 'ropes']);
+// a part made in metres, as these pieces are (M a metre)
+function metres(g) { g.scale(M, M, M); g.computeBoundingSphere(); return g; }
+// which pieces have a plain form for the middle distance (the rest have none: under a pixel there, or flat)
+const MID = { pole: 'poleMid', lantern: 'lanternMid', rock: 'rockMid', pine: 'pineMid', ropes: 'ropesMid' };
+// which take snow on what faces up in winter (village-bits.js snowed)
+const SNOWS = new Set(['lantern', 'lanternMid', 'rock', 'rockMid', 'stepstone', 'pine', 'pineMid']);
+const GEOMETRY = {}; const geometryOf = (k, snow = false) => snow && SNOWS.has(k) ? GEOMETRY[k + ':snow'] ||= snowed(geometryOf(k), LOOK) : GEOMETRY[k] ||= PIECES[k]();
+// only in a season: the snow ropes in winter
+const SEASONAL = { ropes: 'winter' };
+let winterNow = false;
 const MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 });
 // the road's paint: the word worn by the tyres that cross it (after app/pilots/piecewise/road.js)
 let paintMaterial = null;
@@ -131,7 +162,7 @@ function roadPaint() {
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   return paintMaterial = new THREE.MeshStandardMaterial({ map, alphaTest: .3, roughness: .8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
 }
-const WIRE = new THREE.LineBasicMaterial({ color: 0x2a2d2f, transparent: true, opacity: 1, depthWrite: true });
+const WIRE = new THREE.LineBasicMaterial({ color: 0x2a2d2f, transparent: true, opacity: 1, depthWrite: false });
 
 // ---------- the loose things of a road: laid only when a square is shown ----------
 // Every lane, village road and farm track is noted by the square its piece lies in; what lies on it (stones, weeds,
@@ -169,14 +200,23 @@ function roadBits(key, list) {
 }
 
 // ---------- where they stand ----------
-const items = new Map(), wires = new Map(); // cell key → [{ kind, x, y, z, turn, sx, sy, sz }], → [x, y, z, x, y, z, …]
+const items = new Map(), wires = new Map(); // cell → props / wire bundles keyed by the two pole cells
 const counts = {};
 const cellKey = (x, z) => Math.floor(x / P.cell) + ',' + Math.floor(z / P.cell);
+// The poles and the front gardens stand in every village of the map (B3, 12-09: 「铺满全图」); the rest of the street
+// furniture only in the close-up scenes, as before (near-scenes.js: the shader's NEAR_SCENE, the squares' ruralWeight)
+const EVERYWHERE = new Set(['pole', 'lantern', 'rock', 'stepstone', 'pine', 'ropes']), everywhere = new Set();
 function put(kind, x, z, turn = 0, s = [1, 1, 1], y = ground(x, z)) {
-  const k = cellKey(x, z); (items.get(k) || items.set(k, []).get(k)).push({ kind, x, y, z, turn, s }); counts[kind] = (counts[kind] || 0) + 1;
+  if (!EVERYWHERE.has(kind)) return false; // retired street-only props are not laid on the map
+  if (spotPropBlocked(x,z,(kind==='pole'?.013:.030)*Math.max(s[0],s[2]),kind)) return false;
+  const k = cellKey(x, z); if (EVERYWHERE.has(kind)) everywhere.add(k); (items.get(k) || items.set(k, []).get(k)).push({ kind, x, y, z, turn, s }); counts[kind] = (counts[kind] || 0) + 1;
+  return true;
 }
-function wire(a, b, sag, n = 8) {
-  const k = cellKey((a[0] + b[0]) / 2, (a[2] + b[2]) / 2), list = wires.get(k) || wires.set(k, []).get(k);
+function wire(a, b, sag, ends, n = 8) {
+  if (spotSpanBlocked(a[0],a[2],b[0],b[2],'电线')) return;
+  const k=cellKey((a[0]+b[0])/2,(a[2]+b[2])/2), code=ends.join('|');
+  const bundles=wires.get(k)||wires.set(k,new Map()).get(k); everywhere.add(k);
+  const {list}=bundles.get(code)||bundles.set(code,{ends,list:[]}).get(code);
   for (let i = 0; i < n; i++) { const p = (t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
     list.push(...p(i / n), ...p((i + 1) / n)); }
   counts.wire = (counts.wire || 0) + 1;
@@ -216,7 +256,7 @@ const plotFree = (plots, x, z, pad = 0) => {
   return !near.some(p => plotHas(p, x, z, pad)) && !g.always.some(p => plotHas(p, x, z, pad)); };
 
 export function buildVillageProps(plan) {
-  if (!NEAR_ENABLED || !plan.plots.length) return 0;
+  if (!plan.plots.length) return 0;
   const byStreet = new Map(); plan.plots.forEach(p => { if (p.street) (byStreet.get(p.street) || byStreet.set(p.street, []).get(p.street)).push(p); });
   const lines = new Map(); plan.lanes.forEach(l => lines.set(l.id, { L: line(l.points), half: l.half, lane: l }));
   (plan.roads || []).forEach(r => lines.set('road:' + r.id, { L: line(r.points), half: r.halfWidth, road: r }));
@@ -237,24 +277,18 @@ export function buildVillageProps(plan) {
       // (on the street's very edge: the plots run up to it)
       const off = st.half - .0012, x = c.q.x - c.q.tz * side * off, z = c.q.z + c.q.tx * side * off;
       if (!plotFree(plan.plots, x, z)) continue;
-      const transformer = list.length % 3 === 1, turn = Math.atan2(c.q.tx, c.q.tz);
-      put(transformer ? 'transformer' : 'pole', x, z, turn); last = c.q.s;
+      const turn = Math.atan2(c.q.tx, c.q.tz); // (no transformer: DESIGN.md 裁决 12-03 「电线一两条，不要变压器」)
+      if (!put('pole', x, z, turn)) continue;
+      last = c.q.s;
       list.push({ x, z, y: ground(x, z), turn, s: c.q.s });
     }
     poles.set(street, list);
-    // the wires from pole to pole: three high-voltage, two low-voltage, a telephone cable
+    // the wires from pole to pole: two, sagging about 1.5 % of the span (DESIGN-PARTS.md 「六」: one or two, 1–2 %),
+    // from the crossarm's two insulators; no service drops (not a sky full of wires)
     for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i]; if (b.s - a.s > P.pole.span) continue;
-      const ca = Math.cos(a.turn), sa = Math.sin(a.turn), cb = Math.cos(b.turn), sb = Math.sin(b.turn);
-      for (const [h, o, sag] of [[9.75, -.7, .4], [9.75, 0, .4], [9.75, .7, .4], [8.35, -.35, .5], [8.35, .35, .5], [6.2, .2, .7]]) // (crossarm across the street: local x)
-        wire([a.x + o * M * ca, a.y + h * M, a.z - o * M * sa], [b.x + o * M * cb, b.y + h * M, b.z - o * M * sb], sag * M * 1.6, 8);
-    }
-    // a service drop to each house from the nearest pole, under its eave
-    for (const p of plots) for (const h of p.houses || []) {
-      if (h.role !== 'main' || !list.length) continue;
-      let best = null; for (const q of list) { const d = Math.hypot(q.x - h.x, q.z - h.z); if (!best || d < best.d) best = { d, q }; }
-      if (best.d > .2) continue;
-      const f = HOUSE_FOOTPRINTS[h.type], k = h.s || 1, fx = h.x + Math.sin(h.a) * f.halfDepth * k * .85 + Math.cos(h.a) * f.halfWidth * k * .6, fz = h.z + Math.cos(h.a) * f.halfDepth * k * .85 - Math.sin(h.a) * f.halfWidth * k * .6;
-      wire([best.q.x, best.q.y + 8.2 * M, best.q.z], [fx, SURF + (h.y ?? 0) + f.height * k * (h.sy || 1) * .55, fz], .6 * M, 6);
+      const ca = Math.cos(a.turn), sa = Math.sin(a.turn), cb = Math.cos(b.turn), sb = Math.sin(b.turn), span = Math.hypot(b.x - a.x, b.z - a.z);
+      const ends=[cellKey(a.x,a.z),cellKey(b.x,b.z)];
+      for (const o of [-.6, .6]) wire([a.x + o * M * ca, a.y + 9.54 * M, a.z - o * M * sa], [b.x + o * M * cb, b.y + 9.54 * M, b.z - o * M * sb], span * .015, ends, 10);
     }
   }
   // the channel along one side of each lane, and a slab at each plot's way in over it; a mirror at the lane's mouth;
@@ -328,7 +362,7 @@ export function buildVillageProps(plan) {
     if (!near.has(Math.floor(p.x / .4) + ',' + Math.floor(p.z / .4))) continue;
     const [a, b] = p.turn ? [p.q[0], p.q[1]] : [p.q[0], p.q[3]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue;
     const tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, cx = p.x - a[0], cz = p.z - a[1], inward = Math.sign(-tz * cx + tx * cz) || 1;
-    for (let s0 = .015; s0 < l - .015; s0 += .02) { const x = a[0] + tx * s0 + -tz * inward * .004, z = a[1] + tz * s0 + tx * inward * .004; put('channel', x, z, Math.atan2(tx, tz), [.8, 1, .0205], ground(x, z) + .0045); }
+    for (let s0 = .015; s0 < l - .015; s0 += .02) { const x = a[0] + tx * s0 + -tz * inward * .004, z = a[1] + tz * s0 + tx * inward * .004; put('channel', x, z, Math.atan2(tx, tz), [.8, 1, .0205], p.top ? p.top(x, z) - .0009 : ground(x, z) + .0045); } // (b5: sunk .0009 into the track's top, fields.js PARCELS top)
   }
   // a vending machine or two to a village: at the street front of a town house, a shop's on a through road first,
   // none within .5 (some 70 m) of another; its back against the house front, facing the street
@@ -345,8 +379,35 @@ export function buildVillageProps(plan) {
     if (plan.houses.some(o => o !== h && Math.hypot(o.x - x, o.z - z) < .12 && (() => { const g = HOUSE_FOOTPRINTS[o.type], s = o.s || 1, ux = x - o.x, uz = z - o.z;
       return !!g && Math.abs(ux * Math.cos(o.a) - uz * Math.sin(o.a)) < g.halfWidth * s + .004 && Math.abs(ux * Math.sin(o.a) + uz * Math.cos(o.a)) < g.halfDepth * s + .004; })())) continue;
     vend.push([x, z]); put('vending', x, z, h.a); }
+  frontGardens(plan);
   console.info('village props:', JSON.stringify(counts));
   return Object.values(counts).reduce((a, b) => a + b, 0);
+}
+// A front garden 前庭 in one front corner of a hamlet's yard, beside the yard tree the plot already has there
+// (house-models.js: the plot of each house type, in its own frame, map units at scale 1, 1 m = .01), so the big gravel
+// yard in front of the door stays empty (DESIGN.md 「二」: 大块空院). One lantern at most (DESIGN.md 裁决 12-03 第 2
+// 条), a clipped pine, a rock or two, stepping stones from the street side toward the door. On the plot's top.
+const PLOT_TOP = .009; // (house-models.js: a plot's top, top + LIFT, above its house's base)
+const GARDEN = {
+  farm: { pine: [.06, .063], lantern: [.073, .047], rocks: [[.05, .052], [.083, .064]], steps: [[.041, .066], [.023, .043]] },
+  home: { pine: [-.063, .063], lantern: [-.04, .059], rocks: [[-.06, .036]], steps: [[-.03, .068], [-.019, .036]] },
+  town: { lantern: [.033, .06], rocks: [[.062, .036]], steps: [[.017, .066], [.017, .037]] },
+};
+function frontGardens(plan) {
+  for (const p of plan.plots) {
+    const h = (p.houses || []).find(o => o.role === 'main'), g = h && GARDEN[h.type];
+    if (!g || p.fabric === 'town' || p.yard === 'back') continue;
+    const r = rngFor('front-garden', h.x.toFixed(4), h.z.toFixed(4)); if (r() > (P.garden[h.type] ?? 0)) continue;
+    const k = (h.s || 1) * pilotScale(h.x, h.z, 'house'), sc = .01 * k / M, y = SURF + (h.y ?? 0) + PLOT_TOP * k * (h.sy || 1);
+    const c = Math.cos(h.a ?? 0), n = Math.sin(h.a ?? 0), at = (u, v) => [h.x + (u * c + v * n) * k, h.z + (v * c - u * n) * k];
+    const lay = (kind, [u, v], turn = r() * 6.3, s = 1) => { const [x, z] = at(u + (r() - .5) * .004, v + (r() - .5) * .004); put(kind, x, z, turn, [sc * s, sc * s, sc * s], y); };
+    if (g.pine) { const [x, z] = at(...g.pine), turn = r() * 6.3; put('pine', x, z, turn, [sc, sc, sc], y); put('ropes', x, z, turn, [sc, sc, sc], y); } // (ropes: winter only, SEASONAL)
+    lay('lantern', g.lantern, (h.a ?? 0) + (r() - .5) * .6);
+    for (const q of g.rocks) if (r() < .75) lay('rock', q, r() * 6.3, .8 + .5 * r());
+    const [[u0, v0], [u1, v1]] = g.steps, steps = 4 + Math.floor(r() * 3), wob = (r() - .5) * .012;
+    for (let i = 0; i < steps; i++) { const t = i / (steps - 1); lay('stepstone', [u0 + (u1 - u0) * t + wob * Math.sin(t * Math.PI), v0 + (v1 - v0) * t]); }
+    counts.garden = (counts.garden || 0) + 1;
+  }
 }
 function pointAt(L, s) { for (let i = 1; i < L.length; i++) if (L[i].s >= s) { const a = L[i - 1], b = L[i], t = (s - a.s) / (b.s - a.s || 1); return [a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]; } return [L.at(-1).x, L.at(-1).z]; }
 const freeGround = (plan, x, z, pad) => !inField(x, z) && plotFree(plan.plots, x, z, pad) && luAt(x, z) !== LU.WATER && luAt(x, z) !== LU.FOREST;
@@ -369,18 +430,27 @@ function greenhouses(plan, x, z, turn, r) {
 // ---------- shown square by square round the view, close up ----------
 const shown = new Map();
 function build(key) {
-  const meshes = [], groups = new Map(), bits = segs.has(key) ? roadBits(key, segs.get(key)) : null;
-  for (const it of items.get(key) || []) (groups.get(it.kind) || groups.set(it.kind, []).get(it.kind)).push(it);
-  if (bits) for (const kind of ['pebble', 'nozzle', 'manhole']) if (bits[kind].length) groups.set(kind, bits[kind]);
+  const [ci, cj] = key.split(',').map(Number), inScene = ruralWeight((ci + .5) * P.cell, (cj + .5) * P.cell, P.cell * .72) > 0;
+  const meshes = [], groups = new Map(), bits = inScene && segs.has(key) ? roadBits(key, segs.get(key)) : null;
+  for (const it of items.get(key) || []) if (inScene || EVERYWHERE.has(it.kind)) (groups.get(it.kind) || groups.set(it.kind, []).get(it.kind)).push(it);
+  if (bits) for (const kind of ['pebble', 'nozzle', 'manhole']) {
+    const list=bits[kind].filter(o=>!spotPropBlocked(o.x,o.z,.008)); if(list.length)groups.set(kind,list);
+  }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (const [kind, list] of groups) {
-    const im = new THREE.InstancedMesh(geometryOf(kind), kind === 'stopmark' ? roadPaint() : MATERIAL, list.length);
+  for (const [kind, list] of groups) for (const form of MID[kind] ? [kind, MID[kind]] : [kind]) {
+    if (SEASONAL[kind] === 'winter' && !winterNow) continue;
+    const im = new THREE.InstancedMesh(geometryOf(form, winterNow), kind === 'stopmark' ? roadPaint() : MATERIAL, list.length);
+    // (a piece with a plain form: the full one nearer, the plain one farther, never both on one pixel)
+    if (MID[kind]) { im.userData.lod = form === kind ? 'full' : 'plain'; if (form !== kind) im.userData.fadeInverse = true; }
+    else if (kind === 'stepstone') im.userData.lod = 'full'; // (flat: nothing of it to keep farther off)
     list.forEach((it, i) => im.setMatrixAt(i, m.compose(p.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.turn), sc.set(...it.s))));
     if (kind === 'pebble') { const c = new THREE.Color(); list.forEach((it, i) => im.setColorAt(i, c.copy(it.c).multiplyScalar(it.tone))); im.instanceColor.needsUpdate = true; }
-    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.name = 'village-' + kind; im.userData.small = !LARGE.has(kind);
-    im.castShadow = !['channel', 'slab', 'lids', 'grate', 'stopmark', 'pebble', 'nozzle', 'manhole'].includes(kind); if (kind === 'stopmark') im.renderOrder = 2.08; im.receiveShadow = true; im.userData.shrink = false; im.userData.tier = 'always'; im.userData.nearScene = true;
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.name = 'village-' + form; im.userData.small = !LARGE.has(kind);
+    im.castShadow = !['channel', 'slab', 'lids', 'grate', 'stopmark', 'pebble', 'nozzle', 'manhole', 'stepstone', 'ropesMid'].includes(form); if (kind === 'stopmark') im.renderOrder = 2.08; im.receiveShadow = true; im.userData.shrink = false; im.userData.tier = 'always'; im.userData.nearScene = !EVERYWHERE.has(kind);
+    if(im.userData.lod==='plain')stageTileObjectFade(im,renderer,'village');
     scene.add(im); nameLayer(im, 'houses'); setFade(im, 0); meshes.push(im);
   }
+  if (bits) bits.tuft=bits.tuft.filter(o=>!spotPropBlocked(o.x,o.z,.008));
   if (bits?.tuft.length) { // the weeds, of the close-up ground's own grass (near-models.js: its season, its wind)
     const list = bits.tuft, src = NEAR_TUFTS.verge, g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
     const delay = new Float32Array(list.length), im = new THREE.InstancedMesh(g, NEAR_MATERIALS.grass, list.length), c = new THREE.Color();
@@ -388,29 +458,46 @@ function build(key) {
     g.setAttribute('aDelay', new THREE.InstancedBufferAttribute(delay, 1)); im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
     im.userData.shrink = false; im.userData.tier = 'always'; im.userData.nearScene = true; im.userData.ownGeometry = true; im.userData.small = true; im.castShadow = false; im.receiveShadow = true; im.name = 'village-weeds';
     scene.add(im); nameLayer(im, 'houses'); setFade(im, 0); meshes.push(im); }
-  const w = wires.get(key); let lines = null;
-  if (w?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); g.computeBoundingSphere();
-    lines = new THREE.LineSegments(g, WIRE.clone()); lines.name = 'village-wires'; lines.userData.tier = 'always'; scene.add(lines); nameLayer(lines, 'houses'); }
+  const lines=[];
+  for (const {ends,list} of wires.get(key)?.values() || []) {
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(list,3)); g.computeBoundingSphere();
+    const mesh=new THREE.LineSegments(g,WIRE.clone()); mesh.name='village-wires'; mesh.userData.tier='always'; mesh.visible=false;
+    scene.add(mesh); nameLayer(mesh,'houses'); lines.push({ends,mesh});
+  }
   const [i, j] = key.split(',').map(Number);
   return { meshes, lines, x: (i + .5) * P.cell, z: (j + .5) * P.cell, k: -1, ks: -1 };
 }
-function drop(cell) { for (const o of [...cell.meshes, cell.lines].filter(Boolean)) { o.removeFromParent(); if (o.isLineSegments) { o.geometry.dispose(); o.material.dispose(); } else { if (o.userData.ownGeometry) o.geometry.dispose(); o.dispose(); } } }
+function drop(cell) { for (const o of [...cell.meshes, ...cell.lines.map(o=>o.mesh)]) { o.removeFromParent(); if (o.isLineSegments) { o.geometry.dispose(); o.material.dispose(); } else { if (o.userData.ownGeometry) o.geometry.dispose(); o.dispose(); } } }
 export function updateVillageProps(dist) {
-  if (!NEAR_ENABLED || (!items.size && !wires.size && !segs.size)) return;
+  if (!items.size && !wires.size && !segs.size) return;
+  // the season's things (the snow ropes, snow on the stones) are laid when a square is built: at the turn to or from
+  // winter every square is built again, one a frame
+  const winter = seasonWeights[3] > .5;
+  if (winter !== winterNow) { winterNow = winter; for (const [key, cell] of shown) { drop(cell); shown.delete(key); } }
+  const full = 1 - smooth(dist, P.lod[0], P.lod[1]);
   const close = 1 - smooth(dist, NEAR.swap[0], NEAR.swap[1]), small = 1 - smooth(dist, P.small[0], P.small[1]), tx = controls.target.x, tz = controls.target.z;
   if (close > 0) { // one square a frame, the nearest first
     let best = null;
     for (let i = Math.floor((tx - P.reach) / P.cell); i <= Math.floor((tx + P.reach) / P.cell); i++) for (let j = Math.floor((tz - P.reach) / P.cell); j <= Math.floor((tz + P.reach) / P.cell); j++) {
       const key = i + ',' + j; if (shown.has(key) || (!items.has(key) && !wires.has(key) && !segs.has(key))) continue;
-      const d = Math.hypot((i + .5) * P.cell - tx, (j + .5) * P.cell - tz); if (d < P.reach + P.cell * .5 && (!best || d < best.d) && ruralWeight((i + .5) * P.cell, (j + .5) * P.cell, P.cell * .72)) best = { d, key };
+      const d = Math.hypot((i + .5) * P.cell - tx, (j + .5) * P.cell - tz); if (d < P.reach + P.cell * .5 && (!best || d < best.d) && (everywhere.has(key) || ruralWeight((i + .5) * P.cell, (j + .5) * P.cell, P.cell * .72))) best = { d, key };
     }
     if (best) shown.set(best.key, build(best.key));
   }
+  const ringAt=c=>c ? 1-smooth(Math.hypot(c.x-tx,c.z-tz),P.reach-P.edge,P.reach+P.cell*.5) : 0;
   for (const [key, cell] of shown) {
     const d = Math.hypot(cell.x - tx, cell.z - tz);
     if (d > P.reach + P.cell * 2 || (close <= 0 && d > P.reach + P.cell)) { drop(cell); shown.delete(key); continue; }
-    const ring = 1 - smooth(d, P.reach - P.edge, P.reach + P.cell * .5), k = close * ring, ks = Math.min(k, small * ring);
-    if (k !== cell.k || ks !== cell.ks) { cell.k = k; cell.ks = ks; cell.meshes.forEach(m => setFade(m, m.userData.small ? ks : k)); if (cell.lines) { const w = k * (cell.scene ??= ruralWeight(cell.x, cell.z)); cell.lines.visible = w > .02; cell.lines.material.opacity = Math.min(1, w * 1.2); } }
+    const ring = ringAt(cell), k = close * ring, ks = Math.min(k, small * ring);
+    if (k !== cell.k || ks !== cell.ks || full !== cell.full) { cell.k = k; cell.ks = ks; cell.full = full;
+      cell.meshes.forEach(m => { const v = m.userData.small ? ks : k; setFade(m, m.userData.lod === 'full' ? v * full : m.userData.lod === 'plain' ? v * (1 - full) : v); }); }
+    // A conductor keeps the same lifetime as its two poles, through both shapes. Fade the complete span, not pixels
+    // or segments. Its midpoint tile may be nearer than either pole, so it is not the owner of the fade.
+    for (const {ends,mesh} of cell.lines) {
+      const w=close*Math.min(...ends.map(k=>ringAt(shown.get(k)))); mesh.visible=w>0; mesh.material.opacity=w;
+    }
   }
 }
 export const villagePropsReport = () => ({ counts: { ...counts }, squares: shown.size });
+// what is laid within r of (x, z), whether shown or not (for review tools: tools and probes only)
+export const villagePropsNear = (x, z, r) => { const out = []; for (const list of items.values()) for (const it of list) if (Math.hypot(it.x - x, it.z - z) < r) out.push({ kind: it.kind, x: +it.x.toFixed(4), z: +it.z.toFixed(4), y: +it.y.toFixed(4) }); return out; };

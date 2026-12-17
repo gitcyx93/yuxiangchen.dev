@@ -46,24 +46,24 @@ function stoneBlock(S, r, C, cx, cz, a, b, h, setback, y = 0, size = 1) {
 }
 
 // A storey and its roof. `next` is the storey above (its walls are where this roof meets), or null at the top.
-function storey(S, P, r, C, s, next, y0, last) {
+function storey(S, P, r, C, s, next, y0, last, color = null) {
   const yEave = y0 + s.h - .2, wallTop = yEave - .55;
   plasterStorey(P, r, C, s.a, s.b, y0, wallTop + .1, { every: s.every, win: [s.h * .32, s.h * .32 + 1.05] });
   if (!last) {
     const run = s.b + s.o - next.b, rise = run * .46;
-    const roof = tileRoof(S, P, r, C, { a: s.a, b: s.b, o: s.o, y: yEave, a2: next.a, b2: next.b, rise, wall: [s.a, s.b] });
+    const roof = tileRoof(S, P, r, C, { a: s.a, b: s.b, o: s.o, y: yEave, a2: next.a, b2: next.b, rise, wall: [s.a, s.b], color });
     if (s.gables) for (const side of [0, 2]) {
       const span = s.gables === 1 ? [0] : [-s.a * .45, s.a * .45];
-      for (const u of span) gable(S, P, r, C, roof.surf, side, u, s.gables === 1 ? 2.6 : 1.9, s.gables === 1 ? 2.6 : 2.0);
+      for (const u of span) gable(S, P, r, C, roof.surf, side, u, s.gables === 1 ? 2.6 : 1.9, s.gables === 1 ? 2.6 : 2.0, { color });
     }
-    if (s.gables === 2) for (const side of [1, 3]) gable(S, P, r, C, roof.surf, side, 0, 2.2, 2.2);
+    if (s.gables === 2) for (const side of [1, 3]) gable(S, P, r, C, roof.surf, side, 0, 2.2, 2.2, { color });
     return yEave + rise * .62; // the next floor stands a little below where this roof meets its wall
   }
   // the top: a hip-and-gable roof (入母屋). A hipped skirt up to an inner rectangle, a gable roof over that.
   const skirt = (s.b + s.o) * .5, rise1 = skirt * .55, a2 = s.a * .82, b2 = s.b * .52;
-  tileRoof(S, P, r, C, { a: s.a, b: s.b, o: s.o, y: yEave, a2, b2, rise: rise1, wall: [s.a, s.b], lift: .9 });
+  tileRoof(S, P, r, C, { a: s.a, b: s.b, o: s.o, y: yEave, a2, b2, rise: rise1, wall: [s.a, s.b], lift: .9, color });
   const y1 = yEave + rise1, ridgeRise = b2 * .95;
-  const top = tileRoof(S, P, r, C, { a: a2 - .6, b: b2 - .1, o: .6, y: y1 - .1, a2: a2 - .3, b2: 0, rise: ridgeRise + .1, lift: .25, thick: .25, ridge: true });
+  const top = tileRoof(S, P, r, C, { a: a2 - .6, b: b2 - .1, o: .6, y: y1 - .1, a2: a2 - .3, b2: 0, rise: ridgeRise + .1, lift: .25, thick: .25, ridge: true, color });
   // the gable ends: white plaster triangles at ±x, a dark ornament under the apex
   for (const e of [-1, 1]) { const x = e * (a2 - .6), tri = [new THREE.Vector3(x, y1, -b2 + .2), new THREE.Vector3(x, y1, b2 - .2), new THREE.Vector3(x, top.top - .1, 0)], n = new THREE.Vector3(e, 0, 0);
     for (const p of e > 0 ? [tri[0], tri[2], tri[1]] : tri) S.put(p, n, tone(C.plasterWhite, .95));
@@ -72,43 +72,72 @@ function storey(S, P, r, C, s, next, y0, last) {
   return top.top;
 }
 
+// storeys: 5 is Aizu's keep as above. Fewer keeps the upper storeys (3: the top three, a first storey of about
+// 16 × 14 m) on a base lower in proportion: the small concrete keeps built as museums in the Shōwa years (長岡の
+// 悠久山・郷土史料館 is one: three roofs, white walls, grey tile). tile: 0 Aizu's red, 1 the ordinary grey (いぶし瓦), 2 vermilion
+// lacquer (宝徳山稲荷大社: the shrine's great hall rising in tiers like a keep, white walls under vermilion roofs).
 defineAsset({
-  name: 'tenshu', label: '天守（鹤之城）',
-  params: { scale: { label: '比例', min: .5, max: 1.2, step: .05, value: 1 } },
+  name: 'tenshu', label: '天守（鹤之城；层数和瓦色可改）',
+  params: { scale: { label: '比例', min: .5, max: 1.2, step: .05, value: 1 },
+    storeys: { label: '层数（5 是鹤之城）', min: 3, max: 5, step: 1, value: 5 },
+    tile: { label: '瓦色（0 红瓦，1 灰瓦，2 朱漆：城一样的神社殿）', min: 0, max: 2, step: 1, value: 0 } },
   budget: { triangles: 260000 },
-  build({ scale }, ctx) {
-    const r = rng(ctx.seed), C = ctx.look.albedo, P = new Pieces(), S = new Soft(), K = KEEP, s0 = K.storeys[0];
+  build({ scale, storeys = 5, tile = 0 }, ctx) {
+    const r = rng(ctx.seed), C = ctx.look.albedo, P = new Pieces(), S = new Soft(), K = KEEP;
+    const n = Math.round(storeys), list = K.storeys.slice(K.storeys.length - n), s0 = list[0], color = [null, C.tile, C.lacquer][Math.round(tile)];
     // the stone base: its top carries the first storey with a narrow walk round it
-    const ba = s0.a + K.base.setback + .5, bb = s0.b + K.base.setback + .5;
-    stoneBlock(S, r, C, 0, 0, ba, bb, K.base.h, K.base.setback);
-    let y = K.base.h;
-    for (let i = 0; i < K.storeys.length; i++) y = storey(S, P, r, C, K.storeys[i], K.storeys[i + 1], y, i === K.storeys.length - 1);
+    const k = n / K.storeys.length, baseH = K.base.h * k, setback = K.base.setback * k;
+    const ba = s0.a + setback + .5, bb = s0.b + setback + .5;
+    stoneBlock(S, r, C, 0, 0, ba, bb, baseH, setback);
+    let y = baseH;
+    for (let i = 0; i < n; i++) y = storey(S, P, r, C, list[i], list[i + 1], y, i === n - 1, color);
     const g = finish(ctx, P, S); g.scale.multiplyScalar(scale); g.userData.top = y * scale; g.userData.base = [ba, bb]; return g;
   },
 });
 
-// A turret or a long turret (櫓, 長屋) of the castle: one or two storeys of plaster under red tile, on a stone footing
+// A turret or a long turret (櫓, 長屋) of the castle: one to three storeys of plaster under tile, on a stone footing
 // `footing` high. The joined turrets of Aizu's keep (続櫓, 南走長屋) are one storey; the Hoshii turret (干飯櫓) two
 // (5 × 4 ken below, 4 × 3 above; Aizu-Wakamatsu city). gate: an opening through the footing (the Kurogane gate, 鉄門).
+// Three storeys is the turret that stood for a keep (御三階櫓: 新発田城, 高田城の三重櫓): each storey steps in by the
+// same amount on every side, dolphins on the ridge. tile: 0 Aizu's red, 1 the ordinary grey. tee: the top ridge is a T
+// (丁字形), a second ridge running out to the front with a third dolphin on it, as on Shibata's turret alone.
+// [est: the three-storey storeys' heights and how far they step in]
 defineAsset({
-  name: 'yagura', label: '橹 / 长屋',
+  name: 'yagura', label: '橹 / 长屋（一到三层）',
   params: { length: { label: '长（米）', min: 6, max: 40, step: .5, value: 33 }, width: { label: '宽（米）', min: 4, max: 14, step: .1, value: 5.6 },
-    storeys: { label: '层数', min: 1, max: 2, step: 1, value: 1 }, footing: { label: '石垣高（米）', min: 0, max: 6, step: .1, value: 1.6 }, gate: { label: '城门', min: 0, max: 1, step: 1, value: 0 } },
+    storeys: { label: '层数', min: 1, max: 3, step: 1, value: 1 }, footing: { label: '石垣高（米）', min: 0, max: 6, step: .1, value: 1.6 }, gate: { label: '城门', min: 0, max: 1, step: 1, value: 0 },
+    tile: { label: '瓦色（0 红瓦，1 灰瓦）', min: 0, max: 1, step: 1, value: 0 }, tee: { label: '丁字脊三鯱（只对三层）', min: 0, max: 1, step: 1, value: 0 } },
   budget: { triangles: 90000 },
-  build({ length, width, storeys, footing, gate }, ctx) {
-    const r = rng(ctx.seed), C = ctx.look.albedo, P = new Pieces(), S = new Soft(), hl = length / 2, hw = width / 2;
+  build({ length, width, storeys, footing, gate, tile = 0, tee = 0 }, ctx) {
+    // (three storeys: a turret, not a long house; no longer than 16 m)
+    const r = rng(ctx.seed), C = ctx.look.albedo, P = new Pieces(), S = new Soft(), hl = storeys > 2 ? Math.min(length / 2, 8) : length / 2, hw = width / 2, color = Math.round(tile) ? C.tile : null;
     if (footing > .2) stoneBlock(S, r, C, 0, 0, hl + .6, hw + .6, footing, Math.min(.8, footing * .2), 0, .8);
     if (gate) { const gw = Math.min(5, length * .35); P.box(new THREE.Matrix4().setPosition(0, footing / 2 + .3, 0), gw, footing + .2, width + 1.4, C.dark);
       for (const e of [-1, 1]) { P.box(new THREE.Matrix4().setPosition(e * gw * .3, footing * .45 + .3, -hw - .75), gw * .56, footing * .9, .25, tone(C.slate, 1.4));
         for (let k = 0; k < 6; k++) P.box(new THREE.Matrix4().setPosition(e * gw * .3, .7 + k * footing * .15, -hw - .9), gw * .56, .06, .06, tone(C.slate, 2.2)); } } // iron-clad gate leaves
     const y0 = footing, h1 = storeys > 1 ? 4.2 : 3.6;
+    if (storeys > 2) {
+      const step = Math.min(hl, hw) * .2, extra = [];
+      let a = hl, b = hw, y = y0;
+      for (let i = 0; i < 3; i++) { const h = [4.2, 3.6, 3.4][i];
+        plasterStorey(P, r, C, a, b, y, y + h - .5, { every: i ? 1 : 2, win: [h * .3, h * .3 + 1] });
+        if (i < 2) { tileRoof(S, P, r, C, { a, b, o: 1.4, y: y + h - .1, a2: a - step, b2: b - step, rise: 1.4, wall: [a, b], color }); a -= step; b -= step; y += h + .85; }
+        else { const rise = (b + 1.3) * .62, a2 = Math.max(.5, a - b * .5), top = tileRoof(S, P, r, C, { a, b, o: 1.3, y: y + h - .1, a2, b2: 0, rise, wall: [a, b], ridge: true, color }).top;
+          for (const e of [-1, 1]) shachi(S, C, e * (a2 - .2), top + .3, 0, 1.0, e);
+          if (tee) { // the second ridge, to the front: a small ridged roof built along x and turned a quarter
+            const P2 = new Pieces(), S2 = new Soft(), run = b + 1.3, half = Math.min(a * .55, 2.6), rise2 = rise - .25;
+            tileRoof(S2, P2, r, C, { a: run / 2, b: half, o: .3, y: 0, a2: run / 2 - .2, b2: 0, rise: rise2, lift: .15, thick: .25, ridge: true, color });
+            shachi(S2, C, run / 2 - .3, rise2 + .3, 0, 1.0, 1);
+            const g2 = finish({ ...ctx, unit: 1 }, P2, S2); g2.rotation.y = Math.PI / 2; g2.position.set(0, y + h - .1 + (rise - rise2), -run / 2); extra.push(g2); } } }
+      const g = finish(ctx, P, S); extra.forEach(e => g.add(e)); return g;
+    }
     plasterStorey(P, r, C, hl, hw, y0, y0 + h1 - .5, { every: 2, win: [1.3, 2.3] });
     if (storeys > 1) {
       const a2 = hl * .8, b2 = hw * .75;
-      tileRoof(S, P, r, C, { a: hl, b: hw, o: 1.5, y: y0 + h1 - .1, a2, b2, rise: 1.5, wall: [hl, hw] });
+      tileRoof(S, P, r, C, { a: hl, b: hw, o: 1.5, y: y0 + h1 - .1, a2, b2, rise: 1.5, wall: [hl, hw], color });
       const y2 = y0 + h1 + .9; plasterStorey(P, r, C, a2, b2, y2, y2 + 3.2, { every: 2, win: [.9, 1.9] });
-      tileRoof(S, P, r, C, { a: a2, b: b2, o: 1.4, y: y2 + 3.6, a2: Math.max(.5, a2 - b2 * .6), b2: 0, rise: (b2 + 1.4) * .62, wall: [a2, b2], ridge: true });
-    } else tileRoof(S, P, r, C, { a: hl, b: hw, o: 1.1, y: y0 + h1, a2: Math.max(.5, hl - hw * .4), b2: 0, rise: (hw + 1.1) * .6, wall: [hl, hw], lift: .4, ridge: true });
+      tileRoof(S, P, r, C, { a: a2, b: b2, o: 1.4, y: y2 + 3.6, a2: Math.max(.5, a2 - b2 * .6), b2: 0, rise: (b2 + 1.4) * .62, wall: [a2, b2], ridge: true, color });
+    } else tileRoof(S, P, r, C, { a: hl, b: hw, o: 1.1, y: y0 + h1, a2: Math.max(.5, hl - hw * .4), b2: 0, rise: (hw + 1.1) * .6, wall: [hl, hw], lift: .4, ridge: true, color });
     return finish(ctx, P, S);
   },
 });

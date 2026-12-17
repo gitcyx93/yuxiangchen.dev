@@ -18,6 +18,7 @@ export function paddyPigment(mesh, kinds) {
   mesh.geometry.setAttribute('aPlanted',new THREE.Uint8BufferAttribute(kinds.map(k=>k===0?1:0),1));
   mesh.material.onBeforeCompile=s=>{
     s.uniforms.uCropMark=amount;
+    s.hoshitogeNodes?.paddyPigment(s, pitch);
     s.vertexShader='attribute float aPlanted; varying vec3 vCrop;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vCrop=vec3(position.xz,aPlanted);');
     s.fragmentShader='varying vec3 vCrop; uniform float uCropMark;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -176,7 +177,10 @@ export async function buildFlora({ cells, siteAt, ground, houses, yard, hash, se
     }
     // The old layout sometimes rejects every broadleaf on the compacted yard. Plant two just outside it.
     const border=orchard.length>=2?orchard:[...orchard,{x:yard.x-16,z:yard.z+5,h:5.3},{x:yard.x-9,z:yard.z-12,h:4.6}];
-    for(const [i,p] of border.entries()) put(wood,i%2?'ume':'tree-round',i%2?{}:{species:1,height:p.h},141+i,p.x,p.z);
+    // The persimmons are tree-round's, planted as a grove (flora/tree-grove.js) so a far one keeps its sprays (b5-scenetrees)
+    const kaki=border.filter((p,i)=>!(i%2)).map(p=>({x:p.x,z:p.z,y:ground(p.x,p.z),h:p.h,kind:'kaki'}));
+    if(kaki.length) wood.add(asset('tree-grove',{stems:kaki,variants:2},141));
+    for(const [i,p] of border.entries()) if(i%2) put(wood,'ume',{},141+i,p.x,p.z);
   }
   growWood();
   const eye=new THREE.Vector3();

@@ -17,15 +17,12 @@
 //   made up: every size and place inside the lot (the garden is shallower than it is: the map's shore lies close north
 //   of it), the neighbours, どっぺり坂's place
 //   (it is drawn at the district's west edge, nearer than it is), all the street furniture
-import { SWITCH_ON } from './near-scenes.js';
 import * as THREE from 'three';
 import { rng, vary, mix, wallFrame, slopeFrame, V, TILE, STONES } from './piece-kit.js';
 import { buildHouse, layRoof, layRidge, PAL, G } from './piece-build.js';
 
-// ?saito=off: the place stays the map's model at every distance (saito-scene.js)
-// (11-18: the villa is now a scene the picture changes over to, scene-switch.js; the scene built into the map is kept
-// and comes back with ?scenes=inplace. Off, the place is the map's own model at every distance.)
-export const SAITO_ON = !SWITCH_ON && new URLSearchParams(globalThis.location?.search || '').get('saito') !== 'off';
+// The model data is shared with the ordinary POI. The historic in-place scene is not mounted.
+export const SAITO_ON = false;
 const K = 40, KX = K * Math.cos(37.6 * Math.PI / 180); // (scene.js P: kept here so this file stays free of the scene)
 const LONLAT = [139.04027, 37.92592];
 const SPOT = [(LONLAT[0] - 138.75) * KX, -(LONLAT[1] - 37.62) * K];

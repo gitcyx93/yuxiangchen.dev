@@ -1,3 +1,4 @@
+import { cozyNodes, cozyWaterNodes } from '../near-nature-nodes.js';
 // 和风小城（?review=cozy&village=wafu）：把独立的"和风小城"微景观整座搬进地图。
 // 造景代码基本原样：瓦顶町家、神社鸟居、三重塔、朱红拱桥、小河和池塘、水田、竹林、松和樱、向日葵、薰衣草、
 // 鹿、行人、鸭、鸟、炊烟、四季飘落物、萤火虫。改掉的只有和地图相接的部分：
@@ -5,6 +6,7 @@
 //   · 季节：四季权重来自地图（season-blend.js），颜色在这里按权重混好再刷到实例上；
 //   · 夜晚：窗、灯笼、路灯跟 DAY_UNIFORMS.uLights；天空、远山、云、太阳都用地图的。
 // 返回 {near, mid(), update(), focus}：mid 是自己派生的（材质带 onBeforeCompile，不能用通用的克隆）。
+import { townParticles } from '../particle-nodes.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOWN_LIFE } from '../motion-law.js';
@@ -59,6 +61,7 @@ const U = { time: { value: 0 }, snow: { value: 0 }, wind: { value: 1 }, flower: 
 function enhance(mat, o = {}) {
   mat.customProgramCacheKey = () => 'e' + (o.snow ?? 0) + '|' + (o.wind ?? 0) + '|' + (o.grad ? o.grad.join() : '') + '|' + (o.growKey || '') + '|' + (o.leaf || 0) + '|' + (o.acc ? 1 : 0) + (o.noFlip ? 1 : 0) + (o.flutter ? 1 : 0) + (o.glow || '') + (o.rim ? o.rim.join() : '');
   mat.onBeforeCompile = sh => {
+    cozyNodes(sh,o);
     sh.uniforms.uTime = U.time; sh.uniforms.uSnow = U.snow; sh.uniforms.uWind = U.wind; sh.uniforms.uGrow = o.grow || { value: 1 };
     sh.vertexShader = 'uniform float uTime,uWind,uGrow; varying float vSnowN; varying float vLy; varying vec3 vLp;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -84,7 +87,7 @@ function enhance(mat, o = {}) {
         ${o.grad ? `diffuseColor.rgb *= mix(${o.grad[0].toFixed(2)}, ${o.grad[1].toFixed(2)}, smoothstep(${o.grad[2].toFixed(2)}, ${o.grad[3].toFixed(2)}, vLy));` : ''}
         ${o.leaf ? `{ vec3 q = vLp*${o.leaf.toFixed(1)}; float lf = sin(q.x+sin(q.y*1.3+q.z))*sin(q.y*1.1+sin(q.z*1.2+q.x*.7))*sin(q.z+sin(q.x*1.4+q.y*.6)); diffuseColor.rgb *= .86 + .3*smoothstep(-.3,.6,lf); }` : ''}
         ${o.snow ? `float sn = smoothstep(0.2, 0.7, vSnowN) * uSnow * ${o.snow.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92,0.95,1.0), sn);` : ''}`);
-    if (o.glow) { sh.uniforms.uLights = U.lights; sh.fragmentShader = 'uniform float uLights;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += ' + o.glow + '*uLights;'); }
+    if (o.glow) { sh.uniforms.uLights = U.lights; sh.fragmentShader = 'uniform float uLights;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += ' + 'vec3('+o.glow.slice(0,3).join(',')+')*'+o.glow[3].toFixed(2)+'*uLights;'); }
     if (o.rim) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         if (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))) + .37) > 1. - smoothstep(${o.rim[0].toFixed(1)}, ${o.rim[1].toFixed(1)}, length(vLp.xz))) discard;`);
     // close views (cozy-lens.js): the air between the houses, and the sky's fill light brought down so shade stays shade
@@ -122,11 +125,11 @@ const TEX = {
 const MAT = {
   plaster: std({ map: TEX.plaster, roughness: .95 }), stone: std({ map: TEX.stone, bumpMap: TEX.stone, bumpScale: 1.2 }), wood: std({ map: TEX.wood, roughness: .85 }),
   roof: std({ map: TEX.roof, bumpMap: TEX.roof, bumpScale: 1.6, roughness: .78 }), plain: std({ roughness: .8 }), cloth: std({ map: TEX.cloth, side: THREE.DoubleSide }),
-  glassLit: enhance(new THREE.MeshStandardMaterial({ color: 0x2b3340, roughness: .22, metalness: .2 }), { glow: 'vec3(1.,.62,.26)*2.6' }),
+  glassLit: enhance(new THREE.MeshStandardMaterial({ color: 0x2b3340, roughness: .22, metalness: .2 }), { glow: [1.,.62,.26,2.6] }),
   glassDark: new THREE.MeshStandardMaterial({ color: 0x27323f, roughness: .2, metalness: .3 }),
-  lamp: enhance(new THREE.MeshStandardMaterial({ color: 0x8a7a5c }), { glow: 'vec3(1.,.72,.40)*4.' }),
-  shoji: enhance(new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: .9 }), { glow: 'vec3(1.,.70,.40)*1.4' }),
-  chochin: enhance(new THREE.MeshStandardMaterial({ color: 0xd8402a, roughness: .7 }), { glow: 'vec3(1.,.28,.12)*2.' }),
+  lamp: enhance(new THREE.MeshStandardMaterial({ color: 0x8a7a5c }), { glow: [1.,.72,.40,4.] }),
+  shoji: enhance(new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: .9 }), { glow: [1.,.70,.40,1.4] }),
+  chochin: enhance(new THREE.MeshStandardMaterial({ color: 0xd8402a, roughness: .7 }), { glow: [1.,.28,.12,2.] }),
   thatch: std({ map: TEX.wood, roughness: 1 }),
   bamboo: enhance(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .85 }), { snow: .7, wind: .025, windOff: 0 }),
   critter: std({ roughness: .95 }, {}),
@@ -298,7 +301,7 @@ function buildWorld(seed, surf) {
 
   // ── 水面
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x3fa9c4, roughness: .1, metalness: 0, transparent: true, opacity: .82 });
-  waterMat.onBeforeCompile = sh => { sh.uniforms.uTime = U.time; sh.uniforms.uSky = U.sky; sh.uniforms.uSnow = U.snow; sh.uniforms.uInv = U.inv;
+  waterMat.onBeforeCompile = sh => { cozyWaterNodes(sh); sh.uniforms.uTime = U.time; sh.uniforms.uSky = U.sky; sh.uniforms.uSnow = U.snow; sh.uniforms.uInv = U.inv;
     sh.vertexShader = 'uniform float uInv; varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix*vec4(position,1.)).xyz * uInv;');
     sh.fragmentShader = 'uniform float uTime,uSnow; uniform vec3 uSky; varying vec3 vWp;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -585,19 +588,13 @@ function buildWorld(seed, surf) {
         mm.compose(_p.set(c.x + p * 2.6 * U.wind.value + Math.sin(t * .8 + k * 2 + ci) * .25 * p, c.y + .1 + p * 5.5, c.z + Math.cos(t * .6 + k + ci) * .3 * p), q, _s.set(s, s, s)); sm.setMatrixAt(ci * N + k, mm); } }); sm.instanceMatrix.needsUpdate = true; }); }
 
   // ── 粒子：四季飘落物 + 萤火虫
-  const fallP = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.time, uCol: { value: col('#fff') }, uSize: { value: .5 }, uSpeed: { value: 1 }, uAlpha: { value: 1 }, uLight: { value: 1 }, uScale: U.pscale },
-    vertexShader: `attribute float aR; uniform float uTime,uSize,uSpeed,uScale; varying float vR;
-      void main(){ vec3 p=position; p.y = mod(p.y - uTime*uSpeed*(.6+aR*.8), 34.) - 2.; p.x += sin(uTime*(.6+aR)+aR*40.)*(1.2+aR); p.z += cos(uTime*(.5+aR*.7)+aR*17.)*(1.2+aR);
-        vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=uSize*(.6+aR*.8)*uScale/-mv.z; vR=aR; }`,
-    fragmentShader: `uniform vec3 uCol; uniform float uAlpha,uLight; varying float vR; void main(){ float d=length(gl_PointCoord-.5); if(d>.5) discard; gl_FragColor=vec4(uCol*(.8+vR*.4)*uLight, uAlpha*smoothstep(.5,.25,d)); }` }));
+  let fallP, flies;
+  const fallUniforms={ uTime: U.time, uCol: { value: col('#fff') }, uSize: { value: .5 }, uSpeed: { value: 1 }, uAlpha: { value: 1 }, uLight: { value: 1 }, uScale: U.pscale };
   { const n = 800, p = new Float32Array(n * 3), a = new Float32Array(n); for (let i = 0; i < n; i++) { const an = rng() * 6.283, r = Math.sqrt(rng()) * (R + 4); p[i * 3] = Math.cos(an) * r; p[i * 3 + 1] = rng() * 34; p[i * 3 + 2] = Math.sin(an) * r; a[i] = rng(); }
-    fallP.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3)); fallP.geometry.setAttribute('aR', new THREE.BufferAttribute(a, 1)); fallP.frustumCulled = false; group.add(fallP); }
-  const flies = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.time, uAlpha: { value: 0 }, uScale: U.pscale },
-    vertexShader: `attribute float aR; uniform float uTime,uScale; varying float vB; void main(){ vec3 p=position; p.x+=sin(uTime*.5+aR*30.)*1.4; p.y+=sin(uTime*.8+aR*50.)*.6; p.z+=cos(uTime*.4+aR*20.)*1.4;
-        vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=.2*uScale/-mv.z; vB=.5+.5*sin(uTime*(1.5+aR*2.)+aR*90.); }`,
-    fragmentShader: 'uniform float uAlpha; varying float vB; void main(){ float d=length(gl_PointCoord-.5); if(d>.5) discard; gl_FragColor=vec4(vec3(1.,.95,.35)*5., uAlpha*vB*smoothstep(.5,.1,d)); }' }));
+    fallP=townParticles(p,a,fallUniforms); group.add(fallP); }
+  const flyUniforms={ uTime: U.time, uAlpha: { value: 0 }, uScale: U.pscale };
   { const n = 150, p = new Float32Array(n * 3), a = new Float32Array(n); let c = 0; for (let i = 0; i < 2000 && c < n; i++) { const an = rng() * 6.283, r = Math.sqrt(rng()) * (R - 3), x = Math.cos(an) * r, z = Math.sin(an) * r; if (Math.hypot(x - Vc.x, z - Vc.z) < 7) continue; p[c * 3] = x; p[c * 3 + 1] = Math.max(H(x, z), 0) + rr(.6, 2.6); p[c * 3 + 2] = z; a[c] = rng(); c++; }
-    flies.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3)); flies.geometry.setAttribute('aR', new THREE.BufferAttribute(a, 1)); flies.frustumCulled = false; group.add(flies); }
+    flies=townParticles(p,a,flyUniforms,true); group.add(flies); }
 
   // ── 路灯点光源
   const lights = [];

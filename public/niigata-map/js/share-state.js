@@ -67,6 +67,17 @@ export function tripShareURL(base, id, day = -1) {
   url.hash = day >= 0 ? 'day-' + (day + 1) : '';
   return url.href;
 }
+// A fresh document owns the replacement canvas. Keep this visit's options and
+// recover through the normal shared-view/trip entry whenever startup got that far.
+export function webGLRecoveryURL(href, map) {
+  const url = new URL(href);
+  url.searchParams.set('backend', 'webgl');
+  try {
+    if (map?.S.tripMode) url.hash = new URL(tripShareURL(href, map.S.tripId, map.S.tripDay ?? -1)).hash;
+    else if (map?.shared && !url.searchParams.has('trip')) url.hash = encodeMapState(map.shared.capture());
+  } catch { /* Early startup may have only the original URL to restore. */ }
+  return url.href;
+}
 export function languageFromHash(hash = '') {
   const shared = decodeMapState(hash); if (shared) return shared.lang;
   const pieces = hash.replace(/^#/, '').split('/');

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { houseShrink, stationScale, citySpotGrow, fittedScale } from './city-layout.js';
-import { CITY_GROUP, cityGroupFold, cityGroupGrowth, closeViewWeight } from './scale-law.js';
+import { CITY_GROUP, cityGroupFold, cityGroupGrowth, closeViewWeight, smooth } from './scale-law.js';
 import { CITY_GROUP_SWITCH } from './show-law.js';
 import { STAGE_CHANGE, hopProgress, stageChangeSeconds, reducedMotion, nowMoving } from './motion-law.js';
 
@@ -22,6 +22,11 @@ export const CITY_LANDMARK_UNIFORMS = {
 };
 
 const roles = ['station', 'market', 'tokiMesse'], saved = new WeakMap();
+let towerGirth = 1;
+// In their own places the station and the market are at least `share` of their size in the group from zoom `from[1]`
+// outward, easing down to true size by `from[0]`, where the houses are true size too. (12-11 the market had it, as it was
+// lost among the blocks; 12-12 the station too: unfolded at zoom 7 it was 83 px across beside the market's 115.)
+export const LANDMARK_KEPT = { share: .7, from: [4.5, 7], roles: ['station', 'market'] };
 const up = new THREE.Vector3(0, 1, 0), cameraPosition = new THREE.Vector3();
 const nativeCenter = new THREE.Vector3(), farCenter = new THREE.Vector3(), center = new THREE.Vector3();
 const offset = new THREE.Vector3(), size = new THREE.Vector3(), nearScale = new THREE.Vector3(), farScale = new THREE.Vector3();
@@ -143,15 +148,24 @@ export function updateNiigataCity(camera, viewState = {}, { dt = 0, expanded = f
     const member = state.members[role], box = CITY_LANDMARK_UNIFORMS.uCityLandmarkBoxes.value[index];
     if (!member) { box.set(0, 0, 0, 0); return; }
     const object = member.object, recipe = style[role];
-    const scalar = nativeScale(role, member, distance, factor);
+    let scalar = nativeScale(role, member, distance, factor);
+    // The station and the market are the city's landmarks, not buildings among others: held at LANDMARK_KEPT of their
+    // size in the group while unfolded.
+    if (LANDMARK_KEPT.roles.includes(role)) scalar = Math.max(scalar, LANDMARK_KEPT.share * recipe.scale * growth * smooth(distance, ...LANDMARK_KEPT.from));
     nearScale.copy(member.scaleRatio).multiplyScalar(scalar);
     if (role === 'tokiMesse' && stationHeight) {
       const height = member.localBounds.max.y - member.localBounds.min.y;
-      nearScale.y = Math.max(nearScale.y, stationHeight * style.towerHeightRatio / Math.max(.01, height));
+      const tall = Math.max(nearScale.y, stationHeight * style.towerHeightRatio / Math.max(.01, height));
+      towerGirth = Math.sqrt(tall / Math.max(1e-6, nearScale.y)); nearScale.y = tall;
     }
     const hop = hopProgress(changed, index, count), air = Math.sin(Math.PI * hop);
     farScale.copy(member.scaleRatio).multiplyScalar(recipe.scale * growth);
     object.scale.copy(nearScale).lerp(farScale, hop); object.scale.y *= 1 + STAGE_CHANGE.stretch * air;
+    if (role === 'tokiMesse') { // in its own place the tower is held tall beside the station; it keeps some of its girth
+      // with that height (the square root of it), or it is a needle a pixel wide that nobody finds (12-11)
+      const tower = member.tower ??= object.getObjectByName?.('nikkoTower') || null, w = 1 + (towerGirth - 1) * (1 - hop);
+      if (tower && tower.scale.x !== w) tower.scale.set(w, 1, w);
+    }
     farRotation.setFromAxisAngle(up, style.frameAngle + recipe.turn);
     object.quaternion.copy(member.nativeQuaternion).slerp(farRotation, hop);
 

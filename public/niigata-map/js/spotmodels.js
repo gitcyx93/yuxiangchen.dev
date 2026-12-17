@@ -1,28 +1,49 @@
 // Every flag stands on a little model of the place itself — terraces for Hoshitoge, a castle for Takada —
 // sized for emphasis, not to scale. Each model's parts are merged by material so 30 models stay cheap to draw;
 // only the moving bits (steam, boats, swans, gondolas, a dolphin) stay separate.
+import { GROUND_BLEND } from './ground-blend.js';
 import * as THREE from 'three';
+import { registerStaticSiteGround } from './native-static-surface.js';
+import { NATIVE_PLACES_REQUESTED,registerNativePlaces } from './native-map/places.js';
+import { registerPlaceShadowRoots } from './native-map/place-shadow-batch.js';
+import { NATIVE_MAP_REQUESTED } from './native-map/registry.js';
+import { batchPlaceColours, placeColourBatchRequested, registerResidualPlaceColour, residualPlaceColourSupported } from './three-place-color-batch.js';
+import { renderer } from './map-renderer.js';
 import { TREE, natureTreeMaterial } from './trees.js';
-import { PLACE_ROOM, spotVisibleUntil, crowdedOut, spreadRanks, PLACE_FOOTPRINT_OF_RING, PLACE_HOLES } from './show-law.js';
+import { PLACE_ROOM, spotVisibleUntil, crowdedOut, spreadRanks, PLACE_FOOTPRINT_OF_RING, PLACE_HOLES, CROWDING } from './show-law.js';
 import { CITY_VIEW_UNIFORMS } from './city-view.js';
-import { seasonPalette, SEASON_KEYS } from './season-blend.js';
+import { seasonPalette, seasonWeights, SEASON_KEYS, WIND } from './season-blend.js';
+import { SNOW_PARTIAL, WINTER_LAND, WINTER_READ, snowCoverAt } from './snow-cover.js';
 import { extraModels } from './spotmodels-extra.js';
 import { sightModels } from './sight-models.js';
 import { createSightNear, sightNearWeight, sightFormFades, SIGHT_NEAR } from './sight-near.js';
+import { fineSight, fineSightWeight, fineYard, fineFollowsSeason, SIGHT_FINE, hasFineSight, layFine, setFineLamps, easeForm, fineSize, fineWater, fineBridges, fineFar, SIGHT_FINE_ON } from './sight-fine.js';
+import { ART, MODEL_NIGHT } from './art.js';
+import { DAY_STATE, DAY_UNIFORMS } from './daytime.js';
 import { buildScenicLandscape } from './landscape-models.js';
-import { buildArrivalSite } from './arrival-models.js';
+import { buildArrivalSite, SKI_LAND } from './arrival-models.js';
 import { placeViewState } from './place-view.js';
 import { areaLandmarkScale } from './areas/visibility.js';
-import { siteDetailFade } from './terrain-sites.js';
-import { spotGrow, sightGrow, SPOT_GROW_MIN, SPOT_GROW_MAX, siteEmphasis, overviewWeight } from './scale-law.js';
+import { SHRINE } from './yahiko.js';
+import { siteDetailFade, arrivalContains, TERRAIN_SITES } from './terrain-sites.js';
+import { scenicPlan } from './scenic-terrain.js';
+import { FAR_VIEW } from './far-view.js';
+import { farModelGrow, farModelPlace, farSignatureGrow, farSignatureShare, farSignatureAt, farSignatureRise, FAR_DETAIL } from './far-detail.js';
+import { sightCardTrees } from './near-trees.js';
+import { smooth, fineSightMetre, fineFarLift } from './scale-law.js';
+import { spotGrow, sightGrow, SPOT_GROW_MIN, SPOT_GROW_MAX, SPOT_POWER, siteEmphasis, overviewWeight } from './scale-law.js';
+import { setSpotPropFootprints, SPOT_PROP_MARGIN } from './spot-clearance.js';
 import { addSiteContext } from './site-context.js';
-import { CELL, W100, WATER100_GLSL, runningWaterAt, across } from './water-map.js';
+import { CELL, W100, WATER100_GLSL, runningWaterAt, across, waterNear } from './water-map.js';
 import { takeGround, restoreGround, groundOnMap, realWaterShare, writeSiteWater, layPatches, partSD, partBounds, SITE_GROUND, SITE_GROUND_ENABLED } from './site-ground.js';
 import { eventOn } from './place-form.js';
 import { pilotScale } from './mountain.js';
-import { kitParts, KIT, KIT_LANDMARK } from './kit.js';
+import { kitParts, KIT, KIT_LANDMARK, ROOF_SNOW } from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, camera, P, K, KX, C0, SURF, rnd, tmat, lonOf, latOf } from './scene.js';
+import { buildAsset, makeContext } from './assets/index.js';
+import { spotTone, keyHex } from './spot-look.js';
+import { scene, camera, P, K, KX, C0, SURF, rnd, tmat, lonOf, latOf, markMovingCaster, spotShadowChanged } from './scene.js';
+import { SPOT_MOVED } from './scene.js';
 import { SPOTS, anchorOf } from './data.js';
 import { S } from './state.js';
 import { heightAt, heightAtXZ } from './relief.js';
@@ -31,27 +52,74 @@ import { FADE, toward, stagedEntry, stageStep, riseHeight, riseVeil } from './mo
 import { CITY_ENABLED, citySpotGrow, fittedScale } from './city-layout.js';
 import { CITY_VIEW, cityProportionWeight } from './city-view.js';
 import { CITY_LANDMARK, cityLandmarkOrigin } from './city-landmark.js';
-import { topMat, riverMat, modelRiverMat, coveMat, poolMat, mtnMat, treeMats, padMats, sakuraMat, TIER_SCALE, spotRadius, onLand, nearRiver, railDistance } from './world.js';
+import { topMat, riverMat, modelRiverMat, coveMat, poolMat, mtnMat, treeMats, padMats, sakuraMat, TIER_SCALE, spotRadius, onLand, inPref, nearRiver, railDistance } from './world.js';
 import { getRoadPaths, getLanePaths } from './roads.js';
-import { onTransport } from './transport.js';
+import { onTransport, hubStationDistance } from './transport.js';
 
 export const swans = new THREE.Group();
 const anims = []; // {o, kind, ...}
 
 // ---------- materials ----------
-const mats = {};
-const M = (c, o = {}) => mats[c + JSON.stringify(o)] || (mats[c + JSON.stringify(o)] = new THREE.MeshStandardMaterial({ color: c, roughness: .8, flatShading: true, ...o }));
+const mats = {}, plainPlaceMaterials = new WeakSet(), plainPlaceMeshes = new WeakSet();
+// (the colour drawn is the design's for what the builder's colour means, spot-look.js; the builder's own is kept as its key)
+const M = (c, o = {}) => {
+  const key = c + JSON.stringify(o);
+  if (!mats[key]) {
+    const material = mats[key] = Object.assign(new THREE.MeshStandardMaterial({ color: spotTone(c), roughness: .8, flatShading: true, ...o }), { userData: { toyHex: typeof c === 'number' ? c : undefined } });
+    if (!Object.keys(o).length) plainPlaceMaterials.add(material);
+  }
+  return mats[key];
+};
+const batchPlace = root => {
+  if (placeColourBatchRequested(renderer.backend?.isWebGPUBackend, NATIVE_PLACES_REQUESTED, globalThis.location?.search)) {
+    batchPlaceColours(root, mesh => plainPlaceMeshes.has(mesh));
+  }
+};
 const WOOD = 0x8a5a3b, DARK = 0x5b3e2b, TILE = 0x46525e, WHITE = 0xf6f1e7, RED = 0xe0383b, ROCK = 0x9a8a78, CONC = 0xd8d4cb, SAND = 0xf0dcae;
 // ski runs and snow-country roofs follow the season: white in winter
-const pisteMat = tmat(0x9fd07a, { flatShading: true }), snowRoof = tmat(TILE, { flatShading: true });
+// (snow line r2) a ski hill's runs and its wood's sheet lie a few metres over the ground: from 45 out the depth buffer
+// cannot tell them from it and the ground drew over them, so they are pulled toward the camera by a few depth steps
+// (SKI_DEPTH) instead of being raised, which would float them at the close views
+const SKI_DEPTH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };
+const pisteMat = tmat(0x9fd07a, { flatShading: true, ...SKI_DEPTH }), snowRoof = tmat(spotTone(TILE), { flatShading: true });
 const PISTE = { spring: 0xd9f0c4, summer: 0xc4e6a4, autumn: 0xeedfae, winter: 0xffffff }, ROOF = { winter: 0xf4f7fa };
 seasonPalette(pisteMat, SEASON_KEYS.map(k => PISTE[k]));
-seasonPalette(snowRoof, SEASON_KEYS.map(k => ROOF[k] || TILE));
+// (winter line) the firs that stand between a ski hill's runs carry snow in winter: a shawl over each tier, white in
+// winter and the fir's own green in the other seasons (arrival-models.js skiHill)
+const firMat = tmat(0x2f5340, { flatShading: true, ...SKI_DEPTH }), firSnowMat = tmat(0x2f5340, { flatShading: true });
+// out of winter the firs take a green nearer the broadleaf woods round them, so the strip is not a dark block on a
+// summer hill (it was 0x2f5340 all year)
+const FIR_GREEN = 0x47703f;
+seasonPalette(firMat, SEASON_KEYS.map(k => k === 'winter' ? 0x2f5340 : FIR_GREEN));
+seasonPalette(firSnowMat, SEASON_KEYS.map(k => k === 'winter' ? 0xf1f5f8 : FIR_GREEN));
+// (winter line, sixth round, snow-cover.js WINTER_READ) a ski run's two edges: in winter a dark line each side (the netting
+// and the wood's shade), so the run reads as a white band on a white hill; in the other seasons the run's own colour
+const pisteEdgeMat = WINTER_READ ? tmat(0x9fd07a, { flatShading: true }) : null;
+if (pisteEdgeMat) seasonPalette(pisteEdgeMat, SEASON_KEYS.map(k => k === 'winter' ? 0x4a5f6e : PISTE[k]));
+seasonPalette(snowRoof, SEASON_KEYS.map(k => ROOF[k] || spotTone(TILE)));
 const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false });
 const glow = c => new THREE.MeshBasicMaterial({ color: c });
 
 // the close-up form of every model (sight-near.js): relief on what the builders make, a far and a near form of what they mark
-const NEARKIT = createSightNear({ lawnColour: topMat.color });
+// (ground-blend, ?blend=1) the lawn's colour: the land's own, as the blended ground wears it (GROUND_BLEND.lawnTone).
+// A colour that reads the land's each time it is read, so it follows the season as the land's does. Off: the land's.
+// (winter line 12-11, WINTER_LAND; the white disc under 悠久山 on snowless ground) `coverAt`: a lawn that knows how much
+// snow lies where it is laid (0..1, snow-cover.js snowCoverAt). The land's colour is one for the whole map — white all
+// winter — while the ground's shader turns it to the bare land's wherever no snow lies; a laid lawn took the white. With
+// coverAt its winter share is the bare land's there, by the palette's own rule (paletteAt: mix(bare, winter, cover)).
+const lawnColour = (coverAt = null) => { const c = new THREE.Color(), land = topMat.color, B = GROUND_BLEND, palette = seasonPalette(topMat);
+  const t = coverAt ? { get r() { return at('r'); }, get g() { return at('g'); }, get b() { return at('b'); } } : land;
+  // (with the ground's blend the bare land round it is the winter ground, WINTER_LAND.grass, not the palette's)
+  const bareOf = k => GROUND_BLEND.on ? WINTER_LAND.grass['rgb'.indexOf(k)] * B.gain : palette.bare[k];
+  const at = k => palette.bare ? land[k] + seasonWeights[3] * (1 - coverAt()) * (bareOf(k) - palette[3][k]) : land[k];
+  if (!GROUND_BLEND.on && !coverAt) return land;
+  const L = () => .2126 * t.r + .7152 * t.g + .0722 * t.b;
+  // (only as far as the land has a colour: the snow season's pale land is left as it is, or the lawn would be a tan stain on the snow)
+  const own = () => { if (!GROUND_BLEND.on) return 0; const hi = Math.max(t.r, t.g, t.b), lo = Math.min(t.r, t.g, t.b); return Math.min(1, Math.max(0, (hi - lo) / Math.max(hi, 1e-4) * 4 - .4)); };
+  const ch = (k, i) => ({ get: () => { const w = own(); return t[k] + ((L() + (t[k] - L()) * B.sat) * B.gain * B.lawnTone[i] - t[k]) * w; }, set() {}, enumerable: true });
+  return Object.defineProperties(c, { r: ch('r', 0), g: ch('g', 1), b: ch('b', 2) }); };
+const LAWN_COLOUR = lawnColour();
+const NEARKIT = createSightNear({ lawnColour: LAWN_COLOUR });
 
 // ---------- building blocks (y = 0 is the ground; sizes in map units) ----------
 function add(g, geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
@@ -66,12 +134,42 @@ function house(g, { w = .5, d = .4, h = .32, wall = WHITE, roof = TILE, rh = .22
   const hs = new THREE.Group(); hs.position.set(x, y, z); hs.rotation.y = ry; g.add(hs);
   box(hs, w, h, d, typeof wall === 'number' ? M(wall) : wall);
   const e = Math.min(.06, w * .14), r = new THREE.Mesh(prism([[-w / 2 - e, 0], [w / 2 + e, 0], [0, rh]], d + e * 2), typeof roof === 'number' ? M(roof) : roof); r.position.y = h; hs.add(r);
+  // (b3-spots 12-09) what makes it a built thing and not a block, seen from afar: the eave's thickness and its dark
+  // shadow line (the roof's own cut edge, a board under it), the ridge's cap, a post at each corner and a stone footing.
+  // Each is a few boxes, merged by material with the rest (bake); sizes are shares of the house, [est].
+  const t = Math.max(.012, rh * .11), roofM = r.material, deep = M(0x5b3e2b);
+  box(hs, w + e * 1.6, t * .8, d + e * 1.6, deep, 0, h - t * .8, 0);                                   // the eave's soffit, in shadow
+  box(hs, t * 1.4, t * 1.1, d + e * 2.1, roofM, 0, h + rh - t * .35, 0);                              // the ridge cap
+  const post = Math.max(.012, Math.min(w, d) * .055);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(hs, post, h - t * .8, post, deep, sx * (w / 2 - post * .3), 0, sz * (d / 2 - post * .3));
+  if (h > .12) box(hs, w + .02, Math.max(.036, h * .1), d + .02, M(0x8d877b), 0, 0, 0);              // the footing (tall enough to stand, site-ground.js)
   return hs;
 }
 // stacked hipped roofs, like a castle keep or pagoda
 function hipRoof(g, w, d, h, mat, y) { const r = add(g, new THREE.ConeGeometry(.72, h, 4), mat, 0, y + h / 2, 0); r.rotation.y = Math.PI / 4; r.scale.set(w, 1, d); return r; }
-function tree(g, x, z, s = 1, mat = treeMats[(rnd() * 2) | 0]) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.cedar,NEARKIT.far(leaf));NEARKIT.conifer(g,.2*s,.72*s,0,x,0,z,leaf);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
-function roundTree(g, x, z, s = 1, mat = treeMats[0], trunk = WOOD) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.broad,NEARKIT.far(leaf));NEARKIT.tree(g,x,z,s*1.3,0,leaf);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
+function tree(g, x, z, s = 1, mat = treeMats[(rnd() * 2) | 0]) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.cedar,NEARKIT.far(leaf));NEARKIT.conifer(g,.2*s,.72*s,0,x,0,z,leaf,[m]);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
+// A place rebuilt from the asset library (sight-fine.js): its far form on its lawn and by its water, as sight-models.js
+// lays a sight's. The lawn is the places' own (sight-near.js: the land's colour up close).
+// a far block's colour by season (linear rgb each), on the map's own season blend
+export const fineSeasonal = (material, c) => { seasonPalette(material, SEASON_KEYS.map(k => new THREE.Color().setRGB(...c[k]))); return material; };
+const fineApi = () => ({ add, box, cyl, prism, ball, gravel: M(0xcbc3ad), water: riverMat, seasonal: fineSeasonal,
+  crown: NEARKIT.far(sakuraMat), bark: NEARKIT.far(M(WOOD)), pine: NEARKIT.far(natureTreeMaterial(treeMats[1])),
+  lawn: (g, w, d, x, z) => { disc(g, 1, NEARKIT.far(M(0x9cc97a)), x, .012, z, w / 2, d / 2); NEARKIT.lawn(g, w / 2, d / 2, x, z); } });
+const fineSpot = (g, id) => {
+  const u = fineSightMetre() / (g.scale.x * SPOT_GROW_MIN);
+  if (ART.model && id === 'takada') {
+    // The outer grove follows the model, not the map's distant icon. Leave the
+    // keep, moat (8.5..20) and both bridge approaches open. The inner eleven
+    // are the fine, individually grown trees of the original park.
+    const promenade = [[-28,-4],[-28,-14],[-21,-16],[-14,-14],[-7,-16],[0,-15],
+      [16,-16],[27,-14],[28,-5],[15,-4],[8,-4],[-20,-3],[-16,-9],
+      [-28,21.5],[-21,22],[-13,21.5],[-6,22],[1,21.5],[22,21.5],[29,22]];
+    sightCardTrees(g,promenade.map(([x,z],i)=>({p:new THREE.Vector3(x*u,0,z*u),
+      h:(7.3+(i*17%7)*.38)*u, file:'tree_default',tone:(i+.4)/promenade.length,mapped:true})));
+  }
+  return layFine(id, g, fineApi(), u);
+};
+function roundTree(g, x, z, s = 1, mat = treeMats[0], trunk = WOOD) { const leaf=natureTreeMaterial(mat),m=new THREE.Mesh(TREE.broad,NEARKIT.far(leaf));NEARKIT.tree(g,x,z,s*1.3,0,leaf,[m]);m.position.set(x,0,z);m.scale.setScalar(s);m.castShadow=m.receiveShadow=true;g.add(m);return m; }
 function person(g, x, z, c = 0x2b8fd6, y = 0) { const p = new THREE.Group(); p.position.set(x, y, z); g.add(p); cyl(p, .05, .07, .16, M(c), 0, 0, 0, 6); ball(p, .05, M(0xf2d0b4), 0, .21, 0, 6); return p; }
 function steam(g, x, y, z, n = 3) {
   for (let i = 0; i < n; i++) { const m = add(g, new THREE.SphereGeometry(.12, 7, 5), steamMat.clone(), x, y, z); m.userData.anim = true; anims.push({ o: m, kind: 'steam', y, ph: i / n }); }
@@ -87,21 +185,99 @@ function crab(g, x, y, z, s = 1) {
 }
 function stall(g, x, z, c1, c2) { box(g, .42, .22, .32, M(WOOD), x, 0, z); [c1, c2, c1].forEach((c, i) => { const a = box(g, .14, .03, .4, M(c), x - .14 + i * .14, .38, z + .05); a.rotation.x = -.35; }); cyl(g, .015, .015, .38, M(DARK), x - .19, 0, z + .2, 4); cyl(g, .015, .015, .38, M(DARK), x + .19, 0, z + .2, 4); }
 // ---------- the models ----------
+// The far landmarks, made to be told apart without their names (art review 12-12: from the opening view Naeba was a
+// heap of grey boxes and Nagaoka a dark rack). Each is the one thing the place is known by, drawn large and plain.
+// What stands there is the asset library's (redesign 12-12: they were boxes laid here in colours written here, and could
+// not be seen on the stage): buildings/resort.js ski-hotel and station-hall, props/ropeway.js gondola, props/harbor.js
+// firework-sign. Here is only where each stands. Sizes: model units per metre, so the library's metres come out at the
+// size these models already had (one model unit 45 m for the resorts; the rack and its paper firework, a smaller thing
+// on a town's model, 15 m).
+const LANDMARK_METRE = Object.freeze({ resort: 1 / 45, nagaoka: 1 / 15 });
+// a piece from the library, in a model: x, z, turn in model units. Its tops take the map's snow (kit.js ROOF_SNOW) unless
+// `bare`: a resort's hotel caps and station roof are the colour the place is known by from afar, and under the snow they
+// were one more white block on a white hill (12-12, winter at zoom 5); the old models had no snow either.
+const NO_SNOW = { value: 0 };
+function libraryPiece(g, name, params, metre, { x = 0, z = 0, ry = 0, seed = 1, bare = false } = {}) {
+  const o = buildAsset(name, params, makeContext({ seed, unit: metre, snow: bare ? NO_SNOW : ROOF_SNOW, wind: WIND })).object;
+  o.position.set(x, 0, z); o.rotation.y = ry; g.add(o); return o;
+}
+// Naeba: the long hotel at the foot of the hill with its one tower, and the gondola climbing away from it (toward −x,
+// the side the real mountain is on: terrain-sites.js uphill). No hill of its own: the slope it once had was a flat board
+// over the real mountain, and the runs are the land's (arrival-models.js).
+function naebaResort(g) {
+  const m = LANDMARK_METRE.resort;
+  libraryPiece(g, 'ski-hotel', { height: 65 }, m, { seed: 3, bare: true });
+  libraryPiece(g, 'gondola', { length: 86, rise: 54, start: 13.5, cabins: 3, colour: 0 }, m, { x: .42, z: .68, seed: 4 });
+  return 1.65;
+}
+// GALA Yuzawa: the ski hill you step onto from the Shinkansen. Not the slab it was (a 2.2-wide platform and hall, larger
+// from afar than the town beside it): a station hall of no great size under its blue barrel roof, the train at its
+// side, and the gondola setting off up the hill from its roof. The runs themselves are the land's (arrival-models.js).
+function galaStation(g) {
+  const m = LANDMARK_METRE.resort;
+  libraryPiece(g, 'station-hall', { length: 40.5, train: 1 }, m, { seed: 5, bare: true });
+  libraryPiece(g, 'gondola', { length: 39.3, rise: 33.75, start: 22.5, masts: 2, cabins: 2, colour: 1, cabin: 6.3 }, m, { x: -.3, z: -.1, ry: -.231, seed: 6 });
+  return 1.3;
+}
+// Nagaoka: the fireworks over the Shinano. By day the launch rack and over it a firework made of paper on a pole, a
+// festival decoration (the library's firework-sign, proposal 0, chosen 12-12); at night three real bursts on their
+// trails, and the paper one is taken down. The two are never up together.
+// Nagaoka's sign, in numbers: the rack's place; the three bursts [x, y, z, size, turn, first colour] (the largest .6: at
+// 1 the three covered half the town at zoom 5).
+const NAGAOKA = { rack: [-.5, -.45], bursts: [[0, 1.5, -.3, .6, 0, 0], [-.5, 1.05, -.4, .4, 1.3, 1], [.42, .92, -.35, .34, 2.1, 3]] };
+function nagaokaFireworks(g) {
+  const C = [0xffd23f, 0xff5a5f, 0x8b5cf6, 0x38bdf8, 0xff9f1c], [RACK_X, RACK_Z] = NAGAOKA.rack;
+  // (No bridge: the model does not stand on the river, and from the county view the long white bridge lay across the
+  // railway, art review 12-12.)
+  const sign = libraryPiece(g, 'firework-sign', { kind: 0, tubes: 5, height: 18, radius: 6.75 }, LANDMARK_METRE.nagaoka, { x: RACK_X, z: RACK_Z, seed: 7 });
+  { const day = new THREE.Group(); day.userData.anim = true; sign.add(day); anims.push({ o: day, kind: 'day' });
+    for (const paper of sign.children.filter(o => o.name === 'paper')) day.add(paper); }
+  // The bursts: thick rays with a ball at each tip, on a pale trail from the rack. Fireworks are for the night: they
+  // show once the lights are on, by the threshold the bursts over the river use (seasons.js), and by day the rack stands alone.
+  const sky = new THREE.Group(); sky.userData.anim = true; sky.visible = false; g.add(sky); anims.push({ o: sky, kind: 'night' });
+  const burst = (x, y, z, size, turn, lead, alive) => {
+    const b = new THREE.Group(); b.position.set(x, y, z); sky.add(b);
+    if (alive) { b.userData.anim = true; anims.push({ o: b, kind: 'burst', of: 'nagaoka' }); }
+    for (let i = 0; i < 14; i++) {
+      const dir = new THREE.Vector3(Math.cos(i * 2.4 + turn) * Math.sin(i * .7 + 1), Math.cos(i * .7 + 1) * .85, Math.sin(i * 2.4 + turn) * Math.sin(i * .7 + 1)).normalize(), c = C[(i + lead) % 5];
+      const r = add(b, new THREE.CylinderGeometry(.055 * size, .03 * size, .5 * size, 5), glow(c)); r.position.copy(dir).multiplyScalar(.36 * size); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      ball(b, .12 * size, glow(c), dir.x * .68 * size, dir.y * .68 * size, dir.z * .68 * size, 6);
+    }
+    ball(b, .15 * size, glow(0xfff6d8), 0, 0, 0, 8);
+    const from = new THREE.Vector3(RACK_X + x * .2, .12, RACK_Z), to = new THREE.Vector3(x, y - .2 * size, z), mid = from.clone().add(to).multiplyScalar(.5);
+    const trail = add(sky, new THREE.CylinderGeometry(.012, .022, from.distanceTo(to), 5), glow(0xffe9b0), mid.x, mid.y, mid.z); trail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+  };
+  for (const [x, y, z, size, turn, lead] of NAGAOKA.bursts) burst(x, y, z, size, turn, lead, size === NAGAOKA.bursts[0][3]);
+  return 1.9;
+}
 const BUILD = {
   yahiko(g) { // Yahiko shrine, kept low so it sits at the foot of the mountain instead of towering over it: a broad
+    if (hasFineSight('yahiko')) return fineSpot(g, 'yahiko'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     // worship hall with a green copper roof and the main hall behind it, and in front a vermilion torii about as tall
     // as the hall, on a stone approach between two lanterns, cedars either side (models-v2, 11-05)
     const STONE = 0xb9b2a6, CEDAR = 0x2f5d3a;
     box(g, 1.25, .05, 1.25, M(0xd9d2c3), 0, 0, -.05);                                             // the gravel court
     box(g, .2, .02, .6, M(STONE), 0, .05, .35);                                                    // the stone approach
-    house(g, { w: .62, d: .36, h: .2, wall: 0x9a6a45, roof: 0x5f9c8a, z: -.62, y: .05, rh: .2 });    // main hall behind
-    house(g, { w: 1, d: .52, h: .24, wall: 0x9a6a45, roof: 0x5f9c8a, z: -.22, y: .05, rh: .3 });     // the worship hall
-    box(g, .5, .16, .04, M(0xf2ede4), 0, .07, .05);                                                // its open white front
+    // (b3-spots 12-09) both halls face the approach under copper roofs whose ridge runs across it (平入, [est]); the
+    // main hall a 三間社流造 (ja.wikipedia 彌彦神社), its front slope run out long over the steps; the worship hall on a
+    // stone base, a porch roof (向拝) over its steps on two posts; the offering hall (幣殿) joining the two
+    box(g, .7, .05, .44, M(0x9a9488), 0, .05, -.64);                                                // the main hall's stone base
+    box(g, .5, .17, .34, M(0x9a6a45), 0, .1, -.68);                                                 // the main hall
+    { const f = add(g, prism([[-.25, 0], [.36, 0], [-.04, .2]], .64), M(0x5f9c8a), 0, .25, -.66); f.rotation.y = -Math.PI / 2; } // its roof, the front slope run long
+    box(g, .6, .02, .58, M(0x5b3e2b), 0, .23, -.6); box(g, .68, .03, .04, M(0x5f9c8a), 0, .44, -.7); // eave, ridge
+    box(g, .3, .15, .2, M(0x9a6a45), 0, .1, -.42); box(g, .34, .03, .24, M(0x5f9c8a), 0, .25, -.42);   // the offering hall
+    box(g, 1.08, .05, .58, M(0x9a9488), 0, .05, -.2);                                               // the worship hall's stone base
+    house(g, { w: .52, d: 1, h: .22, wall: 0x9a6a45, roof: 0x5f9c8a, z: -.22, y: .1, rh: .28, ry: Math.PI / 2 }); // the worship hall
+    box(g, .54, .15, .04, M(0xf2ede4), 0, .12, .05);                                                // its open white front
+    for (let i = 0; i < 6; i++) box(g, .022, .21, .022, M(0x5b3e2b), -.4 + i * .16, .1, .06);         // the posts along its front
+    { const p = add(g, prism([[-.13, 0], [.13, 0], [0, .08]], .36), M(0x5f9c8a), 0, .27, .16); p.rotation.y = Math.PI / 2; }  // the porch roof
+    for (const x of [-.15, .15]) box(g, .026, .22, .026, M(0x5b3e2b), x, .05, .26);                  // on its two posts
+    for (let i = 0; i < 3; i++) box(g, .32, .016 * (3 - i), .05, M(0x9a9488), 0, .05, .2 + i * .05);  // the steps up to it
     const t = new THREE.Group(); t.position.set(0, .05, .5); g.add(t);                             // the torii
     [-.25, .25].forEach(x => cyl(t, .035, .04, .58, M(RED), x, 0, 0, 8));
     box(t, .74, .06, .09, M(RED), 0, .56, 0); box(t, .6, .04, .06, M(RED), 0, .44, 0); box(t, .82, .03, .11, M(0x2b2b2b), 0, .62, 0);
     [-.2, .2].forEach(x => { cyl(g, .03, .04, .12, M(STONE), x, .05, .2, 6); box(g, .08, .05, .08, M(STONE), x, .17, .2); });
-    [[-.62, -.5], [.62, -.45], [-.55, .1], [.6, .15]].forEach(([x, z], i) => { cone(g, .13, .55 + (i % 2) * .1, NEARKIT.far(M(CEDAR)), x, .05, z, 7); NEARKIT.conifer(g, .15, .55 + (i % 2) * .1, CEDAR, x, .05, z); });
+    [[-.62, -.5], [.62, -.45], [-.55, .1], [.6, .15]].forEach(([x, z], i) => { const proxy=cone(g, .13, .55 + (i % 2) * .1, NEARKIT.far(M(CEDAR)), x, .05, z, 7); NEARKIT.conifer(g, .15, .55 + (i % 2) * .1, CEDAR, x, .05, z, null,[proxy]); });
     NEARKIT.add(t, K => { // the torii up close: black feet, wedges, the tablet, the cap's lifted ends
       for (const x of [-.25, .25]) { K.cyl(.044, .05, .07, x, 0, 0, 0x2b2b2b, 8); K.box(.024, .055, .1, x, .425, 0, 0xa82f24); }
       for (const sx of [-1, 1]) K.box(.1, .03, .11, sx * .45, .632, 0, 0x2b2b2b, 0, 0, sx * .26);
@@ -111,6 +287,7 @@ const BUILD = {
     return .75;
   },
   gala(g) {
+    if (SIGHT_FINE_ON) return galaStation(g);
     box(g, 2.2, .05, .45, M(0xc4bfb5), 0, 0, .75);                                                    // platform
     const tr = add(g, new THREE.CapsuleGeometry(.09, 1.7, 4, 10), M(0xf4f1e6, { roughness: .4 }), 0, .15, .62); tr.rotation.z = Math.PI / 2; // the train
     box(g, 1.8, .03, .19, M(0x4f9fd8), 0, .21, .62); box(g, 1.8, .015, .191, M(0xb06a3a), 0, .18, .62);
@@ -119,6 +296,7 @@ const BUILD = {
     return 1.4;
   },
   naeba(g) {
+    if (SIGHT_FINE_ON) return naebaResort(g);
     [[-.35, -.1, 1.35, .55], [.3, -.15, 1.05, .45], [-.95, .1, .85, .4], [.05, .45, .6, .7]].forEach(([x, z, h, w]) => {
       box(g, w, h, .34, M(0xf6f3ec), x, 0, z); for (let k = 1; k < h / .12; k++) box(g, w + .01, .02, .35, M(0x8fa3b4), x, k * .12, z);
       box(g, w + .02, .04, .36, M(0x5f6b78), x, h, z);
@@ -136,9 +314,20 @@ const BUILD = {
     add(g, new THREE.PlaneGeometry(2.4, .55), modelRiverMat, 0, .03, .75).rotation.x = -Math.PI / 2;     // the river
     for (let i = 0; i < 14; i++) cyl(g, .015, .015, .16, M(0x8a6a48), -1.05 + i * .16, 0, .7 + (i % 2) * .03, 4); // the weir's stakes
     box(g, 2.2, .02, .03, M(0x8a6a48), 0, .13, .72);
+    if (SIGHT_FINE_ON) { // what the town is known by, large enough to read from afar: salted salmon hung in a row to dry (12-12)
+      // (it is the place's own piece, grown on its own from afar about its foot: far-detail.js signature)
+      const pole = M(0x6b4c34), flesh = M(0xf08a6a), back = M(0x7d8a93), rope = M(0xd9c79a), rack = g.userData.signPiece = part(g, 'sign', 0, .28);
+      for (const x of [-.78, .78]) box(rack, .05, 1.0, .05, pole, x, 0, 0); box(rack, 1.7, .05, .05, pole, 0, 1.0, 0);
+      for (let k = 0; k < 6; k++) { const x = -.62 + k * .248, f = new THREE.Group(); f.position.set(x, .62, 0); f.rotation.z = (k % 2 - .5) * .08; rack.add(f);
+        box(f, .012, .12, .012, rope, 0, .26, 0);
+        const body = add(f, new THREE.CapsuleGeometry(.07, .36, 3, 8), flesh, 0, 0, 0); body.scale.z = .55;
+        add(f, new THREE.ConeGeometry(.075, .13, 3), back, 0, -.3, 0).scale.z = .3; }
+      return 1.15;
+    }
     return 1;
   },
   tsukioka(g) { // the famous emerald-green hot spring, with a ryokan and steam
+    if (hasFineSight('tsukioka')) return fineSpot(g, 'tsukioka'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     cyl(g, .62, .66, .08, M(0x9a948a), 0, 0, .25, 18); disc(g, .55, M(0x2fd6a8, { roughness: .15, emissive: 0x0a6b55, flatShading: false }), 0, .09, .25);
     house(g, { w: 1.2, d: .5, h: .55, wall: 0xf0e6d2, roof: 0x4a3f3a, z: -.55, rh: .25 }); box(g, 1.2, .03, .52, M(DARK), 0, .27, -.55);
     steam(g, -.1, .2, .25); steam(g, .2, .2, .2, 2);
@@ -148,6 +337,7 @@ const BUILD = {
     return 1.1;
   },
   tera(g) { // Teradomari's fish street: a row of seafood shops under striped awnings with their catch laid out on ice,
+    if (hasFineSight('tera')) return fineSpot(g, 'tera'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     // shoppers in front, a giant crab sign on the market roof and fishing boats tied up behind (11-06)
     house(g, { w: 1.9, d: .5, h: .42, wall: 0xf3ead8, roof: 0x5a6672, z: -.3, rh: .18 }); crab(g, 0, .6, -.3, .7);
     const AWN = [[RED, WHITE], [0x2b8fd6, WHITE], [RED, WHITE], [0x2fa84f, WHITE]];
@@ -161,8 +351,15 @@ const BUILD = {
     return 1.15;
   },
   nagaoka(g) { // The launch site uses the map's continuous Shinano, not a second rectangular river.
+    if (SIGHT_FINE_ON) return nagaokaFireworks(g);
     // Keep the fireworks landmark; remove the water box that cut across land and the railway.
-    for (let i = 0; i < 5; i++) cyl(g, .04, .05, .18, NEARKIT.far(M(0x444444)), -.6 + i * .3, 0, -.45, 6);
+    // From afar the same rack in a simple form: five short steel mortars on its gravel bed, in the close form's own
+    // colours and on its footprint. (They were five bare cylinders of 0x444444 spread 1.2 wide, the darkest thing in a
+    // middle view and taller than the viaduct they stood across: a row of piers with no bridge, art review 12-11.)
+    // The rack stands on the river's side of the Shinkansen line, which runs through the model's middle here.
+    { const steel = NEARKIT.far(M(0x8792a0)), RACK_X = -.5;
+      box(g, .66, .02, .2, NEARKIT.far(M(0xcfc8b6)), RACK_X, 0, -.45);
+      for (let i = 0; i < 5; i++) cyl(g, .032, .036, .1, steel, RACK_X - .225 + i * .1125, .02, -.45, 8); }
     // Up close the launch tubes are what they are: a rack of banded steel mortars in a timber frame on a bed of
     // gravel, sandbags at its feet. (As five bare dark cylinders they read as the piers of a missing bridge.)
     NEARKIT.add(g, K => {
@@ -174,7 +371,7 @@ const BUILD = {
         for (const y of [.045, .1]) K.cyl(.037, .037, .01, x + lean * (y - .077), y, 0, 0x5d6670, 10, 0, -lean);
         K.cyl(.025, .025, .004, x + lean * .07, .142, 0, 0x2a2e33, 10, 0, -lean); }
       for (const [x, z, a] of [[-.42, .11, .3], [-.25, .12, -.2], [.1, .115, .1], [.36, .11, -.3], [.43, -.1, .4], [-.1, -.12, 0]]) K.blob(.036, x, .016, z, 0xc9b78f, .45, a, 1.5);
-    }, 0, 0, -.45);
+    }, -.5, 0, -.45);
     const b = new THREE.Group(); b.position.set(0, 2.1, -.2); b.userData.anim = true; g.add(b); anims.push({ o: b, kind: 'burst', of: 'nagaoka' });
     const C = [0xffd23f, 0xff5a5f, 0x8b5cf6, 0x38bdf8, 0xff9f1c];
     for (let i = 0; i < 16; i++) {
@@ -190,6 +387,7 @@ const BUILD = {
   // the guests are met; the Joetsu Line's little train at ground level; behind, the snowy ski slope and the hot-spring
   // inns with their steam.
   yuzawa(g) {
+    if (hasFineSight('yuzawa')) return fineSpot(g, 'yuzawa'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     const viaduct = M(CONC), roof = M(0x8f9ca8, { roughness: .5 }), glass = M(0x9fd2ea, { roughness: .15, metalness: .2 });
     for (let x = -.8; x <= .81; x += .4) box(g, .07, .3, .4, viaduct, x, 0, .3);                 // the piers
     box(g, 1.85, .07, .5, viaduct, 0, .3, .3);                                                   // the deck
@@ -215,10 +413,23 @@ const BUILD = {
     return 1;
   },
   takada(g) { // the three-tier castle keep with its moat ringed by cherry trees — one of Japan's big three night-time cherry blossom spots
+    if (hasFineSight('takada')) return fineSpot(g, 'takada'); // (art review 12-11: rebuilt from the asset library; ?sightfine=off: the old one)
     add(g, new THREE.RingGeometry(1, 1.25, 36), riverMat, 0, .05, 0).rotation.x = -Math.PI / 2;
-    box(g, .8, .18, .7, M(0x9a9488), 0, 0, 0);
-    let y = .18; [[.66, .58, .3], [.48, .42, .26], [.34, .3, .22]].forEach(([w, d, h]) => { box(g, w, h, d, M(WHITE), 0, y, 0); y += h; hipRoof(g, w * 1.3, d * 1.3, .16, M(0x3d4650), y); y += .1; });
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .2; roundTree(g, Math.cos(a) * 1.45, Math.sin(a) * 1.45, .95, sakuraMat); }
+    // (b3-spots 12-09) Takada had no stone walls, only earthworks (土塁): the turret stands on a grassed bank, not on
+    // stone. The three-storey turret (三重櫓, rebuilt 1993): white plaster, grey tile, each roof's eave a thick white
+    // band (塗籠), a row of dark windows on each storey, a small gable (千鳥破風) on the first two roofs' fronts. [est]
+    box(g, .86, .14, .76, M(0x86b866), 0, 0, 0); box(g, .7, .04, .6, M(0x9a9488), 0, .14, 0);
+    let y = .18; [[.66, .58, .3], [.48, .42, .26], [.34, .3, .22]].forEach(([w, d, h], i) => {
+      box(g, w, h, d, M(0xf4f6f7), 0, y, 0); // (white plaster under the role of a plain wall: the close-up form leaves it white, sight-near.js)
+      for (const sz of [-1, 1]) for (let k = 0, n = 5 - i; k < n; k++) box(g, w * .09, h * .2, .012, M(0x2f3336), (k - (n - 1) / 2) * w / n, y + h * .45, sz * (d / 2 + .004));
+      for (const sx of [-1, 1]) for (let k = 0, n = 4 - i; k < n; k++) box(g, .012, h * .2, d * .1, M(0x2f3336), sx * (w / 2 + .004), y + h * .45, (k - (n - 1) / 2) * d / n);
+      y += h; box(g, w * 1.12, .03, d * 1.12, M(0xf4f6f7), 0, y, 0); hipRoof(g, w * 1.3, d * 1.3, .16, M(0x3d4650), y + .02);
+      if (i < 2) for (const sz of [-1, 1]) { const gb = add(g, prism([[-w * .2, 0], [w * .2, 0], [0, .1]], .06), M(0x3d4650), 0, y + .05, sz * d * .52); box(g, w * .3, .07, .012, M(0xf4f6f7), 0, y + .03, sz * d * .55); void gb; }
+      y += .12; });
+    box(g, .05, .02, .16, M(0x3d4650), 0, y - .03, 0);
+    // The outer water rim is 1.25; keep the whole cherry canopy on the bank and leave the bridge approach open.
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .2; if (Math.sin(a) > .92 && Math.abs(Math.cos(a)) < .32) continue;
+      roundTree(g, Math.cos(a) * 1.83, Math.sin(a) * 1.83, .95, sakuraMat); }
     // the red Gokuraku bridge over the moat, and paper lanterns round it for the night-time cherry blossom (11-06)
     box(g, .22, .04, .5, M(0xd8402f), 0, .1, 1.12); [-.12, .12].forEach(x => box(g, .02, .06, .5, M(0xd8402f), x, .14, 1.12));
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + .45; const l = ball(g, .045, M(0xfff1c4, { emissive: 0xffc96a, emissiveIntensity: .6 }), Math.cos(a) * 1.75, .32, Math.sin(a) * 1.75, 6); l.scale.y = 1.3; }
@@ -232,6 +443,7 @@ const BUILD = {
     return .65;
   },
   kinzan(g) { // Doyu-no-Warito, the mountain split in two by mining, with a mine mouth and a cart of gold
+    if (hasFineSight('kinzan')) return fineSpot(g, 'kinzan'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     // the split mountain is faceted like the relief around it: a ridge cut down the middle by a deep V, bare rock on the
     // steep faces and the cleft, the season's green on the gentler slopes and the shoulders
     const warito = part(g, 'warito'), portal = part(g, 'portal', 0, .7), cart = part(g, 'cart', 0, 1.3);
@@ -258,7 +470,8 @@ const BUILD = {
     // a little boarding pier: planks and mooring posts
     for (let i = 0; i < 14; i++) box(cove, .11 * k, .08 * k, .64 * k, i % 2 ? wood : pale, (-.95 + i * .115) * k, .07 * k, -.95 * k);
     for (const x of [-.94, .52]) for (const z of [-1.18, -.71]) cyl(cove, .035 * k, .035 * k, .34 * k, rim, x * k, 0, z * k, 8);
-    [[-.48, .2, 1], [.65, -.15, .82]].forEach(([x, z, s], i) => {
+    // (from afar one tub and its boatwoman must read: the nearer tub is drawn large, 12-12)
+    (SIGHT_FINE_ON ? [[-.3, .25, 2], [.8, -.5, 1.1]] : [[-.48, .2, 1], [.65, -.15, .82]]).forEach(([x, z, s], i) => {
       const t = new THREE.Group(); t.position.set(x * k, .05, z * k); t.scale.setScalar(s * k); boats.add(t);
       // the tub: a turned wooden hull, staves, two hoops and a seat board
       const profile = [[0, .015], [.35, .015], [.45, .22], [.45, .29], [.41, .3], [.4, .25], [.32, .06], [0, .06]].map(p => new THREE.Vector2(...p));
@@ -279,6 +492,7 @@ const BUILD = {
       add(oar, new THREE.BoxGeometry(.1, .26, .035), pale, .1, -.65, .22).rotation.x = -.3;
       for (let j = 0; j < 3; j++) { const w = add(cove, new THREE.TorusGeometry(.56 + j * .14, .009, 4, 40, Math.PI * .8), pale, x * k, .04, z * k); w.rotation.set(-Math.PI / 2, 0, i + .4); w.scale.set(s * k, s * k * .75, 1); }
       bake(t); t.userData.anim = true; anims.push({ o: t, kind: 'bob', ph: i * 2 }); // merged while still, then set bobbing
+      if (SIGHT_FINE_ON && !i) g.userData.signPiece = t; // (the near one is the place's own piece, grown on its own from afar: far-detail.js signature)
     });
     return .85;
   },
@@ -311,6 +525,7 @@ const BUILD = {
     return .7;
   },
   iwamuro(g) { // a free foot bath under a little roof, and an old wooden inn
+    if (hasFineSight('iwamuro')) return fineSpot(g, 'iwamuro'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     disc(g, .3, M(0x9fd8c8, { roughness: .2 }), 0, .08, .4); cyl(g, .34, .36, .07, M(0x9a948a), 0, 0, .4, 16);
     [[-.32, .1], [.32, .1], [-.32, .7], [.32, .7]].forEach(([x, z]) => cyl(g, .025, .025, .4, M(DARK), x, 0, z, 5));
     const r = new THREE.Mesh(prism([[-.45, 0], [.45, 0], [0, .2]], .8), M(0x5b4a3e)); r.position.set(0, .4, .4); g.add(r);
@@ -422,6 +637,7 @@ const BUILD = {
     return 1.6;
   },
   umigatari(g) { // the aquarium by the sea, with penguins lined up on the rocks
+    if (hasFineSight('umigatari')) return fineSpot(g, 'umigatari'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     box(g, 1.2, .55, .6, M(0xf6f7f8), 0, 0, -.4); box(g, 1.1, .4, .02, M(0x9cc9e8, { roughness: .1, metalness: .2 }), 0, .08, -.09);
     // the sea terrace: a long pool whose far edge meets the sea, so the water seems to run on into the Sea of Japan (11-06)
     box(g, 1.6, .06, .55, M(CONC), 0, 0, .55); box(g, 1.56, .02, .5, poolMat, 0, .06, .55);
@@ -432,6 +648,7 @@ const BUILD = {
     return .95;
   },
   akakura(g) { // a hot-spring village under Mt. Myoko, with an outdoor bath
+    if (hasFineSight('akakura')) return fineSpot(g, 'akakura'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     house(g, { w: .55, d: .45, h: .38, wall: 0xe9dcc4, roof: snowRoof, x: -.45, z: -.35, rh: .3 });
     house(g, { w: .5, d: .4, h: .32, roof: snowRoof, x: .45, z: -.45, rh: .3, ry: -.2 });
     house(g, { w: .45, d: .38, h: .3, wall: 0xf0e6d2, roof: snowRoof, x: .1, z: .55, rh: .26, ry: .3 });
@@ -439,6 +656,7 @@ const BUILD = {
     return .9;
   },
   nou(g) { // the crab street: stalls boiling red snow crabs, with a giant one on the roof
+    if (hasFineSight('nou')) return fineSpot(g, 'nou'); // (art3 sights 12-13: rebuilt from the asset library, sight-fine.js; ?sightfine=off: the old one)
     [[-.5, 0xd8402f, WHITE], [0, 0xff9f1c, WHITE], [.5, 0xd8402f, WHITE]].forEach(([x, a, b]) => stall(g, x, .3, a, b));
     house(g, { w: 1.5, d: .45, h: .42, wall: 0xf5f1ea, roof: 0x2b6cb0, z: -.25, rh: .15 }); crab(g, 0, .6, -.25, .75);
     for (let i = 0; i < 3; i++) crab(g, -.5 + i * .5, .22, .32, .35);
@@ -495,12 +713,15 @@ function bake(g) {
     if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(geo); done.push(o);
   });
   done.forEach(o => { o.parent.remove(o); o.geometry.dispose(); });
-  byMat.forEach((geos, mat) => { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true; g.add(m); });
-  g.traverse(o => { if (o.isMesh && !o.material.wireframe && o.material !== steamMat && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
+  byMat.forEach((geos, mat) => {
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (plainPlaceMaterials.has(mat)) plainPlaceMeshes.add(m);
+  });
+  g.traverse(o => { if (o.isMesh && !o.material.wireframe && o.material !== steamMat && !o.material.transparent) { o.castShadow = o.receiveShadow = true; if (isAnimated(o)) markMovingCaster(o); } });
 }
 
-Object.assign(BUILD, extraModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, bake, anims, riverMat, treeMats, mtnMat, near: NEARKIT }));
-const SIGHT_BUILD = sightModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, steam, riverMat, poolMat, treeMats, sakuraMat, near: NEARKIT });
+Object.assign(BUILD, extraModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, bake, anims, riverMat, treeMats, mtnMat, near: NEARKIT, fine: fineSpot }));
+const SIGHT_BUILD = sightModels({ THREE, M, add, box, cyl, ball, disc, house, prism, person, steam, riverMat, poolMat, treeMats, sakuraMat, near: NEARKIT, fineSeasonal });
 
 // a thin ring that pulses gently under whichever place is selected (it should frame the model, not outshine it)
 const pick = new THREE.Mesh(new THREE.RingGeometry(.95, 1.04, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }));
@@ -548,9 +769,34 @@ function nearForms(s, root, lawns = []) {
 // Its lawn is laid on the ground where the model stands when seen close, the first time the camera comes near.
 function layApron(s, scale, y) {
   const n = s.near, place = new THREE.Matrix4().compose(new THREE.Vector3(s.model.position.x, y, s.model.position.z), s.model.quaternion, new THREE.Vector3(scale, scale, scale));
-  if (n.apron) { s.model.remove(n.apron); n.apron.geometry.dispose(); n.meshes.splice(n.meshes.indexOf(n.apron), 1); }
+  if (n.apron) { spotShadowChanged(n.apron); s.model.remove(n.apron); n.apron.geometry.dispose(); n.meshes.splice(n.meshes.indexOf(n.apron), 1); }
   n.apron = NEARKIT.apron(n.lawns, place, (x, z) => SURF + heightAtXZ(x, z), seedOf(s.id)); n.apronScale = scale;
   if (n.apron) { s.model.add(n.apron); n.meshes.push(n.apron); }
+}
+// A sight rebuilt from the asset library (sight-fine.js): its close form is built the first time the camera comes
+// near, off the frame (a hundred thousand pieces take a moment), and joins the model's close-up meshes; until then the
+// far form stays. Returns how much of the close form is shown at this distance.
+// (how large it is drawn against a middling place: its close form changes nearer or farther by it, sight-fine.js
+// SIGHT_FINE.size; an arrival site's landmark at the middling distance)
+function fineClose(s, distance, dt) {
+  const f = s.fine, size = f.size ??= s.near?.half && !f.holder ? fineSize(s.near.half * s.k0) : 1;
+  // a place with trees is built again for the season (the trees are grown for one: bare, in leaf, in flower)
+  if (f.built && f.season !== S.season && fineFollowsSeason(f.id) && !f.pending) f.stale = true;
+  // Grow a neighbouring grove while still outside the first visible band.
+  // The extra margin is preparation only: it never changes the form weights.
+  const prepare = SIGHT_FINE.build * size + (ART.model ? 6 : 0);
+  if ((!f.built || f.stale) && !f.pending && distance < prepare) { f.pending = true;
+    if (s.fineBridges === undefined) bridgeFineWater(s);
+    const season = S.season;
+    setTimeout(() => { try { const group = fineSight(f.id, f.unit, { snow: ROOF_SNOW, wind: WIND, season }); 
+      if (f.group) { const old = new Set(); f.group.traverse(o => { if (o.isMesh) { old.add(o); o.geometry.dispose(); for (const m of [].concat(o.material)) m.dispose(); } });
+        s.near.meshes = s.near.meshes.filter(m => !old.has(m)); (f.holder || s.model).remove(f.group); }
+      (f.holder || s.model).add(group); f.group = group; f.season = season;
+      group.traverse(o => { if (o.isMesh && !o.userData.fineLamp) { setFade(o, 0); s.near.meshes.push(o); } });
+      s.near.w = -1; f.built = true; f.stale = false; spotShadowChanged(s.model); } catch (e) { console.error('fine sight ' + f.id, e); } f.pending = false; }, 0); }
+  const w = f.w = easeForm(f.w, f.built ? fineSightWeight(distance, size) : 0, dt); // (eased: never a cut, sight-fine.js SIGHT_FINE.ease)
+  if (f.group) for (const o of f.group.children) if (o.userData.fineLamp) o.visible = w > .5; // (the lit panes go with the close form)
+  return w;
 }
 function updateNearForm(s, w, drawn, changed, scale, y) {
   const n = s.near;
@@ -560,14 +806,29 @@ function updateNearForm(s, w, drawn, changed, scale, y) {
   if (!changed && n.w === w && probe.userData.fade === drawn * (probe === n.meshes[0] ? close : away)) return;
   n.w = w;
   n.meshes.forEach(m => setFade(m, drawn * close)); n.far.forEach(m => setFade(m, drawn * away));
+  fadedShadowChanged(s.model, w * drawn, n, changed);
 }
 
+// (winter line, eighth round 12-11: the ski hills' firs, reaching up the slope from Naeba, GALA and Ishiuchi, had
+// buried Kiyotsu Gorge — its cliffs and water gone under one fir wood.) Where a ski hill's firs may not stand, map
+// units: within `sight` of any other place on the map, inside a carved scenic patch (the gorge, the terraces) or
+// another arrival site's courts and roads (+ `site`), or within `water` of drawn water.
+const FIR_CLEAR = { sight: .55, scenic: .12, site: .12, water: .07 };
+const firClear = own => { const others = SPOTS.filter(o => o !== own && o.lonlat).map(o => ({ o, at: P(...o.lonlat), plan: scenicPlan(o.id), site: !!TERRAIN_SITES[o.id] }));
+  return (x, z) => {
+    if (waterNear(x, z, FIR_CLEAR.water) || arrivalContains(own, x, z, .05, P)) return false;
+    for (const { o, at, plan, site } of others) {
+      if (Math.hypot(x - at[0], z - at[1]) < FIR_CLEAR.sight) return false;
+      if (plan) { const [w, e, n, s] = plan.worldBounds, m = FIR_CLEAR.scenic; if (x > w - m && x < e + m && z > n - m && z < s + m) return false; }
+      if (site && arrivalContains(o, x, z, FIR_CLEAR.site, P)) return false;
+    }
+    return true; }; };
 function buildTerrainSpot(s) {
   const [x,z]=P(...s.lonlat), pk=pilotScale(x,z,'landmark');
   const k=TIER_SCALE[s.tier]*(s.scale||1)*pk;
   // (its court and approach paving go to the land like every model's, site-ground.js: it stands at the site's middle)
   const buildLandmark=(id,g)=>{g.scale.setScalar(k);BUILD[id](g);s.groundParts=takeGround(g,{skip:isAnimated,isWater:isWaterMat});NEARKIT.dress(g,{scale:k*SPOT_GROW_MIN,seed:seedOf(id)});};
-  const api={buildLandmark,landmarkLift: SITE_GROUND_ENABLED ? .004 : .04,THREE,M,add,box,cyl,ball,house,part,steam,anims,P,SURF,heightAtXZ,mtnMat,treeMats,padMats,modelRiverMat,snowRoof,pisteMat};
+  const api={buildLandmark,landmarkLift: SITE_GROUND_ENABLED ? .004 : .04,THREE,M,add,box,cyl,ball,house,part,steam,anims,P,SURF,heightAtXZ,mtnMat,treeMats,padMats,modelRiverMat,snowRoof,pisteMat,pisteEdgeMat,firMat,firSnowMat,firClear:firClear(s)};
   const site=buildScenicLandscape(s,api)||buildArrivalSite(s,api);
   if(!site) return false;
   const g=new THREE.Group();
@@ -576,7 +837,12 @@ function buildTerrainSpot(s) {
     layer.userData.part=name;g.attach(layer);
   }
   bake(g);
+  if(site.land)scene.add(site.land); // (a ski hill's runs and wood: the land's, so they stay when the place gives way; arrival-models.js SKI_LAND)
+  if(residualPlaceColourSupported(renderer))registerResidualPlaceColour(g,mesh=>plainPlaceMeshes.has(mesh)&&!isAnimated(mesh));
   s.near=nearForms(s,g);
+  // (art3 sights 12-13) a landmark rebuilt from the asset library (sight-fine.js): its close form goes into the landmark's
+  // own group (the place's scale is the landmark's there, not the site's), and it stays where the site put it
+  if(s.near)g.traverse(o=>{if(o.userData.fineSight&&!s.fine)s.fine={...o.userData.fineSight,built:false,pending:false,holder:o};});
   s.model=g;s.site=site;s.k0=k;s.pk=pk;s.ground=SURF+heightAt(...s.lonlat);s.area=null;
   s.nativeFocus=site.focus.clone();s.top=site.focus.clone();
   s.h0=Math.max(.3,site.bounds.max.y-s.ground);s.footR=0;
@@ -593,6 +859,8 @@ function buildTerrainSpot(s) {
 
 export function buildSpotModels() {
   SPOTS.forEach(s => {
+    // (a destination's place of a lower tier does not stand from afar, and is not shown there: far-view.js FAR_VIEW.stand)
+    if (STAND_ON && s.signature && !STAND.tiers.includes(s.tier)) s.lesserUntil = STAND.lesserUntil;
     if(s.terrainSite && buildTerrainSpot(s)) return;
     s.cityModel = CITY_ENABLED && ['marinepia','piabandai'].includes(s.id);
     const [x, z] = P(...s.lonlat); s.pk = pilotScale(x, z, 'landmark');
@@ -612,7 +880,11 @@ export function buildSpotModels() {
     g.userData.baseY = (new THREE.Box3().setFromObject(g).min.y - g.position.y) / k; // (before the close-up form: its footings go below the ground)
     const dressed = landmark && KIT[landmark.asset] || s.cityModel || anchorOf(s) ? null : NEARKIT.dress(g, { scale: k * SPOT_GROW_MIN, seed: seedOf(s.id) });
     bake(g);
-    s.near = dressed && nearForms(s, g, dressed.lawns);
+    if(!s.cityModel&&residualPlaceColourSupported(renderer))registerResidualPlaceColour(g,mesh=>plainPlaceMeshes.has(mesh)&&!isAnimated(mesh));
+    // (a place standing on its real spot, data/spots.json `anchor`, is not dressed; one rebuilt from the asset library still
+    // changes to its close form: art3 sights 12-13, Sado Kinzan)
+    s.near = dressed ? nearForms(s, g, dressed.lawns) : g.userData.fineSight && !s.cityModel && anchorOf(s) ? nearForms(s, g) : null;
+    if (g.userData.fineSight && s.near) s.fine = { ...g.userData.fineSight, built: false, pending: false }; // (its close form is the asset library's: fineClose)
     s.model = g; s.k0 = k; s.r0 = s.radius = spotRadius(s) * .85; s.h0 = (h + .25) * k;
     { const sz = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()); s.footR = Math.max(sz.x, sz.z) / 2 * .62; if (s.near) s.near.half = Math.max(sz.x, sz.z) / 2 / k; } // its reach at a middle zoom (GROW ≈ .6): trees and houses keep off it
     s.contextParts = g.children.filter(c => c.userData.part === 'site-context');
@@ -627,7 +899,30 @@ export function buildSpotModels() {
   });
   makeRoom();
   clearOfLines();
+  clearFineSights();
   layGround();
+  // First capture the stock footprints, water fit and near/far references.
+  // Terrain sites and city symbols keep their finer-grained live bounds.
+  for (const s of SPOTS) if (s.model && !s.site && !s.cityModel) batchPlace(s.model);
+  if(NATIVE_MAP_REQUESTED)registerPlaceShadowRoots(SPOTS);
+  if(NATIVE_PLACES_REQUESTED){
+    const plain=new Set(Object.values(mats));
+    registerNativePlaces(scene,SPOTS,m=>plain.has(m)&&m.onBeforeCompile===THREE.Material.prototype.onBeforeCompile);
+  }
+  // Reserve the close-sized model and its own ground/water, not the oversized symbol seen from afar.
+  const modelBounds = new THREE.Box3();
+  setSpotPropFootprints(SPOTS.flatMap(s => {
+    if (!s.model || modelBounds.setFromObject(s.model).isEmpty()) return [];
+    if (s.site?.land) modelBounds.expandByObject(s.site.land); // (its ski runs and wood keep the forest off too)
+    const m = s.model, k = s.terrainSite ? 1 : SPOT_GROW_MIN;
+    let x0=m.position.x+(modelBounds.min.x-m.position.x)*k, x1=m.position.x+(modelBounds.max.x-m.position.x)*k;
+    let z0=m.position.z+(modelBounds.min.z-m.position.z)*k, z1=m.position.z+(modelBounds.max.z-m.position.z)*k;
+    for (const p of groundOnMap(s.groundParts || [],m.position.x,m.position.z,m.rotation.y,(s.k0 || 1)*k)) {
+      const [a,b,c,d]=partBounds(p); x0=Math.min(x0,a); x1=Math.max(x1,b); z0=Math.min(z0,c); z1=Math.max(z1,d);
+    }
+    const pad=SPOT_PROP_MARGIN;
+    return [{ id:s.id, x0:x0-pad, z0:z0-pad, x1:x1+pad, z1:z1+pad }];
+  }));
   scene.add(pick);
 }
 // ---------- the ground the models handed over (site-ground.js) ----------
@@ -635,7 +930,7 @@ export function buildSpotModels() {
 // valley; the places with a close-up (areas/) and the Niigata city symbols keep theirs until those are done the same way.
 const KEEP_GROUND = new Set(['saito_villa', 'okutadami']);
 const WATER_HEX = new Set([0x36aa99, 0xbfe3f2]);
-const isWaterMat = m => [riverMat, modelRiverMat, coveMat, poolMat].some(w => w.color === m.color) || WATER_HEX.has(m.color?.getHex());
+const isWaterMat = m => [riverMat, modelRiverMat, coveMat, poolMat].some(w => w.color === m.color) || WATER_HEX.has(keyHex(m));
 // A laid patch takes the land's light and stops at the water's edge pixel by pixel, the edge the ground itself draws
 // (water-map.js), so a lawn or a court never covers a pond, a moat or a river.
 const patchMat = () => {
@@ -706,6 +1001,76 @@ function clearOfLines() {
     const [x, z, d] = best; s.ground = SURF + heightAtXZ(x, z); at.set(x, s.ground + .04, z); s.top.set(x, s.top.y, z); s.moved = true; s.steppedAside = d;
   }
 }
+// A sight rebuilt from the asset library stands at the houses' size (sight-fine.js), so what the toy model hid under
+// its bulk now shows: Settaya's point is 100 m from Miyauchi station and its storehouses stood in the station house.
+// Such a sight steps aside, as above, by the least that takes its yard off the stations and their platforms, the
+// railways, the roads, and the water: up to FINE_STEP_MAX map units.
+const FINE_STEP_MAX = .6;
+function fineYardBlocked(s, x, z, roads = true, part = fineYard(s.fine.id, s.fine.unit)) {
+  const k = s.k0 * SPOT_GROW_MIN, [w, d, cx, cz] = part.map(v => v * k), c = Math.cos(s.model.rotation.y), n = Math.sin(s.model.rotation.y), steps = 10;
+  for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+    const lx = cx + w * (i / steps - .5), lz = cz + d * (j / steps - .5), px = x + lx * c + lz * n, pz = z - lx * n + lz * c;
+    if (railDistance(px, pz) < .03 || hubStationDistance(px, pz) < STATION_CLEAR || wet(px, pz) || (roads && (nearRoad(px, pz) || onTransport(px, pz)))) return true; // (onTransport: sixteenth-unit cells of road beds and rails, too coarse to be a wall)
+  }
+  return false;
+}
+// Where it goes is weighed, in map units of stepping: every place within FINE_STEP_MAX whose yard is off the
+// tracks (and so the stations on them) and the water is a candidate; one with a road through its yard counts ROAD_COST farther (a lane through
+// a yard is drawn on the yard; the toy models stood on them too), one across a railway from the sight's own point
+// ACROSS_COST farther, so it keeps to its own side while there is any room there (Settaya is south-west of Miyauchi
+// station: the nearest free ground was across the Shinkansen to the east). The least is taken.
+const STATION_CLEAR = .1; // (a station house and its platform reach about this far from the station's point [est, from the view])
+const RAIL_CROSSED = .008, ROAD_COST = .12, ACROSS_COST = 1;
+// (a place with a moat: a road through the moat would run over the water. It moves as far as it must to keep the moat off the roads; a lane across its lawn costs what it costs any place)
+const ROAD_COST_WATER = .5;
+function crossesRail(x0, z0, x1, z1) {
+  const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .004));
+  for (let i = 0; i <= n; i++) if (railDistance(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) < RAIL_CROSSED) return true;
+  return false;
+}
+// where a rebuilt place finds room: [x, z, distance moved, across a railway, cost], or null when it stays or has nowhere
+function fineStep(s) {
+  const at = s.model.position; if (!fineYardBlocked(s, at.x, at.z)) return null;
+  let best = null;
+  for (let d = 0; d <= FINE_STEP_MAX; d += .02) for (let a = 0; a < (d ? 24 : 1); a++) {
+    if (best && d >= best[4]) break;
+    const x = at.x + Math.cos(a / 24 * 6.2832) * d, z = at.z + Math.sin(a / 24 * 6.2832) * d;
+    if (!onLand(lonOf(x), latOf(z)) || fineYardBlocked(s, x, z, false)) continue;
+    const across = crossesRail(at.x, at.z, x, z), cost = d + (across ? ACROSS_COST : 0) + (fineYardBlocked(s, x, z) ? ROAD_COST : 0)
+      + (fineWater(s.fine.id, s.fine.unit).some(part => fineYardBlocked(s, x, z, true, part)) ? ROAD_COST_WATER : 0); // (a road over the moat itself)
+    if (!best || cost < best[4]) best = [x, z, d, across, cost];
+  }
+  return best || false;
+}
+// The roads over a place's moat get their bridges (sight-fine.js fineBridges): asked once, when its close form is first
+// wanted, by when the village lanes are laid too.
+function bridgeFineWater(s) {
+  const f = s.fine, m = f.unit * s.k0 * SPOT_GROW_MIN, at = s.model.position, c = Math.cos(s.model.rotation.y), n = Math.sin(s.model.rotation.y);
+  roadGrid = null; // (made before the lanes were)
+  const items = fineBridges(f.id, (u, v) => nearRoad(at.x + (u * c + v * n) * m, at.z + (-u * n + v * c) * m));
+  s.fineBridges = items.length;
+  if (items.length) { const far = new THREE.Group(); fineFar(f.id, far, fineApi(), f.unit, items); far.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); s.model.add(far); }
+}
+function clearFineSights() {
+  for (const s of SPOTS) {
+    if (!s.fine || s.fine.holder || s.area) continue; // (a landmark in an arrival site stands where the site has it; one on its real spot, data `anchor`, stays there)
+    if (ART.model && s.id==='yahiko_park') {
+      // The transport data and the illustrated shrine overlap at true scale. The visitor pin
+      // stays geographic; the small garden sits in the gap between platform and pull-off.
+      const [sx,sz]=P(...SHRINE), x=sx+.23, z=sz+.649;
+      s.ground=SURF+heightAtXZ(x,z); s.model.rotation.y=0;
+      s.model.position.set(x,s.ground+.004,z); s.top.set(x,s.top.y,z); s.moved=true;
+      // In the reduced model the pond is a glass disc. Give its footprint to the water
+      // renderer, not the code which otherwise interprets low glass as grey pavement.
+      for(const part of s.groundParts || []) if(part.kind==='paving')part.kind='water';
+      continue;
+    }
+    const best = fineStep(s), at = s.model.position; if (best === null) continue;
+    if (!best) { s.linesThrough = true; continue; }
+    const [x, z, d, across] = best; if (!d) continue;
+    s.ground = SURF + heightAtXZ(x, z); at.set(x, s.ground + .04, z); s.top.set(x, s.top.y, z); s.moved = true; s.steppedAside = d; s.steppedAcrossRail = across;
+  }
+}
 // A model that frames a river (a gorge's walls, a weir) is set on the map's own river nearest its place, turned to run
 // along it, the strip's middle on the river's middle; the river stands for the strip. The model is re-centred on the
 // strip, so it grows about the river from afar and its banks stay either side of the water. Within RIVER_REACH map
@@ -738,7 +1103,7 @@ function setOnRiver(s, g, river, kNear) {
 export const siteGroundReport = [];
 function layGround() {
   const ground = (x, z) => SURF + heightAtXZ(x, z), lawnMat = patchMat(), paveMat = patchMat();
-  lawnMat.color = topMat.color; // (the land's own colour: it follows the season)
+  lawnMat.color = LAWN_COLOUR; // (the land's own colour: it follows the season)
   const placed = SPOTS.filter(s => s.groundParts?.length).map(s => {
     s.groundK = s.k0 * SPOT_GROW_MIN; // its size seen closest, where its ground then stays
     const m = s.model, parts = groundOnMap(s.groundParts, m.position.x, m.position.z, m.rotation.y, s.groundK);
@@ -753,7 +1118,11 @@ function layGround() {
     // (its lawn is laid here at every distance: the close-up no longer lays one of its own, sight-near.js apron)
     const lawns = parts.filter(p => p.kind === 'lawn');
     if (s.near) { s.near.lawns = []; if (!s.near.meshes.length && !s.near.far.length) s.near = null; }
-    for (const [list, mat] of [[lawns, lawnMat], [parts.filter(p => p.kind === 'paving'), paveMat]]) {
+    // (winter line 12-11) in a winter with little snow each place's lawn has its own colour: the snow's or the bare land's, as lies under it
+    let ownLawn = lawnMat;
+    if (lawns.length && WINTER_LAND.on && SNOW_PARTIAL) { let cover = null; const at = s.model.position;
+      ownLawn = patchMat(); ownLawn.color = lawnColour(() => cover ??= snowCoverAt(at.x, ground(at.x, at.z), at.z)); }
+    for (const [list, mat] of [[lawns, ownLawn], [parts.filter(p => p.kind === 'paving'), paveMat]]) {
       const geo = layPatches(list, ground, { seed });
       if (!geo) continue;
       const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
@@ -762,10 +1131,33 @@ function layGround() {
     siteGroundReport.push({ id: s.id, onRiver: s.onRiver && +s.onRiver.moved.toFixed(3), aside: s.steppedAside, blocked: s.linesThrough, parts: parts.map(p => p.kind + (p.kind === 'water' ? (p.realShare < SITE_GROUND.realShare ? '' : '=map') + (p.realShare * 100 | 0) + '%' : '') + ' ' + p.shape + ' ' + (p.a / CELL).toFixed(1) + 'x' + (p.b / CELL).toFixed(1) + '#' + p.colour.toString(16)) });
   }
   for (const s of SPOTS) if (s.onRiver) siteGroundReport.push({ id: s.id, onRiver: +s.onRiver.moved.toFixed(3), riverWidth: +(s.onRiver.width / CELL).toFixed(1) });
-  if (siteGround.children.length) scene.add(siteGround);
+  if (siteGround.children.length) {scene.add(siteGround);registerStaticSiteGround(scene,siteGround);}
 }
 const m = s => s.model.position;
 // Move the lesser of two places that stand in each other's way (show-law.js PLACE_ROOM).
+// do two rebuilt places' yards (sight-fine.js, as drawn: the place's lift too) meet, with FINE_APART between? Two of
+// them are kept apart by that, not by the circles round their longest sides: a long narrow place drawn larger (Teradomari's
+// street, 1.4 times) otherwise sent the aquarium north of it a kilometre and a half south, past it (12-13).
+const FINE_APART = .06;
+function fineYardsMeet(a, b, ax = a.model.position.x, az = a.model.position.z) {
+  const box = (s, px, pz) => { const k = s.k0 * SPOT_GROW_MIN, [w, d, cx, cz] = fineYard(s.fine.id, s.fine.unit).map(v => v * k), c = Math.cos(s.model.rotation.y), n = Math.sin(s.model.rotation.y);
+    return { hw: w / 2 + FINE_APART / 2, hd: d / 2 + FINE_APART / 2, c, n, x: px + cx * c + cz * n, z: pz - cx * n + cz * c }; };
+  const A = box(a, ax, az), B = box(b, b.model.position.x, b.model.position.z), dx = B.x - A.x, dz = B.z - A.z;
+  // the two boxes' axes: they meet unless one of the four separates them
+  for (const [ux, uz] of [[A.c, -A.n], [A.n, A.c], [B.c, -B.n], [B.n, B.c]]) {
+    const r = o => o.hw * Math.abs(o.c * ux - o.n * uz) + o.hd * Math.abs(o.n * ux + o.c * uz);
+    if (Math.abs(dx * ux + dz * uz) > r(A) + r(B)) return false;
+  }
+  return true;
+}
+function fineApartStep(s, o) {
+  const at = s.model.position;
+  for (let d = .02; d <= 2; d += .02) for (let i = 0; i < 24; i++) {
+    const a = i / 24 * 6.2832, x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+    if (!fineYardsMeet(s, o, x, z) && onLand(x / KX + C0[0], C0[1] - z / K) && !nearRiver(x, z, .05)) return [x, z];
+  }
+  return null;
+}
 function makeRoom() {
   const weight = s => (s.signature ? 0 : 10) + ({ S: 0, A: 1, B: 2 }[s.tier] ?? 2) + (s.generic ? 3 : 0);
   const fixed = s => s.signature || s.site || s.area || s.cityModel || WATER_SIDE[s.id] || s.onRiver || s.keepRiverAnchor;
@@ -773,10 +1165,17 @@ function makeRoom() {
   for (const s of order) {
     if (!fixed(s)) for (let pass = 0; pass < 3; pass++) {
       const at = s.model.position, q = placed.map(o => ({ o, d: Math.hypot(at.x - o.model.position.x, at.z - o.model.position.z), need: PLACE_ROOM * (s.r0 + o.r0) }))
-        .filter(n => n.d < n.need).sort((a, b) => (a.d - a.need) - (b.d - b.need))[0];
+        .filter(n => n.d < n.need && !(s.fine && n.o.fine && !fineYardsMeet(s, n.o))).sort((a, b) => (a.d - a.need) - (b.d - b.need))[0];
       if (!q) break;
       let dx = at.x - q.o.model.position.x, dz = at.z - q.o.model.position.z;
       if (q.d < 1e-4) { const a = [...s.id].reduce((n, c) => n + c.charCodeAt(0), 0); dx = Math.cos(a); dz = Math.sin(a); } else { dx /= q.d; dz /= q.d; }
+      // two rebuilt places: the least step, any way round, that takes this one's yard off the other's, on dry land this
+      // side of the river (not the circles' distance in five ways: that put the aquarium south of Teradomari, 12-13)
+      if (s.fine && q.o.fine) {
+        const way = fineApartStep(s, q.o);
+        if (!way) break;
+        const [x, z] = way; s.ground = SURF + heightAtXZ(x, z); at.set(x, s.ground + .04, z); s.top.set(x, s.ground + s.h0, z); s.moved = true; continue;
+      }
       // straight away first, then to either side: the first way that stays on dry land this side of the river
       const way = [0, .7, -.7, 1.4, -1.4].map(turn => { const c = Math.cos(turn), n = Math.sin(turn); return [dx * c - dz * n, dx * n + dz * c]; })
         .map(([ux, uz]) => [q.o.model.position.x + ux * q.need, q.o.model.position.z + uz * q.need])
@@ -797,19 +1196,93 @@ const tmp = new THREE.Vector3();
 export const GROW = spotGrow, GROW_MAX = SPOT_GROW_MAX;
 let grown = 1;
 const siteBox=new THREE.Box3();
+const spotPosition = new THREE.Vector3(), spotScale = new THREE.Vector3(), spotRotation = new THREE.Quaternion();
+const spotMoved = (a, b) => a.distanceToSquared(b) > 1e-18;
+const spotScaled = (obj, k) => {
+  if (!Number.isFinite(k)) return false;
+  const prev = obj.userData._shadowScale;
+  if (prev === undefined || Math.abs(k - prev) > Math.max(1e-4, Math.abs(prev) * 0.005)) {
+    obj.userData._shadowScale = k;
+    return prev !== undefined;
+  }
+  return false;
+};
+const spotMovedY = (obj, y) => {
+  if (!Number.isFinite(y)) return false;
+  const prev = obj.userData._shadowY;
+  if (prev === undefined || Math.abs(y - prev) > 1e-4) {
+    obj.userData._shadowY = y;
+    return prev !== undefined;
+  }
+  return false;
+};
+// What of a faded thing casts (fade.js setFade): a part casts whole past .6 of its fade, else not at all, unless its
+// shadow is thinned with the fade (a depth material of its own). Its shadow changes only where it stands.
+const shadowBox = new THREE.Box3();
+// (`kept`: where this fade was last told, one for each fade that is set on it)
+function fadedShadowChanged(obj, v, kept = obj.userData, changed = false) {
+  let casting = 0, thin = false;
+  if (obj.visible) obj.traverse(o => { if (o.isMesh && o.castShadow) { casting++; thin ||= !!o.customDepthMaterial; } });
+  const prev = kept._shadowFade, was = kept._shadowCasting;
+  kept._shadowCasting = casting;
+  if (prev === undefined && !changed) { kept._shadowFade = v; return false; }
+  if (!changed && casting === was && !(thin && Math.abs(v - prev) > 0.02)) return false;
+  kept._shadowFade = v;
+  spotShadowChanged(obj, { box: shadowBox.setFromObject(obj).clone() });
+  return true;
+}
+function spotFade(obj, v) {
+  setFade(obj, v);
+  fadedShadowChanged(obj, v);
+}
+const siteAt=new THREE.Vector3(), siteScale=new THREE.Vector3();
 function updateTerrainSpot(s,dt,dist) {
   const distance=camera.position.distanceTo(s.nativeFocus);
   const view=s.site.viewKind?placeViewState(camera,s.nativeFocus,{kind:s.site.viewKind,span:s.site.span}):null;
   for(const f of s.site.features) {
     if(f.legacy) {
       const grow=THREE.MathUtils.clamp(GROW(dist),SPOT_GROW_MIN,s.overviewScaleMax??GROW_MAX);
-      const k=s.k0*grow*(s.pk!==1?THREE.MathUtils.lerp(1,1/s.pk,overviewWeight(dist)):1);
+      // Keep the visit and its gate rooted. Outside the approach the shrine
+      // resumes the map's normal emblem scale and stands above the canopy.
+      const shrine=ART.model && s.id==='yahiko';
+      const overview=shrine?smooth(dist,16,24):1;
+      const w=shrine && stands(s) ? (s.standW=overview*smooth(distance,18,30)) : standWeight(s,distance);
+      const sign=grow*(s.pk!==1?THREE.MathUtils.lerp(1,1/s.pk,overviewWeight(dist)):1)*(w?farModelGrow(distance,s.id):1);
+      const k=s.k0*THREE.MathUtils.lerp(SPOT_GROW_MIN,sign,overview);
+      if (spotScaled(f.visual, k)) spotShadowChanged(f.visual, SPOT_MOVED);
       f.visual.scale.setScalar(k);
+      // (from afar the place's landmark stands on its plate, far-view.js FAR_VIEW.stand: its court and the cedars round it
+      // stay on the land)
+      if(stands(s)){const base=f.visual.userData.standBase??=f.visual.position.y;f.visual.position.y=base;f.visual.updateMatrixWorld(true);
+        const foot=f.visual.getWorldPosition(siteAt).y;standOn(s,f.visual,w,s._fv??1);f.visual.position.y=base+standLift(s,f.visual,w,foot);
+        if(spotMovedY(f.visual,f.visual.position.y))spotShadowChanged(f.visual,SPOT_MOVED);}
       continue;
     }
     const near=f.nearScale??1, far=f.farScale??near*3.15;
-    f.visual.scale.setScalar(near*siteEmphasis(dist,far/near));
+    const sign=FAR_DETAIL.signature.places[s.id], own=sign&&f.anchor.userData.part===sign.piece; // (the place's own piece, far-detail.js signature)
+    const k = near*siteEmphasis(dist,far/near)*(own?farSignatureGrow(dist,s.id):1);
+    if(own){ // (it stands where the table says at this zoom level, on the ground there, and turns to face south)
+      const t=farSignatureShare(dist,s.id),[east,south]=farSignatureAt(dist,s.id),rise=farSignatureRise(dist,s.id);let yaw=0;for(let o=f.anchor;o&&o!==s.model;o=o.parent)yaw+=o.rotation.y;
+      const at=f.anchor.getWorldPosition(siteAt),c=Math.cos(yaw),sn=Math.sin(yaw),key=east+','+south+','+rise;
+      // (on the highest ground under its plan as grown, so no part of it is in the hill: its footing takes up the rest;
+      // coming up out of its niche, `rise` of the way from the niche's floor to that)
+      let ground=-Infinity;if(east||south){const [half,back,front]=(f.visual.userData.foot||[0,0,0]).map(v=>v*k);
+        for(const dx of [-half,0,half])for(const dz of [-back,0,front])ground=Math.max(ground,heightAtXZ(at.x+east+dx,at.z+south+dz));}
+      f.visual.position.set(east*c-south*sn,east||south?(SURF+ground+.008-at.y)*rise:0,east*sn+south*c);
+      if(f.visual.userData.signAt!==key){f.visual.userData.signAt=key;spotShadowChanged(f.visual);}
+      f.visual.rotation.y=sign.face?-yaw*t:0;}
+    if (spotScaled(f.visual, k)) spotShadowChanged(f.visual, SPOT_MOVED);
+    f.visual.scale.setScalar(k);
   }
+  // (a place cut into the land stands by its one piece, far-view.js FAR_VIEW.stand.pieces: lifted clear of the land
+  // where it stands now. Kiyotsu's piece is set in place each frame above, the others keep the height they were built at)
+  const piece=stands(s)&&!!STAND.pieces[s.id]&&s.site.pieceStand!==null&&(s.site.pieceStand??=s.site.features.find(f=>!f.legacy&&f.anchor?.userData.part===STAND.pieces[s.id])||null);
+  if(piece){const v=piece.visual,own=FAR_DETAIL.signature.places[s.id]?.piece===STAND.pieces[s.id],base=own?v.position.y:(v.userData.standBase??=v.position.y);
+    v.position.y=base;v.updateMatrixWorld(true);const foot=v.getWorldPosition(siteAt).y,w=standWeight(s,distance);standOn(s,v,w,s._fv??1);const top=foot+standLift(s,v,w,foot);
+    v.position.y=base+Math.max(0,top-foot)/(v.parent.getWorldScale(siteScale).y||1);if(spotMovedY(v,v.position.y))spotShadowChanged(v,SPOT_MOVED);}
+  // (a place that is the land itself, FAR_VIEW.stand.lies: its oval and tag are laid under it, and it is drawn over the
+  // oval as it is, not lifted or grown, as the sketch's cut-out of it was)
+  if(stands(s)&&lies(s))standOn(s,s.model,standWeight(s,distance),s._fv??1);
   s.model.updateMatrixWorld(true);
   siteBox.setFromObject(s.site.identity);
   s.top.copy(s.nativeFocus);s.top.y=Math.max(s.top.y,siteBox.isEmpty()?s.top.y:siteBox.max.y)+.12;
@@ -818,25 +1291,133 @@ function updateTerrainSpot(s,dt,dist) {
   const to=S.current?.id===s.id||(visibleDistance<within&&!s.crowded)?1:s.crowded||visibleDistance>within*1.08?0:previous;
   const v=toward(previous,to,dt,FADE);
   const changed=v!==previous;
-  if(changed){s._fv=v;setFade(s.model,v);}
-  if(s.near)updateNearForm(s,sightNearWeight(distance),v,changed);
+  if(changed){s._fv=v;spotFade(s.model,v);}
+  if(s.near)updateNearForm(s,s.fine?fineClose(s,distance,dt):(s.near.eased=easeForm(s.near.eased,sightNearWeight(distance),dt)),v,changed); // (a landmark rebuilt from the asset library: its close form, sight-fine.js)
   for(const c of s.contextParts) {
     const stage=c.userData.detailStage;
     const weight=v*(view?(view[stage]??view.detail):siteDetailFade(Math.max(distance,dist),stage));
     // (it rises once and stands, instead of filling in with the zoom; motion-law.js STAGE_ENTRY)
     const fade=s.staged?stageStep(c.userData.entry||={},weight,dt):weight;
-    if(changed||c.userData.fade!==fade)setFade(c,fade);
+    if(changed||c.userData.fade!==fade)spotFade(c,fade);
   }
   for(const {object,stage} of s.site.viewLayers||[]) {
     const fade=v*(view?.[stage]??1);
-    if(changed||object.userData.fade!==fade)setFade(object,fade);
+    if(changed||object.userData.fade!==fade)spotFade(object,fade);
   }
+  if(s.site.land)s.site.land.visible=dist<SKI_LAND.until;
   s.site.distance=distance;
   if(view)s.site.view=view;
 }
 // Which places are shown from where the camera stands (show-law.js): in their fixed spread-out order, each one that
 // has room on screen.
 const seen = new THREE.Vector3();
+// The landmarks stood up from afar (far-view.js FAR_VIEW.stand; owner 12-12: 「在远景的时候，把这个地标立起来」, and
+// 「做个一模一样的」 sketch C, by the code that drew it). A destination's best-known place of the S and A tiers stands
+// grown on a warm white oval drawn flat on the screen, its name on a tag under it. 0 on the ground, 1 standing, by the
+// distance from the camera to the model like the growth it stands at (far-detail.js FAR_GEAR.models): one weight for
+// the growth, the oval and the tag.
+const STAND = FAR_VIEW.stand, STAND_ON = FAR_VIEW.on && FAR_DETAIL.on && STAND.on;
+const lies = s => STAND.lies.includes(s.id);
+// (stands: has a plate and a tag; a place that `lies` has them but is not lifted or grown)
+export const stands = s => STAND_ON && !!s.signature && STAND.tiers.includes(s.tier);
+const standWeight = (s, away) => s.standW = stands(s) ? smooth(away, ...FAR_DETAIL.models.range) : 0;
+// the growth from afar goes to the standing places only (with the stand off, to every place as before)
+const standGrow = (s, away) => !STAND_ON || stands(s) && !lies(s) ? farModelGrow(away, s.id) : 1;
+// The oval is drawn on the screen after the land and what is on it and before the standing models (renderOrder; the
+// native map's land and houses go first of all, native-map/index.js beginMap): it covers the ground as the sketch's
+// did, and the model is drawn whole over it. Not depth-tested, so no hill cuts it.
+export const PLATE_ORDER = 8, STANDING_ORDER = 8.5;
+const standAt = new THREE.Vector3(), standV = new THREE.Vector3(), standM = new THREE.Matrix4();
+// The model's outline, once, in its own units: its farthest points in 66 directions (what stands on the ground: not
+// the smoke, sparks or moving things, not the close-up form). Seen from afar its box on the screen is theirs.
+const STAND_DIRS = (() => { const d = [[0, 1, 0], [0, -1, 0]];
+  for (const e of [-60, -30, 0, 30]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, c = Math.cos(e * Math.PI / 180);
+    d.push([Math.cos(a) * c, Math.sin(e * Math.PI / 180), Math.sin(a) * c]); }
+  return d; })();
+function outlineOf(s, root) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), best = STAND_DIRS.map(() => [-Infinity, 0, 0, 0]);
+  const skip = new Set([...anims.map(a => a.o), ...(s.contextParts || []), ...(s.near?.meshes || [])]);
+  const take = (x, y, z) => STAND_DIRS.forEach((d, i) => { const k = d[0] * x + d[1] * y + d[2] * z; if (k > best[i][0]) best[i] = [k, x, y, z]; });
+  const visit = o => { if (skip.has(o) || o.userData.detailStage) return;
+    if (o.isMesh && !o.isSprite && o.geometry?.attributes.position) {
+      standM.multiplyMatrices(inv, o.matrixWorld); const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 4000));
+      const at = i => standV.fromBufferAttribute(pos, i).applyMatrix4(standM);
+      if (o.isInstancedMesh) { const im = new THREE.Matrix4(); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+        for (let j = 0; j < o.count; j++) { o.getMatrixAt(j, im); for (let c = 0; c < 8; c++) { standV.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z).applyMatrix4(im).applyMatrix4(standM); take(standV.x, standV.y, standV.z); } } }
+      else for (let i = 0; i < pos.count; i += step) { at(i); take(standV.x, standV.y, standV.z); }
+    }
+    for (const c of o.children) visit(c); };
+  visit(root);
+  const pts = best.filter(b => b[0] > -Infinity); root.traverse(o => { if (o.isMesh) o.renderOrder = STANDING_ORDER; });
+  return { pts: Float32Array.from(pts.flatMap(b => [b[1], b[2], b[3]])), half: pts.length ? Math.max(...pts.map(b => Math.hypot(b[1], b[3]))) : .3 };
+}
+// How far to lift `root` (its foot at world height `foot`) so no bump of the land under it cuts into it: w of the way.
+const liftAt = new Float32Array(9);
+function standLift(s, root, w, foot) {
+  if (!(w > .001)) return 0;
+  const o = root.userData.standOutline ||= outlineOf(s, root), r = o.half * root.getWorldScale(standAt).x * .8; // (round its middle)
+  root.getWorldPosition(standAt); let top = -Infinity;
+  for (let i = 0; i < 9; i++) { const a = i * Math.PI / 4; top = Math.max(top, heightAtXZ(standAt.x + (i < 8 ? Math.cos(a) * r : 0), standAt.z + (i < 8 ? Math.sin(a) * r : 0))); }
+  return Math.max(0, SURF + top - foot) * w;
+}
+// Mark `root` as what stands for `s` this frame (w how far it has stood up, drawn how much of it is there); its oval
+// and tag are laid once everything has moved (layPlates).
+function standOn(s, root, w, drawn) { s.standRoot = root; s.standDrawn = drawn; s.standW = w; }
+let plateGeometry;
+// The oval as the sketch drew it (compose-page.js), in the middle of a canvas as large as the largest oval with its
+// shadow (so its texture keeps one size), redrawn when the oval's size on the screen changes by a pixel. One material
+// and texture per standing place, all of one kind (one pipeline).
+const PLATE_PAD = STAND.plate.blur + STAND.plate.drop + 3, PLATE_W = 2 * (STAND.plate.most + PLATE_PAD), PLATE_H = 2 * (STAND.plate.most * STAND.plate.flat + PLATE_PAD);
+function paintPlate(D, rx, gold, ratio) {
+  const P = STAND.plate, ry = rx * P.flat, c = D.material.map.image, w = PLATE_W, h = PLATE_H;
+  const x = c.getContext('2d'); x.setTransform(ratio, 0, 0, ratio, 0, 0); x.clearRect(0, 0, w, h);
+  x.save(); x.shadowColor = P.shadow; x.shadowBlur = P.blur * ratio; x.shadowOffsetY = P.drop * ratio;
+  x.fillStyle = P.fill; x.beginPath(); x.ellipse(w / 2, h / 2, rx, ry, 0, 0, Math.PI * 2); x.fill(); x.restore();
+  x.save(); x.strokeStyle = gold ? P.gold : P.line; x.lineWidth = gold ? P.goldWidth : P.lineWidth;
+  x.beginPath(); x.ellipse(w / 2, h / 2, rx - P.inset[0], ry - P.inset[1], 0, 0, Math.PI * 2); x.stroke(); x.restore();
+  D.material.map.needsUpdate = true;
+}
+const plateNdc = new THREE.Vector3();
+// Lay every standing place's oval and tag where its model is on the screen now.
+function layPlates() {
+  const H = renderer.domElement.clientHeight || innerHeight, W = renderer.domElement.clientWidth || innerWidth, ratio = renderer.getPixelRatio?.() || 1;
+  const tan = Math.tan(camera.fov * Math.PI / 360), P = STAND.plate, T = STAND.tag;
+  camera.updateMatrixWorld();
+  for (const s of SPOTS) {
+    const root = s.standRoot, w = root ? s.standW : 0, drawn = root ? s.standDrawn : 0, D = s.plate; s.standRoot = null;
+    if (!(w > .001 && drawn > .01 && root?.visible !== false)) { if (D) D.visible = false; s.onPlate = false; continue; }
+    // its box on the screen, now
+    const o = root.userData.standOutline ||= outlineOf(s, root); root.updateMatrixWorld(true);
+    let x0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < o.pts.length; i += 3) { standV.set(o.pts[i], o.pts[i + 1], o.pts[i + 2]).applyMatrix4(root.matrixWorld).project(camera);
+      const x = (standV.x * .5 + .5) * W, y = (-standV.y * .5 + .5) * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    root.getWorldPosition(standAt); const depth = -standV.copy(standAt).applyMatrix4(camera.matrixWorldInverse).z;
+    if (!(depth > 0) || !isFinite(x0)) { if (D) D.visible = false; s.onPlate = false; continue; }
+    const rx = THREE.MathUtils.clamp((x1 - x0) * P.width, P.least, P.most), ry = rx * P.flat, cx = (x0 + x1) / 2, cy = y1 - ry * P.foot;
+    let plate = D;
+    if (!plate) {
+      plateGeometry ||= new THREE.PlaneGeometry(1, 1);
+      const ratio0 = ratio, cv = document.createElement('canvas'); cv.width = Math.ceil(PLATE_W * ratio0); cv.height = Math.ceil(PLATE_H * ratio0);
+      const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+      // (not transparent, so it is drawn in the opaque list by its order; its own blending lays it over the land)
+      const m = new THREE.MeshBasicMaterial({ map, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+      plate = s.plate = new THREE.Mesh(plateGeometry, m); plate.name = 'stand-plate:' + s.id; plate.renderOrder = PLATE_ORDER;
+      plate.frustumCulled = false; plate.castShadow = plate.receiveShadow = false; scene.add(plate);
+    }
+    const want = Math.round(rx);
+    if (plate.userData.rx !== want) { plate.userData.rx = want; paintPlate(plate, want, s.tier === 'S', plate.material.map.image.width / PLATE_W); }
+    // coming in, it fades and draws in under the model
+    const size = (.72 + .28 * w) * Math.min(1, drawn * 1.5), k = rx / want * size, per = 2 * depth * tan / H, pw = PLATE_W, ph = PLATE_H;
+    const at = (px, py) => plateNdc.set((px / W * 2 - 1) * depth * tan * camera.aspect, (1 - py / H * 2) * depth * tan, -depth).applyMatrix4(camera.matrixWorld);
+    plate.position.copy(at(cx, cy)); plate.quaternion.copy(camera.quaternion); plate.scale.set(pw * per * k, ph * per * k, 1);
+    plate.material.opacity = Math.min(1, w * 1.25) * Math.min(1, drawn); plate.visible = true; plate.updateMatrixWorld();
+    // its tag (labels.js, anchored by its top 4 px under this point): its middle `below` px under the oval's lower edge
+    s.onPlate = w > .5 && drawn > .5;
+    const tall = T.size[s.tier === 'S' ? 'S' : 'A'] * T.tall;
+    (s.plateFoot ||= new THREE.Vector3()).copy(at(cx, cy + ry * size + T.below - tall / 2 - 4));
+  }
+}
 // The room a place asks for on screen: its symbol's ring from afar; seen close, no more than the model itself is wide
 // (two models that stand apart on the ground do not crowd each other out of a close view).
 const roomOf = s => s.near?.w && s.near.half ? THREE.MathUtils.lerp(s.radius, Math.min(s.radius, s.near.half * s.model.scale.x * 1.15), s.near.w) : s.radius;
@@ -846,38 +1427,71 @@ function placeSelection() {
   const things = SPOTS.map(s => {
     seen.copy(s.model.position).project(camera);
     const depth = seen.z < 1 ? camera.position.distanceTo(s.model.position) : 0;
-    return { rank: s.rank, pinned: S.current?.id === s.id, crowded: s.crowded, away: !depth || Math.abs(seen.x) > 1.2 || Math.abs(seen.y) > 1.2,
-      x: seen.x * halfWidth, y: seen.y * halfHeight, radius: depth ? roomOf(s) * focal / depth : 0 };
+    // (a standing place, far-view.js FAR_VIEW.stand, comes first by its tier, then the map's order, and keeps `gap` px
+    // from those kept before it, as sketch C chose: counted from where it is on the screen now, without the hysteresis
+    // the flags have, and only among those on the screen)
+    const w = s.standW || 0, radius = depth ? roomOf(s) * focal / depth : 0, up = w > .001;
+    return { rank: STAND_ON ? (stands(s) ? { S: 0, A: 1 }[s.tier] * 100 : 1000) + s.rank : s.rank, pinned: S.current?.id === s.id, crowded: up ? false : s.crowded,
+      away: !depth || Math.abs(seen.x) > (up ? 1 : 1.2) || Math.abs(seen.y) > (up ? 1 : 1.2),
+      x: seen.x * halfWidth, y: seen.y * halfHeight, radius: radius + (Math.max(radius, STAND.gap / 2 / CROWDING.hide) - radius) * w };
   });
   const out = crowdedOut(things);
-  SPOTS.forEach((s, i) => { s.crowded = out.has(i); });
+  SPOTS.forEach((s, i) => { s.crowded = out.has(i) && !(ART.model && s.id==='yahiko_park'); });
+}
+// The one piece a place is known by grows on its own from afar (far-detail.js signature): a model marks it as
+// userData.signPiece, standing on its own foot (its origin), at the scale it was built at.
+function growSignature(s, dist) {
+  const piece = s.model.userData.signPiece; if (!piece) return;
+  const k = farSignatureGrow(dist, s.id), off = FAR_DETAIL.signature.places[s.id]?.offshore, parent = s.model.scale.x || 1;
+  const key = off ? k + ',' + parent + ',' + (s.standW || 0).toFixed(3) : k; if (piece.userData.signK === key) return;
+  piece.userData.signBase ??= piece.scale.x; piece.userData.signK = key; piece.scale.setScalar(piece.userData.signBase * k);
+  // (and goes out onto open water as it grows, if the table says so: its near edge `gap` past the shore, whatever its size)
+  // (not while the place stands on its plate, far-view.js FAR_VIEW.stand: there the plate sets it out from the shore)
+  if (off) { const home = piece.userData.signHome ??= piece.position.clone(), t = farSignatureShare(dist, s.id) * (1 - (s.standW || 0));
+    const out = t * ((off.shore + off.gap) / parent + off.half * piece.scale.x) / Math.hypot(...off.toward);
+    piece.position.x = home.x + off.toward[0] * out; piece.position.z = home.z + off.toward[1] * out; }
+  spotShadowChanged(piece, SPOT_MOVED);
 }
 export function animateSpots(dt, t, dist) {
   const big = THREE.MathUtils.clamp(GROW(dist), 1, GROW_MAX);
   placeSelection();
+  setFineLamps(DAY_STATE.night, MODEL_NIGHT.lamp.gain); // (the rebuilt places' lit windows, sight-fine.js)
   SPOTS.forEach(s => {
     if(s.site){updateTerrainSpot(s,dt,dist);return;}
     // one law for every model: a place with a close-up comes all the way down to its real size (area.unit);
     // one without keeps shrinking a little up close — never smaller on screen either way
     const siteDistance=s.contextParts.length||s.area?camera.position.distanceTo(s.model.position):dist;
+    // (the far view's gear goes by the distance from the camera to the model, far-detail.js FAR_GEAR; a place by the
+    // county's edge measured from where it stands at home, not where it is moved to)
+    const away=s.homeXZ?Math.hypot(camera.position.x-s.homeXZ[0],camera.position.y-s.model.position.y,camera.position.z-s.homeXZ[1]):camera.position.distanceTo(s.model.position);
     const g = s.area ? areaLandmarkScale(dist,s.area,s.k0,s.pk||1)/s.k0
       : s.cityModel ? citySpotGrow(dist) : !s.signature ? sightGrow(dist) : THREE.MathUtils.clamp(GROW(dist), SPOT_GROW_MIN, s.overviewScaleMax ?? GROW_MAX),
       // (pk: smaller inside the mountain pilot up close and in the middle distance; full size again in the overview, where
       // every place should read at a glance)
-      k = s.k0 * g * (s.pk && s.pk !== 1 ? THREE.MathUtils.lerp(1, 1 / s.pk, overviewWeight(dist)) : 1);
+      k = s.k0 * g * (s.pk && s.pk !== 1 ? THREE.MathUtils.lerp(1, 1 / s.pk, overviewWeight(dist)) : 1) * (s.fine ? fineFarLift(dist) : 1)
+        * standGrow(s, away); // (12-11: larger again from afar, far-detail.js; the rebuilt places with the rest. 12-12: the standing places only)
+    { const edge = farModelPlace(away, s.id); // (a place by the county's edge steps inside it from afar, far-detail.js edge)
+      if (edge) { s.homeXZ ||= [s.model.position.x, s.model.position.z]; const [ex, ez] = P(edge[0], edge[1]), x = s.homeXZ[0] + (ex - s.homeXZ[0]) * edge[2], z = s.homeXZ[1] + (ez - s.homeXZ[1]) * edge[2];
+        if (x !== s.model.position.x || z !== s.model.position.z) { s.model.position.x = x; s.model.position.z = z; s.top.x = x; s.top.z = z; spotShadowChanged(s.model, SPOT_MOVED); } } }
     const origin = cityLandmarkOrigin(s.model);
     const local = cityProportionWeight(origin.x, origin.z);
-    const actual = fittedScale(k, s.model.userData.cityScaleMax) * (1 + (CITY_VIEW.landmarkScale - 1) * local), relative = actual / s.k0;
+    const actual = ART.model && s.id==='yahiko_park' ? s.k0*SPOT_GROW_MIN : fittedScale(k, s.model.userData.cityScaleMax) * (1 + (CITY_VIEW.landmarkScale - 1) * local), relative = actual / s.k0;
+    spotScale.copy(s.model.scale);
+    const previousY = s.model.position.y;
     s.model.scale.setScalar(actual);
+    growSignature(s, dist);
     s.model.userData.groundRatio = s.groundK ? s.groundK / actual : 1; // (what moves on its ground keeps to it: the swans)
     const close = local * CITY_VIEW.near;
     const resting = Math.max(.004, -(s.model.userData.baseY || 0) * actual + .004);
     // seen close it comes down onto the ground (from afar it stands a little above it, clear of what the ground does)
-    const nearW = s.near ? sightNearWeight(camera.position.distanceTo(s.model.position)) : 0;
+    const nearW = s.fine ? fineClose(s, camera.position.distanceTo(s.model.position), dt) : s.near ? (s.near.eased = easeForm(s.near.eased, sightNearWeight(camera.position.distanceTo(s.model.position)), dt)) : 0;
     // (its ground is the land's now, site-ground.js: it stands on it at every distance)
     const lift = SITE_GROUND_ENABLED ? resting : .04 + (resting - .04) * Math.max(close, nearW);
-    s.model.position.y = s.ground + lift;
-    s.top.y = s.ground + close * lift + Math.max(.3 - .24 * close, s.h0 * relative);
+    s.model.position.y = s.ground + lift; s.model.updateMatrixWorld(true);
+    // (from afar it stands on its plate, far-view.js FAR_VIEW.stand: lifted by as much as the plate's face is above its foot)
+    const sw = standWeight(s, away), stand = standLift(s, s.model, sw, s.ground + lift); if (sw > .001) standOn(s, s.model, sw, s._drawn ?? 1);
+    s.model.position.y = s.ground + lift + stand;
+    s.top.y = s.ground + close * lift + Math.max(.3 - .24 * close, s.h0 * relative) + stand;
     s.radius = s.r0 * relative; // the selection ring follows the model as it is drawn now, not the icon-sized maximum
     // the model shows wherever there is room for it (crowdedOut), and within its own limit if data/spots.json gives one,
     // fading in place
@@ -888,17 +1502,23 @@ export function animateSpots(dt, t, dist) {
       : toward(s._fv ?? 1, to, dt, FADE);
     if (s.staged) s.model.scale.y = actual * riseHeight(v);
     const drawn = (s.staged ? riseVeil(v) : v) * (s.model.userData.groupFade ?? 1); // (a Niigata city symbol also fades while its group changes arrangement)
-    const visibilityChanged = drawn !== (s._drawn ?? 1);
-    s._fv = v; if (visibilityChanged) { s._drawn = drawn; setFade(s.model, drawn); }
+    // Prime the final fade material on the first frame, even at full opacity.
+    // Otherwise crossing a visibility limit during a wheel gesture replaces
+    // every material of a landmark at once, invalidating all staged programs.
+    const visibilityChanged = drawn !== (s._drawn ?? 1) || (ART.model && s._drawn === undefined);
+    s._fv = v; if (visibilityChanged) { s._drawn = drawn; spotFade(s.model, drawn); }
+    if (spotScaled(s.model, s.model.scale.x + s.model.scale.y) || spotMovedY(s.model, s.model.position.y)) spotShadowChanged(s.model, SPOT_MOVED);
     if (s.near) updateNearForm(s, nearW, drawn, visibilityChanged, actual, s.ground + Math.max(SIGHT_NEAR.rest, -(s.model.userData.baseY || 0) * actual + SIGHT_NEAR.rest));
     const contextWeight = siteDetailFade(Math.max(siteDistance, dist));
     s.contextParts.forEach(c => {
       const around = s.staged ? stageStep(c.userData.entry ||= {}, s.entry.standing ? contextWeight : 0, dt) : 1;
       const contextFade = drawn * (s.staged ? riseVeil(around) : contextWeight);
       c.scale.setScalar(c.userData.nativeScale/actual); c.scale.y *= riseHeight(around);
-      if (visibilityChanged||c.userData.fade !== contextFade) setFade(c, contextFade);
+      if (visibilityChanged||c.userData.fade !== contextFade) spotFade(c, contextFade);
+      else if (contextFade > 0.01 && spotScaled(c, c.scale.x + c.scale.y)) spotShadowChanged(c, SPOT_MOVED);
     });
   });
+  layPlates();
   grown = big;
   // the ground each shown model stands over now: the houses under it are not drawn (fade.js)
   const holes = CITY_VIEW_UNIFORMS.uPlaceHoles.value; holes.fill(0);
@@ -908,11 +1528,18 @@ export function animateSpots(dt, t, dist) {
   });
   anims.forEach(a => {
     const o = a.o;
+    if (!a._shadowMarked) {
+      a._shadowMarked = true;
+      o.traverse(m => { if (m.isMesh && m.castShadow) markMovingCaster(m); });
+    }
     if (a.kind === 'extra') { a.update(t); }
-    else if (a.kind === 'steam') { const u = (t * .35 + a.ph) % 1; o.position.y = a.y + u * .9; o.scale.setScalar(.6 + u * 1.4); o.material.opacity = .5 * (1 - u); }
+    else if (a.kind === 'steam') { const u = (t * .35 + a.ph) % 1, R = WINTER_READ, k = R ? Math.min(1, ROOF_SNOW.value * 1.35) : 0, [up, wide, thick] = R ? R.steam.map(v => 1 + (v - 1) * k) : [1, 1, 1]; // (sixth round: thicker and taller in winter)
+      o.position.y = a.y + u * .9 * up; o.scale.setScalar((.6 + u * 1.4) * wide); o.material.opacity = Math.min(.9, .5 * thick) * (1 - u); }
     else if (a.kind === 'paddle') { o.rotation.x = Math.sin(t * 1.3 + a.ph) * .2; o.rotation.z = Math.cos(t * 1.3 + a.ph) * .12; }
     else if (a.kind === 'bob') { o.position.y = .05 + Math.sin(t * 1.6 + a.ph) * .03; o.rotation.y = Math.sin(t * .4 + a.ph) * .6; o.rotation.z = Math.sin(t * 1.3 + a.ph) * .06; }
     else if (a.kind === 'cable') { const g = (t * .05 + a.ph) % 2, u = g < 1 ? g : 2 - g; o.position.copy(a.a).lerp(a.b, u); o.position.y -= .1; }
+    else if (a.kind === 'night') { o.visible = DAY_UNIFORMS.uLights.value > .5; }
+    else if (a.kind === 'day') { o.visible = !(DAY_UNIFORMS.uLights.value > .5); }
     else if (a.kind === 'burst') { if (eventOn(a.place ??= SPOTS.find(s => s.id === a.of), S.season)) { const s = .85 + .15 * Math.sin(t * 3); o.scale.setScalar(s); o.rotation.y = t * .3; } } // the sign stays all year; it is alive only while the event is on
     else if (a.kind === 'leap') { const u = (t * .45) % 1.6; const k = Math.min(u, 1); o.position.set(.35 - .5 + k, .06 + Math.max(0, Math.sin(k * Math.PI)) * .6, .55); o.rotation.z = -Math.cos(k * Math.PI) * 1.1; o.visible = u < 1; }
   });

@@ -15,30 +15,41 @@
 // Boats and aircraft shrink closer in, like the trains; road cars keep their route-matched physical size.
 // Landmarks come down toward true size with the houses (SHRINK).
 import * as THREE from 'three';
-import { scene, camera, P, K, KX, C0, SURF, SEA, lift, lonOf, latOf } from './scene.js';
+import { scene, camera, renderer, P, K, KX, C0, SURF, SEA, lift, lonOf, latOf, markMovingCaster, spotShadowChanged, SPOT_MOVED } from './scene.js';
 import { D, SPOTS } from './data.js';
-import { onLand, nearRiver, inPref } from './world.js';
+import { onLand, nearRiver, movers as lineActors } from './world.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAtXZ } from './relief.js';
 import { SHRINK, setFade } from './fade.js';
-import { trainScale, stationScale } from './scale-law.js';
+import { SHINKANSEN_STOPS } from './shinkansen-stops.js';
+import { trainScale, stationScale, lineStationScale, railScale, CITY_RAIL_SCALE } from './scale-law.js';
 import { WITHIN } from './show-law.js';
 import { FADE, toward } from './motion-law.js';
 import { CITY_VIEW, cityProportionWeight } from './city-view.js';
 import { cityLandmarkOrigin } from './city-landmark.js';
 import { CLEAR } from './details.js';
-import { stationPlacement, inCity, CITY_ENABLED, CITY_ANCHORS, fittedScale } from './city-layout.js';
-import { getRoadPaths } from './transport.js';
-import { createRoadTraffic } from './road-traffic.js';
+import { SIGHT_FINE_ON, fineBuilding } from './sight-fine.js';
+import { stationPlacement, inCity, CITY_ENABLED, CITY_ANCHORS, fittedScale, cityRailWeight } from './city-layout.js';
+import { liveTrafficDensity } from './quality.js';
+import { NATIVE_TRAFFIC_REQUESTED,registerNativeTraffic } from './native-map/traffic.js';
+import { batchTrafficParts } from './traffic-rigid-batch.js';
+import { registerRigidDetail,rigidTrafficBatchSupported } from './three-rigid-detail-batch.js';
 
 const movers = [], marks = [];
-let roadTraffic = null;
-export const trafficItems = () => ({ marks, stations, movers, cars: roadTraffic }); // for checks (devtools.js)
-const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .6, flatShading: true }, o));
+// fishing boats: how many there are, and how many the traffic density setting sends out now (animateTraffic)
+const fishing = { boats: 0, out: 0 };
+// (the cars on the roads are gone, 12-16: the owner had them removed until they are made again, with cause, near by)
+export const trafficItems = () => ({ marks, stations, movers, fishing }); // for checks (devtools.js, tools/graphics-water-traffic-smoke.cjs)
+const plainTrafficMaterials=new WeakSet(),rigidTrafficParts=new WeakSet();
+const M = (c, o = {}) => {
+  const material=new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .6, flatShading: true }, o));
+  if(Object.keys(o).every(k=>k==='roughness'||k==='metalness'))plainTrafficMaterials.add(material);
+  return material;
+};
 const WHITE = M(0xf6f6f3), NAVY = M(0x1c3a78), RED = M(0xd8402f), GLASS = M(0x2a3442), BLUE = M(0x2f6fc0);
 const wet = (x, z) => !onLand(x / KX + C0[0], C0[1] - z / K);
 const toLonLat = (x, z) => [x / KX + C0[0], C0[1] - z / K];
-function add(g, geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
+function add(g, geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); if(plainTrafficMaterials.has(mat))rigidTrafficParts.add(m); return m; }
 // a white fan of foam, bright at the stern (z = 0) and gone `len` behind it
 function wake(len, w0, w1) {
   const pos = [], col = [], idx = [], N = 10;
@@ -193,23 +204,42 @@ function tokiMesse() {
 }
 
 // ---------- Shinkansen stations: platforms either side of the line under long canopies, the station house beside ----------
-const STATIONS = [[139.0617, 37.9116, 1, '新潟'], [138.9396, 37.6478], [138.8521, 37.4473], [138.9196, 37.2193], [138.2526, 37.0836], [137.8622, 37.0436]];
+const STATIONS = SHINKANSEN_STOPS;
 const stations = [];
+// inner: where a platform's inner edge is built, from the line's middle; line: half the embankment's top (world.js RAIL_W .44) and a little room
+const STATION_FIT = Object.freeze({ inner: .235, line: .25 });
 function station(curve, u, big, name) {
   const p = curve.getPointAt(u), t = curve.getTangentAt(u), g = new THREE.Group(), L = big ? 1.5 : 1, roof = big ? M(0xdfe6ec) : M(0xc9d2da);
   if (name) { g.name = 'station:' + name; g.userData.stationName = name; }
   g.position.copy(p); g.position.y = Math.max(p.y, ...[-.5, 0, .5].flatMap(a => [0, .6].map(b => SURF + heightAtXZ(p.x + t.x * a + t.z * b, p.z + t.z * a - t.x * b)))); g.rotation.y = Math.atan2(t.x, t.z); // on the highest ground under it (where the line runs in a tunnel)
-  [-1, 1].forEach(sd => {
-    add(g, new THREE.BoxGeometry(.13, .1, L), M(0xd8d2c6), sd * .3, .05, 0);                         // the platform
-    for (let i = 0; i < 4; i++) add(g, new THREE.BoxGeometry(.015, .32, .015), M(0x8a949e), sd * .3, .26, -L * .4 + i * L * .8 / 3);
-    if (!big) { const c = add(g, new THREE.BoxGeometry(.22, .025, L * .9), roof, sd * .3, .43, 0); c.rotation.z = -sd * .12; }
+  // Each side of the line is its own group (platform, posts, canopy, and the station house on its side), so the two
+  // can close up to the line as it narrows (animateTraffic, STATION_FIT): the station keeps its own size on screen
+  // (scale-law.js lineStationScale) while its platforms always stand at the embankment's edge. Niigata Station (big)
+  // is the city's landmark, not a thing on the line: its sides stay where they are built and it keeps stationScale.
+  const sides = [-1, 1].map(sd => { const side = new THREE.Group(); g.add(side); return side; });
+  if (!big) { g.userData.sides = sides; g.userData.cityRail = cityRailWeight(lonOf(p.x), latOf(p.z)); }
+  [-1, 1].forEach((sd, i) => {
+    add(sides[i], new THREE.BoxGeometry(.13, .1, L), M(0xd8d2c6), sd * .3, .05, 0);                         // the platform
+    for (let k = 0; k < 4; k++) add(sides[i], new THREE.BoxGeometry(.015, .32, .015), M(0x8a949e), sd * .3, .26, -L * .4 + k * L * .8 / 3);
+    if (!big) { const c = add(sides[i], new THREE.BoxGeometry(.22, .025, L * .9), roof, sd * .3, .43, 0); c.rotation.z = -sd * .12; }
   });
-  if (big) { add(g, new THREE.BoxGeometry(.86, .03, L * .95), roof, 0, .46, 0); add(g, new THREE.BoxGeometry(.6, .05, L * .95), M(0xeef3f6), 0, .49, 0); } // one big shed over all tracks
+  const fine = big && SIGHT_FINE_ON; // (art3 sights 12-13: Niigata Station from the asset library; ?sightfine=off: as it was)
+  if (fine) { // one big shed over all tracks: a shallow silver vault on its ribs, not the two flat white boards it was
+    const vault = new THREE.CylinderGeometry(1, 1, L * .95, 18, 1, true, -.62, 1.24).rotateX(-Math.PI / 2); vault.scale(.86 / (2 * Math.sin(.62)), .5, 1);
+    const shed = new THREE.Mesh(vault, M(0xc8d0d6, { roughness: .45, metalness: .25, side: THREE.DoubleSide })); shed.position.y = .46 - .5 * Math.cos(.62); shed.castShadow = true; g.add(shed);
+    for (let k = 0; k < 7; k++) add(g, new THREE.BoxGeometry(.88, .012, .012), M(0x8e979f), 0, .462, -L * .45 + k * L * .9 / 6);
+  } else if (big) { add(g, new THREE.BoxGeometry(.86, .03, L * .95), roof, 0, .46, 0); add(g, new THREE.BoxGeometry(.6, .05, L * .95), M(0xeef3f6), 0, .49, 0); } // one big shed over all tracks
   // the station house beside the line: white with a glass band and a green JR stripe
   const w = big ? .45 : .26, d = big ? 1 : .5, h = big ? .36 : .26, x = .3 + .065 + w / 2 + .02;
-  add(g, new THREE.BoxGeometry(w, h, d), M(0xf4f4f1), x, h / 2, 0);
-  add(g, new THREE.BoxGeometry(w + .005, h * .32, d + .005), M(0x5f7d96, { roughness: .3 }), x, h * .55, 0);
-  add(g, new THREE.BoxGeometry(w + .008, .025, d + .008), M(0x2e9a4a), x, h * .9, 0);
+  if (fine) { // the library's modern hall (modern.js): white panels, the glass front and canopy toward the town, lit at night; 1 unit = 100 m
+    const hall = fineBuilding('modern-hall', { length: d * 100, width: w * 100, height: h * 100, glass: .55, canopy: 1, skin: 0 }, .01, 4120);
+    hall.position.set(x, 0, 0); hall.rotation.y = -Math.PI / 2; hall.name = 'niigataStationHall'; sides[1].add(hall);
+    add(sides[1], new THREE.BoxGeometry(w * .98, .02, d * .99), M(0x2e9a4a), x, h * .9, 0); // (the green JR band, kept: it says JR from afar)
+  } else {
+  add(sides[1], new THREE.BoxGeometry(w, h, d), M(0xf4f4f1), x, h / 2, 0);
+  add(sides[1], new THREE.BoxGeometry(w + .005, h * .32, d + .005), M(0x5f7d96, { roughness: .3 }), x, h * .55, 0);
+  add(sides[1], new THREE.BoxGeometry(w + .008, .025, d + .008), M(0x2e9a4a), x, h * .9, 0);
+  }
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   g.name = big ? 'niigataStation' : 'shinkansenStation';
   scene.add(g); stations.push(g);
@@ -267,20 +297,8 @@ function buildBridges() {
   });
 }
 
-// Road surfaces and traffic share the same sampled routes, including their bridge and tunnel heights.
-function buildCars() {
-  roadTraffic = createRoadTraffic({ routes: getRoadPaths(), scene, camera,
-    clearance(x, z) {
-      if (!inPref(lonOf(x), latOf(z))) return 0;
-      let gap = 1;
-      for (const [a, b, radius] of taken) gap = Math.min(gap, Math.hypot(x - a, z - b) - radius);
-      return gap;
-    },
-  });
-}
-
 export function buildTraffic() {
-  buildBridges(); buildCars();
+  buildBridges();
   // the place models' footprints first (their spots are fixed); then the stations, each snapped to the nearest point of a
   // Shinkansen line. Niigata is pinned to its shared source anchor; other stations retain the previous local search.
   const spotFeet = [];
@@ -316,43 +334,69 @@ export function buildTraffic() {
     const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal'), p = plane(); scene.add(p);
     movers.push({ obj: p, curve, speed: .02, off: .1, fly: true });
   }
+  for (const { obj, fly } of movers) if (!fly) obj.traverse(o => { if (o.castShadow) markMovingCaster(o); });
   // ferry terminals where the boats come in (data/transit.json ports): Niigata's bigger
   Object.entries(D.transit?.ports || {}).forEach(([id, [lon, lat]]) => { const q = coastNear(lon, lat, .05); if (q) { const g = terminal(q, id === 'ngt'); if (g) g.name = 'terminal ' + id; } });
   // landmarks
   tokiMesse();
   [[138.515, 38.327], [138.531, 38.066], [138.813, 37.76], [137.86, 37.045], [139.42, 38.19]].forEach(([lon, lat]) => { const c = coastNear(lon, lat); if (c) { const g = lighthouse(c); if (g) g.name = 'lighthouse ' + lon + ',' + lat; } });
   [[139.225, 37.985, 2], [138.245, 37.185, 1]].forEach(([lon, lat, n]) => { const q = coastNear(lon, lat, .05); if (q) { const g = cranes(q, n); if (g) g.name = 'cranes ' + lon + ',' + lat; } });
+  if(renderer.backend?.isWebGPUBackend&&new URLSearchParams(globalThis.location?.search||'').get('trafficrigidbatch')!=='off'){
+    // These are static assemblies (the root may be scaled with zoom). Do not
+    // move or rebake live movers, bridge pages, or transparent wakes here.
+    for(const root of [...stations,...marks])batchTrafficParts(root,rigidTrafficParts);
+  }
+  if(rigidTrafficBatchSupported(renderer))for(const {obj} of movers){
+    registerRigidDetail(obj,{kind:'traffic',authored:o=>rigidTrafficParts.has(o)});
+  }
+  if(NATIVE_TRAFFIC_REQUESTED)registerNativeTraffic(scene,{movers:movers.map(m=>m.obj),special:lineActors.length});
 }
 
-const q = new THREE.Vector3(), tmp = new THREE.Vector3();
+// Curves write into these targets; only copied positions and rotations survive the loop.
+const p = new THREE.Vector3(), q = new THREE.Vector3(), ahead = new THREE.Vector3(), tmp = new THREE.Vector3();
 // zoom tiers: lighthouses, cranes and fishing boats come in below `within` (userData), fading in place; the stations,
 // Toki Messe, the jetfoil and the plane stay at every distance, so from afar Niigata reads as its station and tower
 let lastT = null;
-function tier(o, zoom, dt) {
+// The plane's shadow is seen (a dark plane on the fields, from Kakuda), so it keeps it. It is drawn over the saved
+// static sun map like a landmark's (scene.js updateSpotShadows): each frame it moved, and scene.js puts back and draws
+// again only where its shadow was and is, once that is a texel away. Before, the caster audit found it moved every 30
+// frames and drew the whole 4096² map again for it.
+const planeShadowAt = new THREE.Vector3();
+function tier(o, zoom, dt, enabled=true) {
   const w = o.userData.within; if (!w) return;
   // each thing by its own distance from the camera, so a low view shows the near ones and not the far ones;
   // the bridges are one mesh over the whole map and go by the zoom level
   const dist = o.userData.wide ? zoom : camera.position.distanceTo(o.position);
-  const cur = o.userData.fv ?? 1, to = dist < w ? 1 : dist > w * 1.08 ? 0 : cur;
+  const cur = o.userData.fv ?? 1, to = !enabled ? 0 : dist < w ? 1 : dist > w * 1.08 ? 0 : cur;
   const v = toward(cur, to, dt, FADE);
   if (v !== cur) { o.userData.fv = v; setFade(o, v); }
 }
 export function animateTraffic(t, dist) {
   const dt = lastT === null ? 1 : Math.min(.1, Math.max(0, t - lastT)); lastT = t;
-  marks.forEach(g => tier(g, dist, dt)); movers.forEach(m => tier(m.obj, dist, dt)); bridges.forEach(b => tier(b, dist, dt)); roadTraffic?.update(t);
+  const density=liveTrafficDensity();
+  marks.forEach(g => tier(g, dist, dt)); bridges.forEach(b => tier(b, dist, dt));
   const k = trainScale(dist);
+  let boats=0,out=0;
   movers.forEach(m => {
+    const enabled=!m.bob||(boats++*.61803398875)%1<density;
+    if(m.bob&&enabled)out++;
+    tier(m.obj,dist,dt,enabled);
+    if(!enabled&&m.obj.userData.fv===0)return;
     if (m.obj.scale.x !== k) m.obj.scale.setScalar(k);
     const raw = ((t * m.speed + m.off) % 1 + 1) % 1; let u = raw, fwd = 1;
     if (m.ping) { u = m.u0 + (m.u1 - m.u0) * (raw < .5 ? raw * 2 : 2 - raw * 2); fwd = raw < .5 ? 1 : -1; }
-    const p = m.curve.getPointAt(u); q.copy(m.curve.getPointAt(m.curve.closed ? (u + .003) % 1 : THREE.MathUtils.clamp(u + .003 * fwd, 0, 1)));
+    m.curve.getPointAt(u, p);
+    m.curve.getPointAt(m.curve.closed ? (u + .003) % 1 : THREE.MathUtils.clamp(u + .003 * fwd, 0, 1), q);
     if (m.ping && m.side) { tmp.set(q.z - p.z, 0, p.x - q.x).normalize().multiplyScalar(m.side * fwd); p.add(tmp); q.add(tmp); } // keeps to its own side of the ferry's line
     m.obj.position.copy(p); if (m.bob) m.obj.position.y += Math.sin(t * 2 + m.off * 9) * m.bob * k;
     if (m.fly) { // the plane leans into its turns and points along its climb
-      m.obj.lookAt(q); const ahead = m.curve.getPointAt((u + .02) % 1), turn = ((ahead.x - q.x) * (q.z - p.z) - (ahead.z - q.z) * (q.x - p.x)) * 40;
+      m.obj.lookAt(q); m.curve.getPointAt((u + .02) % 1, ahead);
+      const turn = ((ahead.x - q.x) * (q.z - p.z) - (ahead.z - q.z) * (q.x - p.x)) * 40;
       m.obj.rotateZ(THREE.MathUtils.clamp(turn, -.5, .5));
+      if (!m.obj.position.equals(planeShadowAt)) { planeShadowAt.copy(m.obj.position); spotShadowChanged(m.obj, SPOT_MOVED); }
     } else m.obj.lookAt(q.x, m.obj.position.y, q.z);
   });
+  fishing.boats=boats; fishing.out=out;
   const s = SHRINK.value;
   marks.forEach(g => {
     const origin = cityLandmarkOrigin(g);
@@ -360,11 +404,16 @@ export function animateTraffic(t, dist) {
     const v = fittedScale(s * g.userData.k, g.userData.cityScaleMax) * (1 + (CITY_VIEW.landmarkScale - 1) * local);
     if (g.scale.x !== v) g.scale.setScalar(v);
   });
-  const ks = stationScale(dist);
+  const kc = stationScale(dist), kl = lineStationScale(dist), kr = railScale(dist);
   stations.forEach(g => {
     const origin = cityLandmarkOrigin(g);
     const local = cityProportionWeight(origin.x, origin.z);
-    const v = ks * (1 + (CITY_VIEW.landmarkScale - 1) * local);
+    const v = (g.userData.sides ? kl : kc) * (1 + (CITY_VIEW.landmarkScale - 1) * local);
     if (g.scale.x !== v) g.scale.setScalar(v);
+    if (!g.userData.sides) return;
+    // the platforms' inner edges (at STATION_FIT.inner in the station's own units) come in to the embankment's edge
+    const rail = kr + (CITY_RAIL_SCALE - kr) * (g.userData.cityRail || 0);
+    const shift = Math.min(0, STATION_FIT.line * rail / v - STATION_FIT.inner);
+    g.userData.sides.forEach((side, i) => { const x = (i ? 1 : -1) * shift; if (side.position.x !== x) side.position.x = x; });
   });
 }

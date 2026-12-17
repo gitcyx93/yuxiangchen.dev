@@ -3,8 +3,12 @@
 // and the list of trees its plot asks the map to plant (HOUSE_PLOTS).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LOOK } from './assets/core/look.js';
+const DESIGN = LOOK.albedo.house, hexOf = lin => new THREE.Color().setRGB(...lin).getHex();
 
-export const HOUSE_GLASS = 0x607b80; // the window panes' colour (houses.js lights them at night)
+export const HOUSE_GLASS = 0x667d88; // the window panes' colour (houses.js lights them at night)
+// the engawa's and the glass doors' panes: they show the sky, a bright band along the ground floor (DESIGN.md 「玻璃缘侧」); lit at night like the others
+export const HOUSE_SKY_GLASS = hexOf(DESIGN.glassSky), HOUSE_GLASS_FRAME = hexOf(DESIGN.glassFrame);
 const C = {
   plaster: 0xf5f1e7, white: 0xfaf8f0, timber: 0xd9c4a0, wood: 0x8a5f3e,
   dark: 0x4b3d33, glass: HOUSE_GLASS, frame: 0xe2d8c4, stone: 0xb3ad9c,
@@ -49,6 +53,14 @@ function windows(parts, w, d, y, h, count, back = true) {
     if (back) opening(parts, x, y, -d / 2, width * .85, h, Math.PI);
   }
 }
+// A floor's windows as one band (midview 12-13; the owner of the round before: 「那个楼也没有任何细节」). A town's
+// apartments and offices are icons at every distance and some 4–8 px tall from 10 to 30 away: their windows, each a
+// pane in a frame a fifth of a pixel wide, averaged into the wall's grey and the block read as a plain box. In one band
+// a floor (a ribbon window, a balcony's shaded recess) the floors show as dark lines across the wall from as far as
+// a floor is a pixel or two (map-rules §3: 8–16 px a simple shape, but what makes it this kind of building must show).
+// The band is the windows' glass, so at night the floors light up along it (houses.js uLights); fewer faces than the
+// panes it replaces.
+const band = (parts, x, y, z, w, h, turn = 0) => opening(parts, x, y, z, w, h, turn);
 function entry(parts, w, z, { x = 0, h = .024, glass = C.dark, step = .009 } = {}) {
   opening(parts, x, .002, z, w, h, 0, glass, C.wood, 'entry');
   parts.push(body(w + .009, step, .0025, C.stone, x, 0, z + step / 2, 1));
@@ -117,7 +129,10 @@ function combine(geometries, roof = false) {
 // along the back, a tree, the car by the door. Without it a town was roofs scattered on one flat colour; with it the
 // plots of neighbouring houses meet and the ground between the roofs has a surface and an edge that catches the light.
 const ASPHALT = 0x8d9296, LINE = 0xf2f0e8, PINE = 0x3f6b4a, LEAF = 0x5f8f55, TORII = 0xd8452f, WATER = 0x6fb6d6;
-const GRASS = 0x9cc97a, SOIL = 0x9a7b5c, GRAVEL = 0xc9c3b2, HEDGE = 0x4f8a52, PAVING = 0xd8d2c2, LAWN = 0xb4d68a;
+// (12-09, b2-house: a farm's, a house's and a town house's plot is the design's large pale gravel yard #CFC8BA, not a tan
+// earth pad or a lawn; along the street a low concrete-block wall #B9B5AA instead of a dark board fence: DESIGN.md
+// 「大块空院」「矮墙」, japan-look/README.md 4)
+const GRASS = 0x9cc97a, SOIL = 0x9a7b5c, GRAVEL = hexOf(DESIGN.gravel), HEDGE = 0x4f8a52, PAVING = 0xd8d2c2, LAWN = 0xb4d68a, BLOCK = hexOf(DESIGN.block);
 // (a plot's own things, apart from its house, are marked: the middle-distance house keeps them, mid-houses.js)
 const yard = (p, ...parts) => { for (const g of parts) g.userData.yard = true; p.push(...parts); };
 const car = (p, x, z, hex, turn = false) => { const w = turn ? .017 : .009, d = turn ? .009 : .017; yard(p, body(w, d, .005, hex, x, .0085, z, 1), body(w * .78, d * .55, .004, 0xdfe6ea, x, .0135, z, 1)); };
@@ -142,6 +157,9 @@ const LIFT = .0055;
 const SHADE = 0x8f8a6e;
 const ground = (p, w, d, hex, top = .004, x = 0, z = 0) => yard(p, body(w + .016, d + .016, LIFT + .0012 + .008, SHADE, x, -.008, z, 1), body(w, d, top + LIFT + .008, hex, x, -.008, z, 1));
 const hedge = (p, w, d, x, z, h = .009, hex = HEDGE) => yard(p, body(w, d, h + LIFT, hex, x, .003, z, 1));
+// a low concrete-block wall along the plot's street side (ブロック塀, about a metre: japan-look/README.md 4), its coping a
+// shade lighter, open where the yard meets the lane (spans: [x0, x1] along the front)
+const blockWall = (p, z, spans, h = .0075) => { for (const [a, b] of spans) { hedge(p, b - a, .0035, (a + b) / 2, z, h, BLOCK); yard(p, body(b - a + .001, .0045, .001, 0xd6d2c8, (a + b) / 2, .003 + h + LIFT, z, 1)); } };
 const rows = (p, w, d, x, z, n = 4) => { for (let i = 0; i < n; i++) yard(p, body(w, d / n * .55, .003 + (i % 2) * .0015, [0x6fa35a, 0x8cc063, 0x5f8f55, 0xcfd86a][i % 4], x, .004 + LIFT, z - d / 2 + d * (i + .5) / n, 1)); };
 
 const models = {}, plots = {};
@@ -154,10 +172,10 @@ function type(name, build) {
 }
 
 type('farm', (p, r) => {
-  ground(p, .176, .136, 0xcdbd95, .0035, 0, .004); rows(p, .034, .05, -.066, .03); hedge(p, .176, .007, 0, -.062, .012);
+  ground(p, .176, .136, GRAVEL, .0035, 0, .004); blockWall(p, .0705, [[-.087, -.03], [.045, .087]]); rows(p, .034, .05, -.066, .03); hedge(p, .176, .007, 0, -.062, .012);
   for (const [x, h] of [[-.07, .06], [-.045, .072], [-.018, .064], [.01, .076], [.038, .062]]) tree(p, x, -.056, h, PINE); round(p, .07, -.054, .06); // the windbreak of tall cedars at its back (屋敷林), one zelkova among them
   tree(p, -.08, -.03, .058, PINE); tree(p, -.08, -.004, .05, PINE); round(p, .075, .054, .04, 0xe98a3c);                                  // … round the corner, and a persimmon by the yard
-  p.push(body(.116, .077, .034, C.timber), body(.039, .050, .026, C.plaster, .053, 0, .003));
+  p.push(body(.116, .077, .034), body(.1166, .0776, .014, C.timber, 0, 0, 0, 1), body(.039, .050, .026, C.plaster, .053, 0, .003)); // (white plaster over a band of deep boards, as the farmhouse is close up: from afar a dark box read as a brown barn)
   for (const x of [-.039, .039]) opening(p, x, .010, .0385, .030, .017);
   for (const x of [-.039, -.013, .013, .039]) opening(p, x, .010, -.0385, .018, .017, Math.PI);
   p.push(body(.105, .014, .004, C.wood, 0, 0, .043, 1));
@@ -168,8 +186,8 @@ type('farm', (p, r) => {
   r.push(lean(.109, .020, .025, .030, .047));
 });
 type('home', (p, r) => {
-  ground(p, .146, .13, LAWN, .004, 0, .008); hedge(p, .146, .008, 0, -.053, .012); hedge(p, .008, .09, -.069, -.012, .012);
-  ground(p, .03, .04, GRAVEL, .0046, .052, .048); car(p, .052, .048, 0xe9e6dc); round(p, -.05, .05, .036); tree(p, .058, -.036, .042, PINE);
+  ground(p, .146, .13, GRAVEL, .004, 0, .008); blockWall(p, .0715, [[-.072, -.026], [-.006, .034]]); hedge(p, .146, .008, 0, -.053, .012); hedge(p, .008, .09, -.069, -.012, .012);
+  ground(p, .03, .04, 0xbdb6a8, .0046, .052, .048); car(p, .052, .048, 0xe9e6dc); round(p, -.05, .05, .036); tree(p, .058, -.036, .042, PINE);
   p.push(body(.075, .060, .032), body(.028, .041, .024, C.timber, .025, 0, -.003));
   opening(p, .020, .013, .030, .024, .013);
   for (const x of [-.020, .020]) opening(p, x, .012, -.030, .020, .013, Math.PI);
@@ -179,8 +197,8 @@ type('home', (p, r) => {
   r.push(lean(.036, .022, .024, .029, .040, -.017));
 });
 type('town', (p, r) => {
-  ground(p, .124, .124, 0xcfc6ae, .0032, 0, .006); ground(p, .024, .036, ASPHALT, .0038, -.048, .044); car(p, -.048, .044, 0x5f7f9c);
-  hedge(p, .124, .007, 0, -.054, .014, 0x6b5a48); round(p, .048, .05, .034, 0x86b866);
+  ground(p, .124, .124, GRAVEL, .0032, 0, .006); ground(p, .024, .036, ASPHALT, .0038, -.048, .044); car(p, -.048, .044, 0x5f7f9c);
+  hedge(p, .124, .007, 0, -.054, .012, BLOCK); round(p, .048, .05, .034, 0x86b866);
   p.push(body(.064, .064, .058), body(.0645, .065, .020, C.timber, 0, 0, 0, 1));
   windows(p, .056, .064, .040, .012, 2);
   opening(p, -.015, .006, .0325, .025, .021, 0, C.glass, C.wood);
@@ -190,7 +208,7 @@ type('town', (p, r) => {
   r.push(lean(.076, .018, .028, .033, .040));
 });
 type('kura', (p, r) => {
-  ground(p, .11, .1, LAWN, .0028, 0, .004); hedge(p, .11, .006, 0, -.045, .014, C.white); tree(p, .042, .03, .05, PINE); round(p, -.042, .034, .03, 0xf2b8c6);
+  ground(p, .11, .1, GRAVEL, .0028, 0, .004); hedge(p, .11, .006, 0, -.045, .014, C.white); tree(p, .042, .03, .05, PINE); round(p, -.042, .034, .03, 0xf2b8c6);
   p.push(body(.050, .042, .046, C.white, 0, 0, 0, .64), body(.052, .044, .006, C.stone));
   entry(p, .020, .021, { h: .028, step: .008 });
   opening(p, 0, .035, .021, .013, .008, 0, C.dark, C.white);
@@ -208,7 +226,7 @@ type('block', (p, r) => {
   ground(p, .15, .02, LAWN, .0042, 0, -.05); for (const x of [-.055, -.02, .02, .055]) round(p, x, -.05, .036, Math.abs(x) < .03 ? 0xf2b8c6 : LEAF);
   p.push(body(.098, .074, .103, C.white));
   for (const x of [-.032, .032]) opening(p, x, .012, .037, .023, .016);
-  for (const y of [.037, .061, .085]) windows(p, .088, .074, y, .012, 3);
+  for (const y of [.037, .061, .085]) { band(p, 0, y, .037, .084, .012); band(p, 0, y, -.037, .084, .012, Math.PI); }
   for (const z of [-.019, .019]) opening(p, .049, .038, z, .017, .047, Math.PI / 2);
   entry(p, .020, .037, { h: .024, step: .012 });
   p.push(body(.035, .023, .014, C.plaster, -.022, .107, -.019));
@@ -283,10 +301,10 @@ type('apartment', (p, r) => {
   ground(p, .19, .018, LAWN, .0044, 0, -.05); for (const x of [-.07, -.03, .03, .07]) round(p, x, -.05, .04);
   p.push(body(.136, .082, .106, C.plaster), body(.024, .025, .115, C.white, .060, 0, -.031));
   for (const y of [.010, .042, .074]) {
-    for (const x of [-.04725, -.01575, .01575, .04725]) {
-      if (y > .010 || x < .04) opening(p, x, y + .004, .041, .020, .021);
-      opening(p, x, y + .004, -.041, .020, .021, Math.PI);
-    }
+    // the balconies' side: each floor's glass doors one shaded band (the ground floor's stops short of the entry)
+    if (y > .010) band(p, 0, y + .004, .041, .128, .021); else band(p, -.0155, y + .004, .041, .097, .021);
+    // the corridor's side: a ribbon of windows
+    band(p, 0, y + .006, -.041, .128, .017, Math.PI);
     if (y === .010) continue;
     p.push(body(.146, .019, .003, 0x9d968a, 0, y - .003, .049, 1)); // (the balcony's slab, dark: the shadow line under each floor)
     p.push(body(.146, .003, .009, C.frame, 0, y, .057, 1));
@@ -300,11 +318,11 @@ type('office', (p, r) => {
   ground(p, .16, .14, PAVING, .003); for (const x of [-.065, .065]) round(p, x, .062, .036); hedge(p, .09, .008, 0, .064, .006);
   p.push(body(.120, .100, .075, C.white), body(.100, .082, .085, C.plaster, -.006, .075, -.006));
   for (const x of [-.038, .038]) opening(p, x, .012, .050, .030, .023);
-  windows(p, .108, .100, .043, .021, 3);
+  band(p, 0, .043, .050, .104, .021); band(p, 0, .043, -.050, .104, .021, Math.PI);
   for (const y of [.085, .111, .137]) {
-    for (const x of [-.036, -.006, .024]) opening(p, x, y, .035, .023, .016);
-    for (const z of [-.028, .010]) opening(p, .044, y, z, .026, .016, Math.PI / 2);
-    for (const x of [-.032, .020]) opening(p, x, y, -.047, .028, .016, Math.PI);
+    band(p, -.006, y, .035, .090, .016);
+    band(p, .044, y, -.006, .074, .016, Math.PI / 2);
+    band(p, -.006, y, -.047, .090, .016, Math.PI);
   }
   entry(p, .025, .050, { h: .029, glass: C.glass, step: .012 });
   p.push(body(.032, .028, .018, C.white, .022, .164, -.020));

@@ -7,7 +7,7 @@ const TAU = 2 * Math.PI;
 const tileId = { oval: 3, palm: 4, lance: 5, blossom: 6 }, tiles = 7;
 // A tile is a short twig, not an enlarged leaf. Rows overlap the stem, but
 // neighbouring blades keep sky slits even at the widest part of a spray.
-function sprayMask(x, y, kind) {
+export function sprayMask(x, y, kind) {
   if (Math.abs(x) < .022 && y > -.90 && y < .70) return true;
   function blade(bx, by, dx, dy, width) {
     const l2 = dx*dx + dy*dy, t = ((x-bx)*dx + (y-by)*dy)/l2;

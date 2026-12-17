@@ -18,8 +18,13 @@ function rootFlare(tree,r,foot,girth,n,col) {
 
 defineAsset({ name:'sugi', label:'日本杉', params:{
   height:{label:'高（米）', min:6,max:18,step:.5,value:12}, wide:{label:'冠幅倍率',min:.72,max:1.3,step:.02,value:1}
-}, budget:{triangles:14500}, build({height:h, wide},ctx) {
-  const r=rng(ctx.seed), tr=new Evergreen(), C=ctx.look.albedo;
+}, budget:{triangles:14500}, build(params,ctx) {
+  return growSugi(params,ctx).finish(ctx,'sugi',.014/params.height,.44);
+}});
+
+// The map can collect terminal shoots and stems without first making a renderable tree.
+export function growSugi({height:h,wide},ctx,tr=new Evergreen()) {
+  const r=rng(ctx.seed), C=ctx.look.albedo;
   const foot=V(0,ctx.heightAt(0,0)/ctx.unit,0), col=mix(C.sugiNeedle,C.sugiLight,r()), bark=C.sugiBark;
   tr.root=foot.y;
   const g=h*r.range(.017,.023), lean=ray(r()*TAU,r.range(.004,.014)*h,0);
@@ -66,8 +71,8 @@ defineAsset({ name:'sugi', label:'日本杉', params:{
   // The last flush grows up, finishing the pointed top without a naked spike.
   for(let j=0;j<32;j++) { const a=r()*TAU,t=r.range(.947,.996), dir=ray(a,r.range(.11,.66),1);
     tr.spray(leader(t),dir,h*.027,h*.012,r.jit(.6),ray(a,.4,1).normalize(),col,1); }
-  return tr.finish(ctx,'sugi',.014/h,.44);
-}});
+  return tr;
+}
 
 // Each pad has a slightly flattened underside and a round shoulder. Several unequal pads join on
 // one bough; their own light normals blend with that of the whole cloud, not the card's plane.
@@ -84,27 +89,40 @@ function pinePad(tree,r,at,axis,rx,ry,rz,density,col) {
   }
 }
 
-defineAsset({ name:'matsu', label:'庭院造型松', params:{
-  height:{label:'高（米）',min:2.5,max:9,step:.25,value:4.75},
+// Two habits of the black pine. 0: the garden-trained pine (the shapes below as first written). 1: a tall pine of a
+// castle's grounds or a shore's wood (海岸林・城の黒松, 10–20 m): a long, gently wandering bole bare to about three fifths,
+// then short limbs carrying flat, broken clouds, the crown broad and flat-topped (b5-scenetrees, for the trees that
+// app/pilots/piecewise/trees.js drew as a pine grown tall; proportions [est], after that study's rule "a tall pine
+// carries its crown higher on a barer trunk" and photos of Tsuruga castle's honmaru and Niigata's dune wood).
+const PINE = {
+  garden: { girth:[.046,.061], control:[[-.003,-.01,0],[.025,.10,.01],[.185,.30,.026],[.197,.41,.037],[.126,.55,.001],
+    [.204,.68,-.029],[.162,.77,-.057],[.193,.86,-.042],[.162,.91,-.014]],
+    arms:[[.29,3.04,.43,-.045,.155],[.42,.02,.49,-.047,.164],[.52,1.86,.33,.04,.132],[.63,3.50,.35,.055,.139],[.74,-.62,.29,.04,.124],[.81,1.29,.21,.045,.103]],
+    top:[.194,.069,.15], crest:[.109,.118,.047,.114] },
+  tall: { girth:[.016,.021], control:[[-.003,-.01,0],[.012,.10,.004],[.035,.26,.012],[.058,.42,.004],[.072,.56,-.012],
+    [.064,.68,.008],[.082,.80,.016],[.074,.90,.004],[.066,.96,0]],
+    arms:[[.58,.35,.30,.02,.15],[.65,2.45,.28,.03,.145],[.71,4.30,.26,.04,.14],[.78,1.30,.24,.04,.13],[.84,3.40,.20,.04,.12],[.90,5.30,.16,.04,.11]],
+    top:[.17,.06,.14], crest:[.08,.11,.04,.1] },
+};
+defineAsset({ name:'matsu', label:'黑松（庭院造型／高大）', params:{
+  height:{label:'高（米）',min:2.5,max:20,step:.25,value:4.75},
   red:{label:'树种（0 黑松，1 赤松）',min:0,max:1,step:1,value:0},
-  wide:{label:'枝展倍率',min:.75,max:1.35,step:.05,value:1}
-},budget:{triangles:12000},build({height:h,wide,red},ctx) {
+  wide:{label:'枝展倍率',min:.75,max:1.35,step:.05,value:1},
+  tall:{label:'树形（0 庭院造型，1 城内・海岸的高松）',min:0,max:1,step:1,value:0}
+},budget:{triangles:12000},build({height:h,wide,red,tall},ctx) {
   const r=rng(ctx.seed), tr=new Evergreen(), C=ctx.look.albedo, foot=V(0,ctx.heightAt(0,0)/ctx.unit,0); tr.root=foot.y;
+  const F=tall>=.5?PINE.tall:PINE.garden;
   const col=mix(C.pineNeedle,C.pineLight,r()), base=C.pineChar, upper=red>=.5?C.pineRusset:tint(base,1.24);
-  const turn=r()*TAU, g=h*r.range(.046,.061);
+  const turn=r()*TAU, g=h*r.range(...F.girth);
   const local=(forward,up,side)=>foot.clone().add(ray(turn,forward*h,up*h)).add(ray(turn+Math.PI/2,side*h,0));
-  const control=[[-.003,-.01,0],[.025,.10,.01],[.185,.30,.026],[.197,.41,.037],[.126,.55,.001],
-    [.204,.68,-.029],[.162,.77,-.057],[.193,.86,-.042],[.162,.91,-.014]];
-  const spine=new THREE.CatmullRomCurve3(control.map(([x,y,z],i)=>local(x*wide+(i?r.jit(.016):0),y,z)));
+  const spine=new THREE.CatmullRomCurve3(F.control.map(([x,y,z],i)=>local(x*wide+(i?r.jit(.016):0),y,z)));
   const barkAt=t=>mix(base,upper,Math.min(1,Math.max(0,(t-.12)*1.53)));
   const points=spine.getPoints(28);
   tr.tube(points,points.map((_,i)=>g*((1-i/29)**.69+.05+(i<3?.41*(1-i/3):0))),14,i=>barkAt(i/28));
   rootFlare(tr,r,foot,g,6,base);
   // Lower limbs are long and held level, with the first reaching back across the lean. Shorter limbs
   // above turn into the open windows, not into a radial ring of identical pom-poms.
-  const arms=[[.29,3.04,.43,-.045,.155],[.42,.02,.49,-.047,.164],[.52,1.86,.33,.04,.132],
-    [.63,3.50,.35,.055,.139],[.74,-.62,.29,.04,.124],[.81,1.29,.21,.045,.103]];
-  for(const [s,az,reach,dy,pad] of arms) {
+  for(const [s,az,reach,dy,pad] of F.arms) {
     const at=spine.getPoint(s), a=turn+az+r.jit(.22), len=h*reach*wide*r.range(.91,1.10), lift=h*dy;
     const point=(a,t,y)=>at.clone().add(ray(a,len*t,y));
     const elbow=point(a+.14,.51,-h*.029), fork=point(a-.06,.82,lift), end=point(a,.96,lift+h*.055);
@@ -119,8 +137,8 @@ defineAsset({ name:'matsu', label:'庭院造型松', params:{
       pinePad(tr,r,tip,b,rx,rx*r.range(.28,.41),rx*r.range(.73,.96),sign?193:279,col);
     }
   }
-  const top=spine.getPoint(1);
-  pinePad(tr,r,top,turn,h*.194,h*.069,h*.15,389,col);
-  pinePad(tr,r,spine.getPoint(.94).add(ray(turn+1.7,h*.109,0)),turn+1,h*.118,h*.047,h*.114,178,col);
+  const top=spine.getPoint(1), [tx,ty,tz]=F.top, [cx,crx,cry,crz]=F.crest;
+  pinePad(tr,r,top,turn,h*tx,h*ty,h*tz,389,col);
+  pinePad(tr,r,spine.getPoint(.94).add(ray(turn+1.7,h*cx,0)),turn+1,h*crx,h*cry,h*crz,178,col);
   return tr.finish(ctx,'matsu',.025/h,.49);
 }});

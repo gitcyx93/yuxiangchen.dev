@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
+import { createStreetPicturePass } from './street-composite-nodes.js';
+
 const AGE = .8, PIXELS = .35, LIMIT = 3;
 
 // Conservative *first-order* estimate, not a depth reprojection. A translation
@@ -14,10 +16,8 @@ export class StreetFarCache {
   constructor() {
     this.tiles = []; this.stats = { hits: 0, misses: 0 }; this.targetSpec = null; this.disposed = false;
     this.pose = { position: new THREE.Vector3(), rotation: new THREE.Quaternion() };
-    this.material = new THREE.ShaderMaterial({ toneMapped: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-      uniforms: { picture: { value: null } },
-      vertexShader: 'varying vec2 viewUV; void main() { viewUV = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: 'varying vec2 viewUV; uniform sampler2D picture; void main() { gl_FragColor = texture2D(picture, viewUV); }' });
+    const pass = createStreetPicturePass();
+    this.picture = pass.picture; this.material = pass.material;
     this.quad = new FullScreenQuad(this.material);
   }
   render(r, camera, key, time, draw, onHit) {
@@ -49,12 +49,12 @@ export class StreetFarCache {
       // partially drawn cache hit or an already-disposed target in the pool.
       tile.key = key; tile.time = time; tile.position.copy(pose.position); tile.rotation.copy(pose.rotation); tile.projection.copy(camera.projectionMatrix); tile.valid = true;
     }
-    const auto = r.autoClear; r.autoClear = false; this.material.uniforms.picture.value = tile.target.texture;
+    const auto = r.autoClear; r.autoClear = false; this.picture.value = tile.target.texture;
     try { this.quad.render(r); } finally { r.autoClear = auto; }
   }
   clearTargets() {
     for (const t of this.tiles) t.target.dispose();
-    this.tiles.length = 0; this.targetSpec = null; this.material.uniforms.picture.value = null;
+    this.tiles.length = 0; this.targetSpec = null; this.picture.value = null;
   }
   dispose() {
     if (this.disposed) return; this.disposed = true;

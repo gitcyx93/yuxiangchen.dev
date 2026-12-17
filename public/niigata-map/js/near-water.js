@@ -1,3 +1,4 @@
+import { riverEdgeNodes, bankPlantNodes } from './near-nature-nodes.js';
 // The water's edge close up (near-site.js): along rivers, streams, channels and lakes the bank gets a shoreline as the
 // camera comes close, anywhere on the map. The ground keeps painting the water itself (ground.js, water-map.js); this
 // adds what stands on and along its edge, laid square by square round the view and taken away behind it, at the
@@ -46,6 +47,7 @@ const wave = (x, z) => .5 + .25 * (Math.sin(x * 61 + 2 * Math.sin(z * 37)) + Mat
 function seasonal(material, colours, key, sway = 0, blades = false) {
   const palette = { value: seasonPalette(material, colours) };
   material.onBeforeCompile = sh => {
+    bankPlantNodes(sh,'uTint',sway);
     Object.assign(sh.uniforms, seasonUniforms, windUniforms, { uTint: palette });
     sh.vertexShader = `varying vec4 vTintSeason;\n${SEASON_GLSL}\n${WIND_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec4 tintAt = vec4( position, 1. );
@@ -81,6 +83,7 @@ function materials() {
   // the shoreline: its colour and how much of it shows come from the distance to the edge (aEdge, map units, + on land)
   const shore = MATS.shore = new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   shore.onBeforeCompile = sh => {
+    riverEdgeNodes(sh,W.shallow,W.wet);
     Object.assign(sh.uniforms, seasonUniforms);
     sh.vertexShader = `attribute float aEdge; varying float vEdge; varying vec4 vShoreSeason;\n${SEASON_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vEdge = aEdge; vShoreSeason = seasonAt( ( modelMatrix * vec4( position, 1. ) ).xyz );');
     sh.fragmentShader = 'varying float vEdge; varying vec4 vShoreSeason;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

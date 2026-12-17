@@ -1,3 +1,4 @@
+import { signNodes } from './near-nature-nodes.js';
 // 古町 close-up scene, part 2: in the map. The plan (furumachi.js) is laid piece by piece (city-pieces.js) and drawn
 // with the piece-built houses' materials (piece-material.js), one instanced draw per kind of piece for the whole scene.
 // Each building changes form with the map house that stands for it from afar (furumachi.js groups; houses.js draws
@@ -125,6 +126,7 @@ const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _s = new THREE.Matrix4
 function signMaterial(map) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: .6, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   m.onBeforeCompile = sh => {
+    signNodes(sh);
     Object.assign(sh.uniforms, { uNearEye: NEAR_SWAP.uNearEye, uNearRange: NEAR_SWAP.uNearRange, uLights: DAY_UNIFORMS.uLights });
     sh.vertexShader = 'attribute vec4 aHouse; uniform vec3 uNearEye; uniform vec2 uNearRange; varying float vSignVis;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vSignVis = smoothstep(.3, .7, 1. - smoothstep(uNearRange.x, uNearRange.y, distance(aHouse.xyz, uNearEye)));');

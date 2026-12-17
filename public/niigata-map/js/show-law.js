@@ -9,6 +9,7 @@
 //   3. Where things are drawn over each other on screen, the later one in that order steps back.
 // A kind that needs something else gets its own line in the tables below, not a rule of its own elsewhere.
 import { smooth } from './scale-law.js';
+import { FAR_GEAR } from './far-detail.js';
 
 // ---------- what each drawn thing is ----------
 // One name for the kind of a thing, however and whenever it was built (instanced, merged, baked, one mesh or a group):
@@ -61,7 +62,12 @@ export const treeLot = tone => { const n = tone * TREE_LOT; return n - Math.floo
 // How much of the ground the drawn crowns still cover, of what all the trees covered.
 export const treeCover = typify => treeKeptShare(typify) * typify * typify;
 // What rides on a line is drawn once the line itself is wide enough to be a railway and not a line on a map.
-export const ridersShown = linePixels => formShown(linePixels, PIXELS.shape);
+// (The line meant here is the one its trains fit, scale-law.js shinkansenScale: from afar the drawn line keeps a thin
+// width of its own and says nothing about the trains. RIDERS was PIXELS.shape, 8–12 px, set when that line was 2.3
+// houses wide; at one house wide (12-11) the same test hid the trains from zoom level 12 outward, though a train there
+// is still 6 px wide and a hundred long. 4–6 px: whole inside about 22, gone by about 38.)
+export const RIDERS = Object.freeze([4, 6]);
+export const ridersShown = linePixels => formShown(linePixels, RIDERS);
 
 // ---------- rule 2: one fixed order ----------
 // The order: the given first ones, then always the one farthest from all those before it, so any number of them is
@@ -92,15 +98,19 @@ export const REACH = 85; // the farthest zoom level of the map (render-policy.js
 // What a destination is known by is seen from everywhere. Every other sight comes in at WITHIN.sight, where the view
 // holds about one destination: from afar the map shows where to go, close up what is there.
 export function spotVisibleUntil(spot) {
-  if (spot.signature) return Infinity;
+  if (spot.signature) return spot.lesserUntil ?? Infinity; // (a lesser one, while the best-known stand from afar: spotmodels.js stands)
   const requested = Number(spot.showWithin), own = Number.isFinite(requested) && requested > 0 && requested <= REACH ? requested : Infinity;
   return Math.min(own, WITHIN.sight);
 }
 
 // The three Niigata city symbols change between their two arrangements (scale-law.js CITY_GROUP) in one step: grouped
-// once the fold weight passes foldAbove (zoom about 15 on the way out), apart again below unfoldBelow (about 12.5 on
-// the way in: early, well before the city fills the view; user 11-10).
-export const CITY_GROUP_SWITCH = Object.freeze({ foldAbove: .88, unfoldBelow: .75 });
+// once the fold weight passes foldAbove (zoom 9 on the way out), apart again below unfoldBelow (zoom 8 on the way in).
+// (Until 12-11 they were .88 and .75, zoom 15 and 12.5: between the two the city looked different by the way one had
+// come, and from 9 to 14 on the way out the tower and the market were lost among the blocks. The owner wants the
+// landmarks at a glance, so both ways now show the group from 9 outward; the one zoom level between the two is what
+// a wheel's back-and-forth needs so the change does not flicker. The weight is smooth(ln z, ln 5.5, ln 19): .348 at
+// 9, .219 at 8.)
+export const CITY_GROUP_SWITCH = Object.freeze({ foldAbove: .34, unfoldBelow: .22 });
 // ---------- room between places (displacement) ----------
 // Two places closer than their models are wide cannot both be drawn where they are. The lesser one is moved straight
 // away from the other, once, when the map is built, until both fit at the distance where sights are looked at; what a
@@ -126,14 +136,26 @@ export function flagForm(pixels, previous = 'flag') {
 // A place's model is drawn larger than life from afar and stands over the houses around it then. Houses are built up
 // to the model's own size up close; whichever of them the model covers at this zoom level are not drawn. The model's
 // footprint is this share of its selection ring (the ring is spotRadius·.85, the footprint spotRadius·.5: world.js).
+// These slots are for ordinary POI models, not full-scene cutouts.
 export const PLACE_FOOTPRINT_OF_RING = .5 / .85, PLACE_HOLES = 40;
 
 // ---------- the kinds still shown by zoom level ----------
 // [starts to show, fully shown]; a single number is a plain limit. These move to rules 1 and 2 kind by kind.
 export const WITHIN = Object.freeze({
   // lines on the ground
-  railTrunk: [70, 45], railBranch: [45, 28], hubStation: [45, 30], railBridgeTrunk: 60, railBridgeBranch: 40,
-  expressway: [72, 38], nationalRoad: [43, 23], localRoad: [16, 9], roadLegacy: [38, 24],
+  // The railways are the tourist map's main thread: from afar a painted railway is a thin dark line about 1.5 px wide
+  // (rail-paint.js), so the trunk lines stay whole out past the county view and the whole-prefecture view (overview 58,
+  // render-policy.js VIEW maxDistance 85) and the branch lines come in nearer (redo-road 3; until 12-16 [70, 45] and
+  // [45, 28], set for the raised ribbons, which faded out by the county view). Their trains keep the old range
+  // (transport.js TRAINS_SHOW): from afar the railway is a line, not its riders.
+  railTrunk: [120, 88], railBranch: [70, 45], hubStation: [45, 30], railBridgeTrunk: 60, railBridgeBranch: 40,
+  // The ordinary roads (national, local) are not drawn from afar (the owner, 12-16: "道路这个事情远景本来就不应该能看得见
+  // 吧"). They come in, dithered, as their asphalt reads as a road: by the same 3 px as a tree (docs/map-rules.md 3,
+  // far-detail.js GEAR), at the audit's focal length (far-layers.js, 1080 CSS px at 32°, 1883 px per unit at depth 1):
+  // gone where it is under 2 px wide, whole from 3 px. National .021 wide (road-network.js DEFAULT_WIDTH, model) → 19.8
+  // and 13.2; local .014 → 13.2 and 8.8. (Until 12-16 [43, 23] and [16, 9]: from 43 a national road was a pale hairline
+  // of under a pixel.) Their bridges go with them; the expressways, railways and the named bridges keep theirs.
+  expressway: [72, 38], nationalRoad: [20, 13], localRoad: [13, 9], roadLegacy: [38, 24],
   roadMarkings: [34, 19], roadFurniture: 34,
   // things standing on the map
   landmark: 70, sight: 26, lighthouse: 60, crane: 70, harbour: 60, fishingBoat: 60,
@@ -141,6 +163,19 @@ export const WITHIN = Object.freeze({
   // names
   stationNameTrunk: 40, stationNameLocal: 13, placeInfo: 1, regionTag: [95, 28], cityName: 155, cityNameLean: 100,
 });
+// Rivers from afar: only the trunk rivers (the Shinano, the Agano and the like). The mountain streams are a cell or two
+// wide (100 m cells, water-map.js): beyond about 60 they are under a pixel and a half and read as cracks in the hills.
+// beyond: the distances from the camera over which a stream draws in (the far view's gear, far-detail.js FAR_GEAR, with
+// the hills' plain colours); trunk: half-widths in cells, [gone below, kept whole above]
+// (1.6 is where a river gets its grassy bank, water-distance.js); close: how far the banks come in, cells. Lakes stay.
+// pond (redesign 12-12; the far review 12-11: "秋天距离 83 山里还看得到零星的蓝点"): the still water that is not a
+// named lake and is small — fewer cells than `cells` (100 m each) and round, its area under `round` times the disc of its
+// widest half-width — draws in with the streams (water-map.js marks it at start-up in the raster's spare alpha). Those
+// were the dots: ten pieces of 13 to 114 cells as wide as a trunk river (the other 306 such pieces are narrow and went with the streams already). Okutadami (about 600 cells), the plain's named
+// lakes (tools/build_water.py LAKES) and the river pieces (long, not round) stay; and only in the hills (`hills`: the
+// ground's relief height, aRelief, over which it counts as hill, as the far view's light uses it, map-surface-nodes.js):
+// the plain's small round lakes near Niigata (130 cells and so) are the plain's own and read at 60.
+export const FAR_RIVERS = Object.freeze({ beyond: FAR_GEAR.rivers, trunk: [1.5, 2.4], close: 5, pond: Object.freeze({ cells: 200, round: 4, hills: Object.freeze([.18, .65]) }) });
 // The same model in two forms, crossfading: the plain one from afar, the fuller one closer.
 export const MODEL_FORMS = Object.freeze({ plainBeyond: 26, fullWithin: 32 });
 // How many of the shore pines and groves stand (details.js, the 'woods' tier): all of them up close, a fifth from afar.
@@ -156,7 +191,10 @@ export const RICE_WAVE = Object.freeze({ light: .18 });
 // level they are drawn inside (as close as the houses' own details); tall: a full plant, in map units (a fifth of a
 // house); rows: plants to a map unit; layers: how many slices the height is drawn in; lean: how far the tips go over
 // in a gale, of the height.
-export const RICE_PLANTS = Object.freeze({ within: 9, tall: .03, rows: 62, layers: 8, lean: .9 });
+// (tall was .03, a fifth of a house, and rows 62: the plant is the town's now, field-detail-nodes.js TOWN — .83 m of rice at
+// the size the map's rows already had, a twelfth of a house, planted .0045 × .0027 apart; `rows` and `lean` are only read
+// by the old WebGL shader. layers was 8: at .0125 the slices of a summer plant lay 7 pixels apart from the close view's edge.)
+export const RICE_PLANTS = Object.freeze({ within: 9, tall: .0125, rows: 62, lean: .9 });
 // Clouds clear away as you come down to the ground.
 export const cloudsShown = z => smooth(z, 9, 16);
 // Around a mountain attraction: its road, its facilities and its small things come in at these distances to the site.

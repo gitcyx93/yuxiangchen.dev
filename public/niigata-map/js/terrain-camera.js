@@ -4,9 +4,13 @@ const SKIN = .006, STEP = .05, MIN_NEAR = .012, MAX_SWEEP = 4;
 const mix = (a, b, t) => a + (b - a) * t;
 const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
-function frame(position, target) {
+function viewDirection(position, target) {
   const d = target.map((v, i) => v - position[i]), length = Math.hypot(...d);
-  const forward = length ? d.map(v => v / length) : [0, -1, 0];
+  return length ? d.map(v => v / length) : [0, -1, 0];
+}
+
+function frame(position, target) {
+  const forward = viewDirection(position, target);
   const horizontal = Math.hypot(forward[0], forward[2]);
   const right = horizontal ? [-forward[2] / horizontal, 0, forward[0] / horizontal] : [1, 0, 0];
   const up = [-right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1]];
@@ -15,9 +19,13 @@ function frame(position, target) {
 
 // Check the centre, corners and edge midpoints, including the space in front of
 // the eye. Testing only the final plane could miss a crest inside the near clip.
-export function cameraTerrainClearance({ position, target, near, fov, aspect, heightAt }) {
+export function cameraTerrainClearance(options) {
+  return clearanceAtPose(options);
+}
+
+function clearanceAtPose({ position, target, near, fov, aspect, heightAt }, eyeGround) {
   const { forward, right, up } = frame(position, target), half = Math.tan(fov * Math.PI / 360);
-  let gap = position[1] - heightAt(position[0], position[2]);
+  let gap = position[1] - (eyeGround ?? heightAt(position[0], position[2]));
   const depths = Math.max(1, Math.ceil(near / STEP));
   for (let i = 1; i <= depths; i++) {
     const d = near * i / depths, h = d * half, w = h * aspect;
@@ -37,7 +45,7 @@ function at(previous, current, t) {
 }
 
 function sweep(previous, current, optics, heightAt) {
-  const a = frame(previous.position, previous.target).forward, b = frame(current.position, current.target).forward;
+  const a = viewDirection(previous.position, previous.target), b = viewDirection(current.position, current.target);
   const angle = Math.acos(Math.max(-1, Math.min(1, a.reduce((sum, v, i) => sum + v * b[i], 0))));
   const half = Math.tan(optics.fov * Math.PI / 360);
   const radius = optics.near * Math.sqrt(1 + half * half * (1 + optics.aspect * optics.aspect));
@@ -45,8 +53,9 @@ function sweep(previous, current, optics, heightAt) {
   const steps = Math.max(1, Math.ceil((travel + angle * radius) / STEP));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, pose = at(previous, current, t);
-    const eyeBlocked = pose.position[1] < heightAt(pose.position[0], pose.position[2]) + SKIN;
-    if (eyeBlocked || cameraTerrainClearance({ ...pose, ...optics, heightAt }) < 0) {
+    const eyeGround = heightAt(pose.position[0], pose.position[2]);
+    const eyeBlocked = pose.position[1] < eyeGround + SKIN;
+    if (eyeBlocked || clearanceAtPose({ ...pose, ...optics, heightAt }, eyeGround) < 0) {
       return { low: Math.max(0, (i - 1) / steps), high: t, eyeBlocked };
     }
   }

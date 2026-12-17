@@ -5,7 +5,8 @@
 //   · the sun: sharp glints on the wave faces turned toward it, and a broad sheen around them
 // No reflection pass (a second render of the scene): the sky and the sun are what water mostly reflects seen from above.
 import * as THREE from 'three';
-import { sun } from './scene.js';
+import { sun, hemi } from './scene.js';
+import { updateWaterLook } from './water-look.js';
 
 export const WATER_LIGHT = {
   uSunDir: { value: new THREE.Vector3(-.8, .58, .15).normalize() },
@@ -20,6 +21,7 @@ let lastTop = '', lastBot = '';
 // every frame: the sun's direction and the sky's colours (seasons.js keeps those in --sky-top, --sky-bot)
 export function updateWaterLight() {
   WATER_LIGHT.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize();
+  updateWaterLook(sun, hemi);
   const top = root.getPropertyValue('--sky-top'), bot = root.getPropertyValue('--sky-bot');
   if (top && top !== lastTop) { WATER_LIGHT.uSkyTop.value.setStyle(top); lastTop = top; }
   if (bot && bot !== lastBot) { WATER_LIGHT.uSkyHorizon.value.setStyle(bot); lastBot = bot; }

@@ -5,6 +5,8 @@
 //     so a tree can turn red in autumn instead of a muddy green-times-orange
 //   · roofs: snow in winter (ROOF_SNOW)
 // The kit's own square ground plates are left out: the map's ground is under them.
+import { kitTintNodes, kitLeafNodes, harvestNodes } from './map-material-nodes.js';
+import { LOOK } from './assets/core/look.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -18,7 +20,7 @@ import { SEASON_GLSL, seasonUniforms, seasonPalette } from './season-blend.js';
 // models are made in metres at true size; on the map they are drawn bigger, so a house can be seen from the region view.
 // Trees more so than houses (as the map's own trees always were), so a wood still reads as a wood.
 export const KIT_SCALE = { house: .014, tree: .045 };
-export const ROOF_SNOW = { value: 0 }, ROOF_SNOW_FULL = .7; // FULL: its value in the middle of winter (seasons.js)
+export const ROOF_SNOW = { value: 0 }, ROOF_SNOW_FULL = LOOK.houseShade.snowFull; // FULL: its value in the middle of winter (seasons.js)
 // the leaves of the trees around houses and shrines (seasons.js sets the colour)
 export const YARD_LEAF = tcol(0x5f8a4f);
 
@@ -30,7 +32,7 @@ function farMaterial(name) {
   const key = 'far-' + name; if (MATS[key]) return MATS[key];
   const m = MATS[key] = base(name), t = FAR_TINT[name];
   if (t) {
-    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ${t.slice(0, 3).join(', ')} ), ${t[3]} );`); };
+    m.onBeforeCompile = sh => { kitTintNodes(sh,t); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ${t.slice(0, 3).join(', ')} ), ${t[3]} );`); };
     m.customProgramCacheKey = () => key;
   }
   return m;
@@ -44,11 +46,12 @@ function material(name, leafColor, roof = 'slate') {
   if (MATS[id]) return MATS[id];
   const m = MATS[id] = base(name);
   if (name === 'wall') {
-    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .97, .96, .93 ), .6 );'); };
+    m.onBeforeCompile = sh => { kitTintNodes(sh,[.97,.96,.93,.6]); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .97, .96, .93 ), .6 );'); };
     m.customProgramCacheKey = () => 'kit-wall';
   }
   if (name === 'roof') {
     m.onBeforeCompile = sh => {
+      kitTintNodes(sh,ROOFS[roof],true);
       sh.uniforms.uRoofSnow = ROOF_SNOW;
       sh.fragmentShader = 'uniform float uRoofSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>',
         `#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ${ROOFS[roof].slice(0, 3).join(', ')} ), ${ROOFS[roof][3]} );\n diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .93, .95, .97 ), uRoofSnow );`);
@@ -73,6 +76,7 @@ export function leafMaterial(color) {
   if (leafMats.has(color)) return leafMats.get(color);
   const m = base('leaf'); m.color = color; // shared Color: the season's colour arrives without touching the material
   m.onBeforeCompile = sh => {
+    kitLeafNodes(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>',
       '#if defined( USE_COLOR )\n diffuseColor.rgb *= dot( vColor.rgb, vec3( .299, .587, .114 ) ) * 2.9;\n#endif');
   };
@@ -83,11 +87,14 @@ export function leafMaterial(color) {
 // they take their own colour from the season where the tree stands, not the evergreen yard colour: fresh in spring,
 // green in summer, yellow in autumn; in winter the crown is bare, a thin net of pale twigs you can see through.
 // The vertex colour is light and shade only.
-let softLeaf;
-function softLeafMaterial() {
-  if (softLeaf) return softLeaf;
-  const m = softLeaf = new THREE.MeshStandardMaterial({ name: 'leaf', vertexColors: true, roughness: .85, side: THREE.DoubleSide }), palette = { value: seasonPalette(m, [0xa6cf60, 0x7fb24e, 0xd4b248, 0xb3aa9c]) };
+const SOFT_LEAF_DEFAULT = [0xa6cf60, 0x7fb24e, 0xd4b248, 0xb3aa9c];
+const softLeafMats = new Map();
+function softLeafMaterial(colours = SOFT_LEAF_DEFAULT) {
+  const key = colours.join(',');
+  if (softLeafMats.has(key)) return softLeafMats.get(key);
+  const m = new THREE.MeshStandardMaterial({ name: 'leaf', vertexColors: true, roughness: .85, side: THREE.DoubleSide }), palette = { value: seasonPalette(m, colours) };
   m.onBeforeCompile = sh => {
+    kitLeafNodes(sh,true);
     Object.assign(sh.uniforms, seasonUniforms, { uSoftLeaf: palette });
     sh.vertexShader = `varying vec4 vLeafSeason; varying vec3 vLeafAt;\n${SEASON_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vLeafAt = position;
@@ -100,7 +107,8 @@ function softLeafMaterial() {
       `{ vec3 twig = floor( vLeafAt * vec3( 9., 2.5, 9. ) ); if ( fract( sin( dot( twig, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ) < vLeafSeason.w * .72 ) discard; }
   diffuseColor.rgb = seasonMix( uSoftLeaf, vLeafSeason ) * dot( vColor.rgb, vec3( .299, .587, .114 ) ) * 2.9;`);
   };
-  m.customProgramCacheKey = () => 'kit-leaf-soft-season'; return m;
+  m.customProgramCacheKey = () => 'kit-leaf-soft-season:' + key;
+  softLeafMats.set(key, m); return m;
 }
 
 // What is put up only for the harvest (the poles and rice sheaves of a hasa-gi row, near-flora.js): drawn in autumn,
@@ -109,7 +117,9 @@ let harvest;
 function harvestMaterial() {
   if (harvest) return harvest;
   const m = harvest = base('wood'); m.flatShading = false;
+  m.userData.harvestOnly = true;
   m.onBeforeCompile = sh => {
+    harvestNodes(sh);
     Object.assign(sh.uniforms, seasonUniforms);
     sh.vertexShader = `varying float vHarvest;\n${SEASON_GLSL}\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -121,6 +131,61 @@ function harvestMaterial() {
   if ( fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) ) >= smoothstep( .35, .65, vHarvest ) ) discard;`);
   };
   m.customProgramCacheKey = () => 'kit-harvest'; return m;
+}
+
+const hasaIndices = new WeakMap();
+// At map scale keep just the crown's outline in twelve directions. Closer
+// in, keep the outermost point in each small volume instead: averaging these
+// points would thin the tree shadows on the paddies. Both reuse real vertices.
+function crownShadow(p, step, indices) {
+  const v = new THREE.Vector3(), corners = [];
+  if (step >= 1) {
+    const hull = new THREE.IcosahedronGeometry(), dirs = hull.attributes.position, axis = new THREE.Vector3();
+    for (let j = 0; j < dirs.count; j++) {
+      axis.fromBufferAttribute(dirs, j);
+      let best = -Infinity, i = 0;
+      for (let k = 0; k < p.count; k++) {
+        const dot = v.fromBufferAttribute(p, k).dot(axis);
+        if (dot > best) { best = dot; i = k; }
+      }
+      corners.push({ i });
+    }
+    hull.dispose();
+  } else {
+    const centre = new THREE.Box3().setFromBufferAttribute(p).getCenter(new THREE.Vector3()), cells = new Map();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const r = v.distanceToSquared(centre), key = v.divideScalar(step).round().toArray().join(',');
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, cell = { r, i });
+      else if (r > cell.r) { cell.r = r; cell.i = i; }
+      corners.push(cell);
+    }
+  }
+  const faces = new Set();
+  for (let i = 0; i < corners.length; i += 3) {
+    const a = corners[i].i, b = corners[i+1].i, c = corners[i+2].i;
+    if (a === b || b === c || c === a) continue;
+    const key = [a, b, c].sort((x, y) => x - y).join(',');
+    if (!faces.has(key)) { faces.add(key); indices.push(a, b, c); }
+  }
+}
+export function hasaMarkIndex(geo, mat, shadowStep = 0) {
+  if (mat.name !== 'wood' && !(shadowStep && mat.name === 'leaf')) return null;
+  if (hasaIndices.has(geo)) return hasaIndices.get(geo);
+  const p = geo.attributes.position, indices = Array.from({ length: p.count }, (_, i) => i);
+  if (mat.name === 'leaf') crownShadow(p, shadowStep, indices);
+  else {
+    // Keep the long faces of branches, poles and rice, not tiny caps and knots.
+    const face = new THREE.Triangle(), minArea = shadowStep || mat.userData.harvestOnly ? .02 : .05;
+    for (let i = 0; i < p.count; i += 3) {
+      if (face.setFromAttributeAndIndices(p, i, i+1, i+2).getArea() > minArea) indices.push(i, i+1, i+2);
+    }
+  }
+  if (indices.length === p.count || indices.length >= p.count * 2) return null;
+  const index = new THREE.Uint16BufferAttribute(indices, 1);
+  hasaIndices.set(geo, index);
+  return index;
 }
 
 // Keep each landmark's chosen model and LOD here: loading and spotmodels.js use the same declaration.
@@ -172,7 +237,7 @@ export function kitParts(asset, lod = 0, leafColor, roof) {
     .find(([name]) => name.startsWith(asset.replace(/_[abc]$/, '_')))?.[1];
   const parts = own?.['lod' + lod] || own?.lod0 || own?.lod1 || sibling?.['lod' + lod] || sibling?.lod0 || sibling?.lod1 || [];
   return parts.map(p => {
-    const mat = p.autumn ? harvestMaterial() : p.soft && leafColor !== 'far' ? softLeafMaterial() : material(p.name, leafColor, roof);
+    const mat = p.autumn ? harvestMaterial() : p.soft && (leafColor !== 'far' || p.leafPalette) ? softLeafMaterial(p.leafPalette) : material(p.name, leafColor, roof);
     return { geo: p.geo, mat: asset.startsWith('tree_') ? cityTreeMaterial(mat) : mat };
   });
 }

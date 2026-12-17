@@ -28,6 +28,11 @@ function shadowObject(o, on) {
     o.castShadow = false;
   }
 }
+// The house layer includes distant yards and frontage details. Keep their
+// default channel closed until the nearest member can read as a mark.
+const houseMarks = new Map();
+let makeHouseMark, overview = false;
+export function setHouseMark(make) { makeHouseMark = make; }
 export function nameLayer(root, name) {
   partOf(name);
   root.traverse(o => {
@@ -35,10 +40,13 @@ export function nameLayer(root, name) {
     if (!drawn(o) || registered.has(o)) return;
     const part = partOf(o.userData.layer);
     registered.add(o); part.objects.push(o);
-    showObject(o, part.shown); shadowObject(o, part.shadows);
+    const mark = o.userData.layer === 'houses' && makeHouseMark?.(o);
+    if (mark) houseMarks.set(o, mark);
+    showObject(o, part.shown && (!mark || (!overview && !mark.everyView) || mark())); shadowObject(o, part.shadows);
   });
 }
 export const layerNames = () => [...parts.keys()];
+export const layerShown = name => parts.get(name)?.shown !== false;
 export function showLayer(name, on) {
   const part = parts.get(name); if (!part || part.shown === on) return;
   part.shown = on;
@@ -61,17 +69,27 @@ export const FAR = Object.freeze({ houses: [80, 76], pines: [62, 58], traffic: [
 // The same standard for shadows alone. The forest's change 0.01 % at 40 · 0.03 % at 50 · 0.06 % at 60 · 0.08 % at
 // 86 and 120 · 0.04 % at 170, for 613 draw calls in the shadow pass.
 export const FAR_SHADOWS = Object.freeze({ forest: [40, 36] });
-// Whole-layer culling is only for ordinary overviews, not arbitrary free-camera views.
-// Low angles may have close foreground even when the target is far away; narrower lenses and taller windows
-// enlarge things on screen. Keep the original per-object rules (and shadows) in those views and in tool isolation.
-// The .8 limit includes the existing home view (about .786); the audit uses .75 or .3, at 32 degrees / 1080 high.
+// The audit's thresholds describe projected sizes at 1080 CSS pixels / 32°.
+// Compare the same size at the current focal length. Never cull earlier than
+// the audit on small windows, or use the target to judge a low-angle foreground.
+const auditFocal = 1080 / (2 * Math.tan(32 * Math.PI / 360));
 export function updateFarLayers(dist, { polarAngle, fov, viewportHeight, cameraMask } = {}) {
-  if (!(polarAngle >= 0 && polarAngle <= .8 && fov >= 32 && fov <= 120 &&
-    viewportHeight > 0 && viewportHeight <= 1080 && cameraMask === 1 && Number.isFinite(dist))) dist = 0;
+  if (polarAngle >= 0 && polarAngle <= .8 + 1e-8 && fov >= 32 && fov <= 120 &&
+      viewportHeight > 0 && cameraMask === 1 && Number.isFinite(dist)) {
+    const focal = viewportHeight / (2 * Math.tan(fov * Math.PI / 360));
+    dist *= Math.min(1, auditFocal / focal);
+  } else dist = 0;
+  const wasOverview = overview;
+  overview = dist > 0;
   // The part's own state is the memory between frames, including a tool's manual changes.
   for (const name in FAR) {
     const part = parts.get(name); if (!part) continue;
     if (part.shown ? dist > FAR[name][0] : dist < FAR[name][1]) showLayer(name, !part.shown);
+  }
+  // (a mark that holds in every view — frontage details, house-size.js — is tested every frame)
+  if (layerShown('houses')) {
+    const all = overview || wasOverview;
+    for (const [o, mark] of houseMarks) if (all || mark.everyView) showObject(o, mark.everyView ? mark() : !overview || mark());
   }
   for (const name in FAR_SHADOWS) {
     const part = parts.get(name); if (!part) continue;

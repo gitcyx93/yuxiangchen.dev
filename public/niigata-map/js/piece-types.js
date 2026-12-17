@@ -55,6 +55,11 @@ const FORMS = {
     seed => ({ seed, W: 6.4, D: 6.2, nx: 3, nz: 3, top: 4.95, rise: 1.4, eave: .65, over: .5, rot: PI / 2, h0: 1.55, raised: true, garage: 'W', style: 'minka', gable: 'boards', metal: true, snow: true,
       sides: { S: ['sashBoard', 'board', 'sashBoard'], E: ['board', 'sashBoard', 'board'], N: ['board', 'sashBoard', 'board'], W: ['sashBoard', 'board', 'sashBoard'] },
       extras: [{ type: 'porch', side: 'W', from: 2, to: 3, depth: 1.3, h: .75, pad: .1 }, { type: 'step', side: 'W', from: 2, to: 3, n: 2 }] }),
+    // 9, 10 (12-09, b2-house) the plain's commonest farmstead today (japan-look/README.md 1, 3; DESIGN.md 「每户：一栋主屋
+    //   ＋一栋附属屋」): a two-storey house under a hipped tile roof, glass doors to the yard, and beside it a steel-clad
+    //   garage with a roller shutter (卷帘门), its shallow steel roof below the house's eaves. 9 plastered, 10 boarded.
+    seed => withGarage(seed, false),
+    seed => withGarage(seed, true),
   ],
   town: [
     // 町家: lattice front and the door below a pent roof, a low upper storey with plastered slits (虫籠窓)
@@ -143,6 +148,17 @@ function postwar(seed, boards) {
       { type: 'pent', side: 'W', from: 0, to: 3, depth: .95, pitch: .32, y: 2.12, pad: .15, metal: false },
       { type: 'porch', side: 'S', from: 1, to: 2, depth: .9, h: 1.95, pad: .1 }, { type: 'step', side: 'S', from: 1, to: 2, n: 2 }] };
 }
+function withGarage(seed, boards) {
+  const lo = boards ? 'sashBoard' : 'sash', wall = boards ? 'board' : 'half', up = boards ? 'board' : 'plaster';
+  return [
+    { seed, W: 6.4, D: 5.8, nx: 3, nz: 3, top: 5.05, rise: 1.1, eave: .7, roof: 'hip', storeys: 2, h1: 2.2, h0: .25, style: 'modern', x: .9, z: -.2,
+      sides: { S: ['shoji', 'genkan', lo], E: [wall, lo, wall], N: [lo, wall, lo], W: [wall, wall, lo] },
+      upper: { S: [lo, up, lo], E: [up, lo, up], N: [lo, up, lo], W: [up, up, lo] },
+      extras: [{ type: 'pent', side: 'S', from: 0, to: 3, depth: 1.0, pitch: .32, y: 2.15, pad: .15, metal: false }, { type: 'step', side: 'S', from: 1, to: 2, n: 2 }] },
+    // the garage: 2.6 × 5 m (a car and the tiller), eaves 2.7 m, its door to the street, tucked under the house's eaves to stay in the plot
+    { seed: seed + 7, W: 2.6, D: 5, nx: 1, nz: 2, top: 2.7, rise: .5, eave: .3, over: .3, h0: .12, style: 'siding', metal: true, x: -3.95, z: -.5,
+      sides: { S: ['shutter'], E: ['sheet', 'sheet'], N: ['sheet'], W: ['sheet', 'sheet'] } }];
+}
 function farm(seed, rise, extras, boardsHigh = false) {
   const wall = boardsHigh ? 'high' : 'half';
   return { seed, W: 11.6, D: 7.7, nx: 6, nz: 4, top: 3.95, rise, eave: 1.6, roof: 'irimoya', gableFrac: .42, style: 'minka',
@@ -155,7 +171,7 @@ export const formCount = type => FORMS[type]?.length || 0;
 // each form's wall system: frame (plaster or earth between the posts, a board band low), boards (clapboard or upright
 // boards to the eaves), siding (no frame showing), any; snow: only where the deep snow lies (houses raised a floor)
 const WALLS = {
-  home: ['frame', 'frame', 'boards', 'frame', 'frame', 'boards', 'siding', 'frame', 'boards'],
+  home: ['frame', 'frame', 'boards', 'frame', 'frame', 'boards', 'siding', 'frame', 'boards', 'frame', 'boards'],
   town: ['frame', 'boards', 'frame', 'boards', 'siding', 'frame', 'siding'],
   kura: ['any', 'any', 'any', 'any'], shed: ['any', 'any', 'any'], garden: ['any'], farm: ['any', 'any', 'any']
 };
@@ -169,8 +185,18 @@ const SEEDS = 2, cache = new Map();
 const specsOf = (type, form, seed) => [FORMS[type][form](seed)].flat();
 // a form's specs as built: tone its pattern of tones, metal its roof in steel (the middle-distance house is pressed
 // from the same specs: mid-houses.js)
+// (12-09, b2-house) Light walls over deep wood (DESIGN.md: 「浅墙、深木」, 「深的只有瓦和杉」, deep wood only on small faces; the
+// old house 上白下深木): a boarded house keeps its weatherboards on the ground floor up to the sill (half), the upper storey
+// is plaster, and its glazed bays sit in plaster over a board band. The deep snow's houses (boards to the eaves against the
+// drifts), the kura, the sheds and the sided houses are as they were. Both levels of detail are laid from these specs.
+const LIGHTER = { board: 'half', sashBoard: 'sash' }, UPPER = { board: 'plaster', sashBoard: 'sash' };
+function lighter(type, s) {
+  if (type === 'kura' || type === 'shed' || s.snow || s.style === 'siding') return s;
+  const map = (sides, to) => sides && Object.fromEntries(Object.entries(sides).map(([k, v]) => [k, Array.isArray(v) ? v.map(b => to[b] || b) : v]));
+  return { ...s, sides: map(s.sides, LIGHTER), ...(s.upper ? { upper: map(s.upper, UPPER) } : {}) };
+}
 export function formSpecs(type, form, tone = 0, metal = 0) {
-  return specsOf(type, form, 1000 + 97 * form + 31 * tone + type.length * 7).map(s => {
+  return specsOf(type, form, 1000 + 97 * form + 31 * tone + type.length * 7).map(s => lighter(type, s)).map(s => {
     if (!metal) return s;
     if (type === 'farm') return { ...s, metal: true, roof: 'hip', rise: Math.min(4.3, s.rise + .45), extras: s.extras.filter(e => e.type !== 'louvre') };
     return { ...s, metal: true };

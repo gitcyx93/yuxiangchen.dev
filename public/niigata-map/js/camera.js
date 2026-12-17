@@ -15,15 +15,13 @@ import { VIEW } from './render-policy.js';
 import { VIEW_INSPECTION_PROFILES, cityViewZoomFloor, cityViewPitchOffset, cityViewMaxTilt, cityViewClearance } from './city-view.js';
 import { cityLandmarkOrigin } from './city-landmark.js';
 import { FREE_CAMERA_LIMITS, CAMERA_POSE_LIMITS, CAMERA_ZOOM_OVERSHOOT, normalizeCameraPose } from './camera-pose.js';
-import { sceneGate } from './near-site.js';
+import { SWITCH_STATE } from './art-scene-state.js';
 import { CAMERA_MOTION, flightEase, easeStep, reducedMotion, nowMoving } from './motion-law.js';
 
 const UP = new THREE.Vector3(0, 1, 0), clamp = THREE.MathUtils.clamp;
 // Free preview keeps the height, pitch and framing the author chose. The map
 // mode retains the original distance/ground framing rules for ordinary browsing.
-// gain: how far the point in view moves for a gesture, against the map's own measure. Inside a scene shown magnified
-// (scene-switch.js) it is 1 / the magnification, so what was grabbed there stays under the pointer.
-export const CAMERA_NAV = { mode: 'free', locked: false, gain: 1 };
+export const CAMERA_NAV = { mode: 'free', locked: false };
 const freeCamera = () => CAMERA_NAV.mode === 'free';
 // the light scene's free camera keeps the map's own limits on how far out and how low (LITE_REACH below), with the same
 // give at the limit and the spring back after it; only the whole scene's free camera goes anywhere
@@ -39,7 +37,7 @@ function interaction(type, event) {
 }
 function syncCameraLimits() {
   if (freeCamera()) {
-    Object.assign(controls, FREE_CAMERA_LIMITS, { minDistance: sceneGate(controls.target.x, controls.target.z, FREE_CAMERA_LIMITS.minDistance) });
+    Object.assign(controls, FREE_CAMERA_LIMITS);
     if (ART.model) controls.maxDistance = MODEL_FARTHEST;
     if (LITE) Object.assign(controls, { maxDistance: VIEW.maxDistance, maxPolarAngle: reachTilt(offset().length()) });
   } else Object.assign(controls, { minDistance: cityViewZoomFloor(controls.target.x, controls.target.z, zoomFloor()),
@@ -199,7 +197,6 @@ function bounds() {
   return [Math.max(0, (OX1 - OX0) / 2 - reach(dd)), Math.max(0, (OZ1 - OZ0) / 2 - reach(dd))];
 }
 function dragBy(d) {
-  d.multiplyScalar(CAMERA_NAV.gain);
   if (freeCamera()) { moveBy(d); return; }
   const [rx, rz] = bounds(), t = controls.target;
   const give = (c, dc, mid, r) => { const o = Math.abs(c - mid) - r; return o > 0 && Math.sign(dc) === Math.sign(c - mid) ? dc * Math.exp(-o / 6) : dc; };
@@ -217,12 +214,12 @@ function zoomAt(p, f) { // scale the view about ground point p, so p stays put o
   const d = offset().length(), next = !softLimits() ? THREE.MathUtils.clamp(d * f, controls.minDistance, controls.maxDistance)
     : Math.max(controls.minDistance, soften(d * f, controls.maxDistance, d)), k = next / d;
   if (!p) p = controls.target.clone();
-  { const off = offset().multiplyScalar(k); controls.target.addScaledVector(controls.target.clone().sub(p), (k - 1) * CAMERA_NAV.gain); camera.position.copy(controls.target).add(off); }
+  { const off = offset().multiplyScalar(k); controls.target.addScaledVector(controls.target.clone().sub(p), k - 1); camera.position.copy(controls.target).add(off); }
   // coming closer also brings the view down toward the horizon: fully in map mode, partly with the free camera
   // (user 11-12), which otherwise keeps the tilt you gave it
   tiltBy((PITCH(d * k) - PITCH(d)) * (freeCamera() ? FREE_ZOOM_TILT : 1));
 }
-function turnAt(p, a) { if (CAMERA_NAV.gain !== 1) p = controls.target.clone(); controls.target.sub(p).applyAxisAngle(UP, a).add(p); camera.position.sub(p).applyAxisAngle(UP, a).add(p); }
+function turnAt(p, a) { controls.target.sub(p).applyAxisAngle(UP, a).add(p); camera.position.sub(p).applyAxisAngle(UP, a).add(p); }
 function tiltBy(dPhi) {
   const sp = new THREE.Spherical().setFromVector3(offset());
   const max = controls.maxPolarAngle, want = sp.phi + dPhi;
@@ -260,7 +257,6 @@ function onMove(e) {
   if (gest.k === 'pan') {
     const g1 = groundAt(p.x, p.y, groundProbe); if (!gest.g || !g1) return;
     const d = gest.g.clone().sub(g1); d.y = 0; const lim = offset().length() * .6; if (d.length() > lim) d.setLength(lim); dragBy(d.clone());
-    if (CAMERA_NAV.gain !== 1) gest.g = groundAt(p.x, p.y); // (the view moved less than the map did: grab again where the pointer is)
     const now = performance.now(), dt = Math.max(8, now - gest.t) / 1000; vel.lerp(d.divideScalar(dt), .5); gest.t = now;
   } else if (gest.k === 'turn') {
     // one drag does one thing: up/down only tilts, sideways only turns (user 11-05: tilting also turned the map round)
@@ -383,6 +379,11 @@ export function stopCameraMotion() { fly = null; zoomQ = null; liftKeys.clear();
 
 // one step of camera motion; returns the camera's distance from what it looks at
 const cmp = document.getElementById('cmp'); let heading = 9;
+// Frame-local scratch: sightHeight only reads these arrays and resolveTerrainCamera
+// copies them before returning a pose that can survive into the next frame.
+const framePosition = [0, 0, 0], frameTarget = [0, 0, 0];
+const frameDelta = new THREE.Vector3(), frameOrbit = new THREE.Spherical();
+const terrainHeight = (x, z) => SURF + heightAtXZ(x, z);
 export function updateCamera(dt) {
   if (freeCamera() && liftKeys.size) {
     const direction = (liftKeys.has('KeyE') ? 1 : 0) - (liftKeys.has('KeyQ') ? 1 : 0);
@@ -391,9 +392,9 @@ export function updateCamera(dt) {
   if (fly) {
     fly.t = Math.min(1, fly.t + dt / fly.dur); const e = flightEase(fly.t); nowMoving('flight', fly.t);
     controls.target.lerpVectors(fly.fromT, fly.toT, e);
-    const sp = new THREE.Spherical(fly.from.radius * Math.pow(fly.to.radius / fly.from.radius, e), THREE.MathUtils.lerp(fly.from.phi, fly.to.phi, e), fly.from.theta + fly.dth * e);
+    const sp = frameOrbit.set(fly.from.radius * Math.pow(fly.to.radius / fly.from.radius, e), THREE.MathUtils.lerp(fly.from.phi, fly.to.phi, e), fly.from.theta + fly.dth * e);
     if (fly.peak) { const b = Math.sin(Math.PI * e) ** 2; sp.radius = THREE.MathUtils.lerp(sp.radius, fly.peak.r, b); sp.phi = THREE.MathUtils.lerp(sp.phi, fly.peak.phi, b); } // the swoop
-    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sp));
+    camera.position.copy(controls.target).add(frameDelta.setFromSpherical(sp));
     if (fly.toFov !== null) setCameraFov(THREE.MathUtils.lerp(fly.fromFov, fly.toFov, e));
     if (fly.t >= 1) { const f = fly.then; fly = null; if (f) f(); }
   }
@@ -401,18 +402,18 @@ export function updateCamera(dt) {
   if (!ptrs.size && vel.lengthSq() > .01) { dragBy(vel.clone().multiplyScalar(dt)); vel.multiplyScalar(1 - easeStep(dt, CAMERA_MOTION.glide)); }
   // All corrections below use position/target values. Update the view matrix
   // once, after the final terrain-safe pose is known.
-  if (freeCamera()) { // (over a street scene: no nearer than where the scene takes over until it shows, near-site.js sceneGate)
-    controls.minDistance = sceneGate(controls.target.x, controls.target.z, FREE_CAMERA_LIMITS.minDistance);
-    const off = camera.position.clone().sub(controls.target), dl = off.length();
+  if (freeCamera()) {
+    controls.minDistance = SWITCH_STATE.floorAt(controls.target.x, controls.target.z, FREE_CAMERA_LIMITS.minDistance);
+    const off = frameDelta.subVectors(camera.position, controls.target), dl = off.length();
     if (dl < controls.minDistance - 1e-3) camera.position.copy(controls.target).addScaledVector(off, THREE.MathUtils.lerp(dl, controls.minDistance, easeStep(dt, CAMERA_MOTION.zoomFloor)) / dl);
     // (the light scene: past its limits it gave a little while held; let go and it springs back inside them)
     if (LITE && !CAMERA_NAV.locked) {
-      const held = ptrs.size > 0 || !!zoomQ || !!fly, back = held ? 0 : easeStep(dt, BACK), dd = offset().length();
-      if (dd > controls.maxDistance + 1e-3 && back) { const o = offset(); camera.position.copy(controls.target).addScaledVector(o, THREE.MathUtils.lerp(dd, controls.maxDistance, back) / dd); }
-      controls.maxPolarAngle = maxTilt(Math.min(offset().length(), controls.maxDistance));
-      const sp = new THREE.Spherical().setFromVector3(offset());
+      const held = ptrs.size > 0 || !!zoomQ || !!fly, back = held ? 0 : easeStep(dt, BACK), dd = camera.position.distanceTo(controls.target);
+      if (dd > controls.maxDistance + 1e-3 && back) { const o = frameDelta.subVectors(camera.position, controls.target); camera.position.copy(controls.target).addScaledVector(o, THREE.MathUtils.lerp(dd, controls.maxDistance, back) / dd); }
+      controls.maxPolarAngle = maxTilt(Math.min(camera.position.distanceTo(controls.target), controls.maxDistance));
+      const sp = frameOrbit.setFromVector3(frameDelta.subVectors(camera.position, controls.target));
       if (sp.phi > controls.maxPolarAngle + 1e-3 && (back || sp.phi > controls.maxPolarAngle + GIVE)) {
-        sp.phi += (controls.maxPolarAngle + (back ? 0 : GIVE) - sp.phi) * (back || 1); camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sp)); }
+        sp.phi += (controls.maxPolarAngle + (back ? 0 : GIVE) - sp.phi) * (back || 1); camera.position.copy(controls.target).add(frameDelta.setFromSpherical(sp)); }
     }
   }
   if (!freeCamera() && !CAMERA_NAV.locked) {
@@ -424,33 +425,40 @@ export function updateCamera(dt) {
     if (cx !== tg.x || cz !== tg.z) {
       // never more than a few units out, held or not
       const hx = THREE.MathUtils.clamp(tg.x, OCX - rx - 10, OCX + rx + 10), hz = THREE.MathUtils.clamp(tg.z, OCZ - rz - 10, OCZ + rz + 10);
-      const d = new THREE.Vector3(hx - tg.x + (cx - hx) * back, 0, hz - tg.z + (cz - hz) * back); tg.add(d); camera.position.add(d);
+      const d = frameDelta.set(hx - tg.x + (cx - hx) * back, 0, hz - tg.z + (cz - hz) * back); tg.add(d); camera.position.add(d);
     }
-    if (dd > controls.maxDistance + 1e-3 && back) { const o = offset(); camera.position.copy(controls.target).addScaledVector(o, THREE.MathUtils.lerp(dd, controls.maxDistance, back) / dd); }
+    if (dd > controls.maxDistance + 1e-3 && back) { const o = frameDelta.subVectors(camera.position, controls.target); camera.position.copy(controls.target).addScaledVector(o, THREE.MathUtils.lerp(dd, controls.maxDistance, back) / dd); }
     controls.maxPolarAngle = maxTilt(Math.min(dd, controls.maxDistance));
-    { const sp = new THREE.Spherical().setFromVector3(offset()); if (sp.phi > controls.maxPolarAngle + 1e-3 && (back || sp.phi > controls.maxPolarAngle + .18)) { sp.phi += (controls.maxPolarAngle + (back ? 0 : .18) - sp.phi) * (back || easeStep(dt, CAMERA_MOTION.tiltBack)); camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sp)); } }
+    { const sp = frameOrbit.setFromVector3(frameDelta.subVectors(camera.position, controls.target)); if (sp.phi > controls.maxPolarAngle + 1e-3 && (back || sp.phi > controls.maxPolarAngle + .18)) { sp.phi += (controls.maxPolarAngle + (back ? 0 : .18) - sp.phi) * (back || easeStep(dt, CAMERA_MOTION.tiltBack)); camera.position.copy(controls.target).add(frameDelta.setFromSpherical(sp)); } }
     // never nearer than the map is ready to be looked at here (areas.js zoomFloor); if you pan out of a close-up that allowed
     // more, the camera eases back out instead of jumping
-    controls.minDistance = cityViewZoomFloor(controls.target.x, controls.target.z, zoomFloor());
-    const off = camera.position.clone().sub(controls.target), dl = off.length();
+    controls.minDistance = SWITCH_STATE.floorAt(controls.target.x, controls.target.z, cityViewZoomFloor(controls.target.x, controls.target.z, zoomFloor()));
+    const off = frameDelta.subVectors(camera.position, controls.target), dl = off.length();
     if (dl < controls.minDistance - 1e-3) { camera.position.copy(controls.target).addScaledVector(off, THREE.MathUtils.lerp(dl, controls.minDistance, easeStep(dt, CAMERA_MOTION.zoomFloor)) / dl); }
     // the point you look at rests on the ground (over hills and close-up terrain too), and grabbing works on that height
-    const gy = SURF + heightAtXZ(controls.target.x, controls.target.z), dy = (gy - controls.target.y) * easeStep(dt, CAMERA_MOTION.ground);
+    const gy = SURF + heightAtXZ(controls.target.x, controls.target.z), dy = SWITCH_STATE.inside ? 0 : (gy - controls.target.y) * easeStep(dt, CAMERA_MOTION.ground);
     if (Math.abs(dy) > 1e-5) { controls.target.y += dy; camera.position.y += dy; }
   }
-  // One final check covers gestures, flights and restored poses. The near clip
-  // may get shorter beside a slope; the eye never eases through solid ground.
-  const distance = offset().length();
-  const clearance = freeCamera() || CAMERA_NAV.locked ? FREE_CAMERA_LIMITS.clearance
-    : cityViewClearance(distance, camera.position.x, camera.position.z, Math.min(.25, distance * .3));
-  // a ridge between the eye and the point in view: the eye rises until it sees over it (eased, so crossing a ridge is a glide)
-  if (!freeCamera() && !CAMERA_NAV.locked) { const need = Math.min(sightHeight({ position: camera.position.toArray(), target: controls.target.toArray(), heightAt: (x, z) => SURF + heightAtXZ(x, z), margin: distance * .015 }), controls.target.y + distance * 4);
-    if (need > camera.position.y + 1e-4) camera.position.y += (need - camera.position.y) * easeStep(dt, CAMERA_MOTION.ground); }
-  terrainPose = resolveTerrainCamera({ position: camera.position.toArray(), target: controls.target.toArray(), previous: terrainPose,
-    heightAt: (x, z) => SURF + heightAtXZ(x, z), fov: camera.fov, aspect: camera.aspect, clearance });
-  camera.position.fromArray(terrainPose.position); controls.target.fromArray(terrainPose.target); controls.update();
-  camera.userData.terrainNear = terrainPose.near;
-  if (camera.near > terrainPose.near) { camera.near = terrainPose.near; camera.updateProjectionMatrix(); }
+  if (SWITCH_STATE.inside) {
+    // The unmagnified map terrain is not the ground the eye is standing over here.
+    // Scene-switch checks the eye against the local collision surface after navigation.
+    terrainPose = null;
+    delete camera.userData.terrainNear;
+    controls.update();
+  } else {
+    // On the ordinary map, keep the original terrain/line-of-sight protection.
+    const distance = camera.position.distanceTo(controls.target);
+    const clearance = freeCamera() || CAMERA_NAV.locked ? FREE_CAMERA_LIMITS.clearance
+      : cityViewClearance(distance, camera.position.x, camera.position.z, Math.min(.25, distance * .3));
+    // Over the map, a ridge between the eye and the point in view lifts the eye smoothly.
+    if (!freeCamera() && !CAMERA_NAV.locked) { const need = Math.min(sightHeight({ position: camera.position.toArray(framePosition), target: controls.target.toArray(frameTarget), heightAt: terrainHeight, margin: distance * .015 }), controls.target.y + distance * 4);
+      if (need > camera.position.y + 1e-4) camera.position.y += (need - camera.position.y) * easeStep(dt, CAMERA_MOTION.ground); }
+    terrainPose = resolveTerrainCamera({ position: camera.position.toArray(framePosition), target: controls.target.toArray(frameTarget), previous: terrainPose,
+      heightAt: terrainHeight, fov: camera.fov, aspect: camera.aspect, clearance });
+    camera.position.fromArray(terrainPose.position); controls.target.fromArray(terrainPose.target); controls.update();
+    camera.userData.terrainNear = terrainPose.near;
+    if (camera.near > terrainPose.near) { camera.near = terrainPose.near; camera.updateProjectionMatrix(); }
+  }
   groundPlane.constant = -controls.target.y;
   // compass needle points to map north
   const hd = Math.atan2(controls.target.x - camera.position.x, camera.position.z - controls.target.z);

@@ -3,7 +3,7 @@
    a place's card slides in from the left edge (from the bottom on phones) */
 :root{
   --sky-top:#a9d3ec; --sky-bot:#fbefe0;
-  --ink:#24425a; --paper:#ffffff; --muted:#6a8599; --soft:#eef4f8;
+  --ink:#24425a; --paper:#ffffff; --muted:#5e7789; --soft:#eef4f8; /* (muted: 4.5:1 on the cream panel) */
   --rail:#59606b; --ferry:#2b8fd6; --pick:#ff9f1c; --gold:#ffd23f;
   /* ui-v2 (user 11-06): one panel style everywhere — frosted white, big round corners, soft shadow */
   /* toy-map pieces (user 11-06): small solid cream parts with a soft rounded edge, like the models on the map.
@@ -42,7 +42,7 @@ button{font-family:inherit}
 .pin .nm{font-family:var(--body);font-weight:700;font-size:15px;letter-spacing:0;white-space:nowrap}
 .pin .tail{width:0;height:0;border:6px solid transparent;border-top-color:#fff;margin-top:-1px;filter:drop-shadow(0 2px 1px rgba(20,45,70,.15))}
 .pin:hover .bub,.pin.on .bub{transform:scale(1.08) translateY(-2px)}
-.pin.on .bub{background:var(--c);color:#fff}.pin.on .tail{border-top-color:var(--c)}.pin.on .em{background:#fff;box-shadow:inset 0 0 0 2px #fff}
+.pin.on .bub{box-shadow:0 0 0 3px var(--c),var(--shadow-sm)}.pin.on .tail{border-top-color:var(--c)}
 /* the one badge on the icon's corner */
 .pin .mark{position:absolute;left:calc(3px + var(--d) - 12px);top:-6px;width:19px;height:19px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:var(--shadow-sm);z-index:2}
 .pin .mark .gl{width:13px;height:13px}
@@ -77,8 +77,9 @@ button{font-family:inherit}
 .ev{display:none;background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;margin-bottom:6px;white-space:nowrap;box-shadow:var(--shadow-sm)}
 .pin.hot:is(:hover,.on,:focus-visible) .ev:not(:empty){display:block}
 
-.tag{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:var(--c);color:#fff;font-weight:700;font-size:13px;
-  padding:4px 10px;border-radius:8px;white-space:nowrap;box-shadow:var(--shadow-sm);pointer-events:none;transition:opacity .35s}
+/* a route's slip is read, not tapped: flat, ink on white, the line's colour as its edge */
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:#fff;color:var(--ink);font-weight:700;font-size:13px;
+  padding:4px 10px;border-radius:8px;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--c);pointer-events:none;transition:opacity .35s}
 .tag b{font-family:var(--fun);font-weight:400;font-size:15px;margin-left:4px}
 .place{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-family:var(--fun);font-size:14px;color:rgba(36,66,90,.75);
   letter-spacing:.2em;white-space:nowrap;pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.7);transition:opacity .35s}
@@ -194,6 +195,7 @@ button{font-family:inherit}
 .legend .lsw,.legend .lmore{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid rgba(36,66,90,.1);background:none;color:var(--ink);font:700 13px var(--body);padding:8px 0 2px;cursor:pointer;text-align:left}
 .legend .lrange{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(36,66,90,.1);color:var(--ink);font:700 13px var(--body);padding:8px 0 2px}
 .legend .lrange span{flex:1}.legend .lrange input{flex:none;width:96px;accent-color:var(--pick)}
+.legend .lrange select{width:96px;color:inherit;font:inherit;accent-color:var(--pick);padding:3px 6px}
 .legend .lsw .gl,.legend .lmore .gl{width:17px;height:17px;flex:none}
 .legend .lsw span,.legend .lmore span{flex:1}
 .legend .lsw i{flex:none;width:30px;height:18px;border-radius:9px;background:#c7d3dc;position:relative;transition:background .2s}
@@ -204,10 +206,10 @@ button{font-family:inherit}
 .legend .lrow{order:1;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid rgba(36,66,90,.1);padding-top:8px;font-size:12px;font-weight:500;color:var(--muted)}
 .legend .lmore{order:2}.legend .lcred{order:3}
 /* the motion tools: how fast the map's time runs, and what is moving now */
-.legend .lmot{order:3;border-top:1px solid rgba(36,66,90,.1);padding-top:7px;font-size:11.5px;font-weight:500;color:var(--muted)}
+.legend .lmot{order:3;border-top:1px solid rgba(36,66,90,.1);padding-top:7px;font-size:12px;font-weight:500;color:var(--muted)}
 .legend .lmot summary{cursor:pointer;font-weight:700}
 .legend .mspeed{display:flex;gap:2px;margin:7px 0 6px;background:rgba(36,66,90,.06);border-radius:999px;padding:3px}
-.legend .mspeed button{flex:1;border:0;background:none;color:var(--muted);font:700 11.5px var(--body);padding:4px 0;border-radius:999px;cursor:pointer}
+.legend .mspeed button{flex:1;border:0;background:none;color:var(--muted);font:700 12px var(--body);padding:4px 0;border-radius:999px;cursor:pointer}
 .legend .mspeed button.on{background:var(--ink);color:#fff}
 .legend .mnow{min-height:34px;display:flex;flex-direction:column;gap:2px}
 .legend .mnow div{display:flex;justify-content:space-between;gap:8px}.legend .mnow b{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -216,6 +218,22 @@ button{font-family:inherit}
 .legend :focus-visible{outline:3px solid #357ab7;outline-offset:2px;border-radius:4px}
 /* licences and sources: one quiet line, opened only when wanted */
 .legend{max-height:calc(100dvh - 126px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.perf-panel{width:max-content;max-width:calc(100vw - 24px);color:var(--ink);font:600 13px var(--body)}
+.perf-panel>summary,.perf-body{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow)}
+.perf-panel>summary{width:max-content;margin-left:auto;padding:5px 11px;border-radius:999px;cursor:pointer}
+.perf-panel summary:focus-visible,.perf-row :is(select,input):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.perf-body{box-sizing:border-box;width:min(312px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-top:6px;padding:12px;border-radius:16px}
+.perf-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.perf-metrics>div{border:1px solid var(--edge);border-radius:9px;padding:6px 8px;min-width:0}
+.perf-metrics dt,.perf-note,.perf-row small{color:var(--muted);font-weight:500;font-size:11px}
+.perf-metrics dd{margin:2px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
+.perf-note{margin:7px 0;line-height:1.4}
+.perf-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--edge);min-height:28px}
+.perf-row :is(select,input){flex:none;color:inherit;accent-color:var(--ink)}
+.perf-row.perf-off{color:var(--muted)}
+.perf-row select,.perf-body #resetGraphics{font:inherit;color:inherit;padding:2px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--glass)}
+.perf-body #resetGraphics{cursor:pointer;margin:0 0 8px}
+.perf-experiments>summary{cursor:pointer;padding:6px 0;border-top:1px solid var(--edge)}
 .legend .lcred{border-top:1px solid rgba(36,66,90,.1);padding-top:7px;font-size:12px;font-weight:500;line-height:1.45;color:var(--muted)}
 .legend .lcred summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between}
 .legend .lcred summary::-webkit-details-marker{display:none}
@@ -278,7 +296,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .evchip .gl{width:13px;height:13px}
 .go{margin-top:10px;padding-top:9px;border-top:1px solid rgba(36,66,90,.08);display:flex;flex-direction:column;gap:5px}
 .card .dest{margin-top:12px}.dest-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.dest-list button{border:0;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--ink);font:700 12px var(--body);padding:5px 11px;cursor:pointer}
+.dest-list button{border:0;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--ink);font:700 12px var(--body);padding:5px 11px;cursor:pointer;box-shadow:var(--shadow-sm)}
 .dest-list button:hover{background:color-mix(in srgb,var(--c) 28%,#fff)}
 .go-h{font-size:11px;color:var(--muted)}.go-h b{color:var(--muted);font-weight:500}
 .go-row{display:flex;gap:7px;align-items:center;font-size:12px;min-width:0}
@@ -388,7 +406,7 @@ body.sado .tools,body.sado .side,body.sado .card,body.sado .gest,body.sado .shin
 .sd-sec.on{color:var(--ink);background:color-mix(in srgb,var(--c) 9%,#fff);border-left-color:var(--c)}
 .sd-sec:not(.on) .sd-n,.sd-sec:not(.on) .sd-add{filter:grayscale(1) opacity(.5)}
 .sd-h{display:flex;align-items:center;gap:8px}
-.sd-n{width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;font:700 13px var(--body);display:grid;place-items:center;flex:none}
+.sd-n{width:24px;height:24px;border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--c);font:700 13px var(--body);display:grid;place-items:center;flex:none}
 .sd-em{font-size:26px;line-height:1}
 .sd-h h3{margin:0;font-size:18px}
 .sd-sec p{font-size:14px;line-height:1.7;margin:8px 0 10px}
@@ -448,7 +466,7 @@ body.flag-app .pin.S .nm{font-size:16px}
 body.flag-app .pin.B .nm{font-size:12px}
 body.flag-app .pin .tail{border-width:5px;margin:-1px 0 0 calc(var(--d) / 2 - 5px)}
 body.flag-app .pin:hover .em,body.flag-app .pin.on .em{transform:scale(1.15)}
-body.flag-app .pin.on .nm{background:var(--c);color:#fff;text-shadow:none;padding:2px 8px}
+body.flag-app .pin.on .nm{background:#fff;color:var(--ink);box-shadow:0 0 0 2px var(--c);text-shadow:none;padding:2px 8px}
 body.flag-app .pin.off .bub{filter:saturate(.35)}
 /* in season: a soft gold halo instead of bobbing */
 body.flag-app .pin.hot .bub{animation:none}
@@ -669,7 +687,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-panel .tp-dates{margin:2px 0 6px;color:var(--muted);font-weight:700}
 .trip-panel .tp-intro{margin:0 0 10px}
 .trip-panel button{border:0;background:none;color:inherit;cursor:pointer;text-align:left;font:inherit}
-.trip-panel .tp-all{display:inline-block;padding:5px 12px;border-radius:999px;background:var(--soft);font-weight:700}
+.trip-panel .tp-all{display:inline-block;padding:5px 12px;border-radius:999px;background:var(--paper);box-shadow:var(--shadow-sm);font-weight:700}
 .trip-panel .tp-all.on{background:var(--ink);color:#fff}
 .tp-days{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .tp-day>button{width:100%;display:grid;grid-template-columns:auto 1fr;column-gap:8px;padding:8px 10px;border-radius:12px;background:var(--soft)}
@@ -683,12 +701,17 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .tp-stop b{font-weight:700}
 .tp-stop small{color:var(--muted);font-weight:500}
 .tp-stop p{margin:2px 0 0}
-.tp-tbc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:#fff3c4;color:#8a5a00;font-style:normal;font-size:11px;font-weight:700}
-.tp-amen span{display:inline-block;margin:2px 4px 0 0;padding:1px 7px;border-radius:999px;background:var(--soft);font-size:12px}
+.tp-tbc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:#fff3c4;color:#8a5a00;font-style:normal;font-size:12px;font-weight:700}
+/* the room's things are a list to read, not buttons: plain words with a dot between */
+.tp-amen span{font-size:12px}
+.tp-amen span+span::before{content:"·";margin:0 5px;color:var(--muted)}
 .tp-amen b{display:block;font-size:12px;color:var(--muted)}
 .tp-from{color:var(--muted);font-size:12px;padding-left:32px}
 .tp-note{margin:6px 0 0;font-size:12px;color:#8a5a00}
-.rmark.tmark{transition:opacity .3s}
+/* a stop's flag opens its introduction (trip-mode.js addMark): it takes the click that .rmark and #labels switch off */
+.rmark.tmark{transition:opacity .3s;pointer-events:auto;cursor:pointer;touch-action:none}
+.rmark.tmark .bb{transition:transform .2s}
+.rmark.tmark:hover .bb{transform:scale(1.08)}
 .rmark.tmark.dim{opacity:.35}
 .rmark.tmark.entry .bb{border-style:dashed}
 .trip-mode .card{left:auto;right:0;border-left:1px solid var(--edge);border-right:0;border-radius:20px 0 0 20px;animation-name:slideR}
@@ -719,11 +742,11 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .tp-part>ol{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .tp-plan{border-radius:10px;padding:4px 4px 4px 0;cursor:pointer}
 .tp-plan:hover,.tp-plan:focus-visible{background:var(--soft);outline:none}
-.tp-time{display:inline-block;margin:0 0 2px 32px;font-size:11px;font-weight:700;color:var(--muted)}
+.tp-time{display:inline-block;margin:0 0 2px 32px;font-size:12px;font-weight:700;color:var(--muted)}
 .tp-plantext{margin:0 0 2px 32px;font-size:12px}
 .tp-plan .tp-stops{margin:2px 0 0}
 .tp-link{margin:8px 0 0}
-.tp-link button{padding:4px 10px;border-radius:999px;background:var(--soft);font-size:12px;font-weight:700}
+.tp-link button{padding:4px 10px;border-radius:999px;background:var(--paper);box-shadow:var(--shadow-sm);font-size:12px;font-weight:700}
 .tp-link input{width:100%;margin-top:4px;font:inherit;font-size:12px;box-sizing:border-box}
 .rmark.tmark.focus .bb{transform:scale(1.12)}
 .trip-cover{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:linear-gradient(rgba(20,40,60,.15),rgba(20,40,60,.45))}
@@ -853,7 +876,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-clock .ts-text .tc-top{display:flex;align-items:baseline;gap:8px;margin:0;min-width:0}
 .trip-clock .ts-text b{flex:none;font-family:var(--fun);font-size:28px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .trip-clock .ts-text .tc-date{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.trip-clock .ts-text>span{display:block;font-size:13.5px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trip-clock .ts-text>span{display:block;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trip-clock .ts-text.fresh{animation:tfade .4s ease-out}
 .trip-clock.fresh{animation:none}
 /* Now / Next */
@@ -862,17 +885,17 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-now p{margin:0}
 .tn-row{display:grid;grid-template-columns:48px 1fr;column-gap:10px;align-items:start}
 .tn-row+.tn-row{margin-top:10px;padding-top:10px;border-top:1px solid #e8edf1}
-.tn-tag{justify-self:start;margin-top:2px;padding:2px 7px;border-radius:6px;background:var(--ink);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tn-tag{justify-self:start;margin-top:2px;padding:2px 7px;border-radius:6px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .tn-row.next .tn-tag{background:var(--soft);color:var(--ink)}
 .trip-now.moving .tn-row.now .tn-tag{background:#3d8bff}
 .tn-main{min-width:0}
 .tn-head{font-weight:700}
 .tn-time{font-variant-numeric:tabular-nums;color:#3b566b;font-weight:700;margin-right:2px}
 .tn-head strong{font-family:var(--fun);font-size:16px}
-.tn-sub{margin-top:1px;color:#3b566b;font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tn-sub{margin-top:1px;color:#3b566b;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tn-row.next .tn-sub{-webkit-line-clamp:1}
 .trip-now .tn-end{margin-top:10px;padding-top:10px;border-top:1px solid #e8edf1;color:var(--muted);font-weight:700}
-.tn-all{display:block;width:100%;margin-top:10px;padding:7px 10px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font:700 13.5px var(--body);cursor:pointer}
+.tn-all{display:block;width:100%;margin-top:10px;padding:7px 10px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);font:700 14px var(--body);cursor:pointer}
 .tn-all:hover{background:#dde7ee}
 .trip-panel-open .trip-now{display:none}
 /* the itinerary, in the card's place */
@@ -881,7 +904,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-mode .trip-panel h2{font-size:24px;margin-right:36px}
 .trip-panel header{position:relative}
 .trip-panel .tp-close{position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--soft);font-size:20px;line-height:1;text-align:center}
-.trip-mode .tp-day .tp-d,.trip-mode .tp-time,.trip-mode .tp-leg,.trip-mode .tp-from,.trip-mode .tp-note,.trip-mode .tp-meals,.trip-mode .tp-area,.trip-mode .tp-tips,.trip-mode .tp-legend{font-size:13.5px}
+.trip-mode .tp-day .tp-d,.trip-mode .tp-time,.trip-mode .tp-leg,.trip-mode .tp-from,.trip-mode .tp-note,.trip-mode .tp-meals,.trip-mode .tp-area,.trip-mode .tp-tips,.trip-mode .tp-legend{font-size:14px}
 .trip-mode .tp-time{color:var(--ink)}
 .trip-mode .tp-stop p{color:#3b566b}
 /* the place's card */
@@ -893,7 +916,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-intro .ti-pic{flex:none;width:56px;height:56px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c) 14%,#fff);box-shadow:inset 0 0 0 2.5px var(--c);display:grid;place-items:center;color:var(--c)}
 .trip-intro .ti-pic img{width:100%;height:100%;object-fit:cover}
 .trip-intro .ti-glyph{width:55%;height:55%;display:grid;place-items:center}
-.trip-intro .ti-kind{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c)}
+.trip-intro .ti-kind{display:block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c)}
 .trip-intro h3{margin:1px 0 0;font-family:var(--fun);font-size:20px;line-height:1.15}
 .trip-intro .ti-ja{display:block;font-size:13px;color:var(--muted);font-weight:500}
 .trip-intro p{margin:0}
@@ -901,8 +924,8 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-intro .ti-what{color:#3b566b;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .trip-intro.more .ti-what{display:block}
 .trip-intro .ti-text>p+p{margin-top:8px}
-.ti-amen span{display:inline-block;margin:3px 5px 0 0;padding:1px 8px;border-radius:999px;background:var(--soft);font-size:12.5px}
-.trip-intro .ti-more{margin-top:6px;padding:2px 0;border:0;background:none;color:var(--c);font:700 13.5px var(--body);cursor:pointer}
+.ti-amen span{display:inline-block;margin:3px 5px 0 0;padding:1px 8px;border-radius:999px;background:var(--soft);font-size:13px}
+.trip-intro .ti-more{margin-top:6px;padding:2px 0;border:0;background:none;color:var(--c);font:700 14px var(--body);cursor:pointer}
 .trip-intro .ti-more:hover{text-decoration:underline}
 .trip-intro .ti-close{position:absolute;right:10px;top:10px;width:30px;height:30px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:19px;line-height:1;cursor:pointer}
 /* the step bar */
@@ -919,14 +942,14 @@ body.map-arriving #sdUI{animation-delay:.14s}
   .trip-mode .trip-clock{padding:4px 12px 4px 4px;border-radius:34px}
   .trip-clock .ts-dial{width:48px;height:48px}
   .trip-clock .ts-text b{font-size:21px}
-  .trip-clock .ts-text>span,.trip-clock .ts-text .tc-date{font-size:11.5px}
-  .trip-now{left:8px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);width:min(260px,calc(100vw - 16px));padding:9px 11px 8px;font-size:12.5px}
+  .trip-clock .ts-text>span,.trip-clock .ts-text .tc-date{font-size:12px}
+  .trip-now{left:8px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);width:min(260px,calc(100vw - 16px));padding:9px 11px 8px;font-size:13px}
   .tn-row{grid-template-columns:40px 1fr;column-gap:8px}
   .tn-row+.tn-row{margin-top:7px;padding-top:7px}
   .tn-head strong{font-size:14px}
   .tn-sub{font-size:12px;-webkit-line-clamp:1}
   .tn-all{margin-top:7px;padding:5px 8px;font-size:12px}
-  .trip-mode .trip-panel{left:8px;right:8px;width:auto;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);bottom:64px;padding:12px 14px 10px;font-size:13.5px}
+  .trip-mode .trip-panel{left:8px;right:8px;width:auto;top:calc(max(8px,env(safe-area-inset-top,0px)) + 64px);bottom:64px;padding:12px 14px 10px;font-size:14px}
   .trip-mode .trip-panel h2{font-size:20px}
   .trip-intro{left:8px;right:8px;width:auto;top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 58px);transform:none;max-height:40dvh;padding:10px 12px;font-size:13px}
   .trip-intro.in{animation:none}
@@ -935,7 +958,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
   .trip-intro h3{font-size:17px}
   .trip-intro .ti-text{margin-top:6px}
   .trip-mode .trip-bar{left:8px;right:8px;transform:none;max-width:none;bottom:max(8px,env(safe-area-inset-bottom,0px))}
-  .trip-bar span{flex:1;font-size:12.5px}
+  .trip-bar span{flex:1;font-size:13px}
   .trip-bar button{padding:7px 12px;font-size:13px}
 }
 .trip-panel[hidden],.trip-intro[hidden],.trip-now[hidden],.tcar[hidden]{display:none!important}
@@ -944,10 +967,10 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .trip-now{width:250px;padding:8px 40px 8px 10px;font-size:13px}
 .trip-now .tn-row{grid-template-columns:38px 1fr;column-gap:7px}
 .trip-now .tn-row+.tn-row{margin-top:6px;padding-top:6px}
-.trip-now .tn-tag{font-size:9.5px;padding:1px 5px}
+.trip-now .tn-tag{font-size:10px;padding:1px 5px}
 .trip-now .tn-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trip-now .tn-head strong{font-size:14.5px}
-.trip-now .tn-sub{font-size:12.5px;-webkit-line-clamp:1}
+.trip-now .tn-head strong{font-size:15px}
+.trip-now .tn-sub{font-size:13px;-webkit-line-clamp:1}
 .trip-now .tn-all{position:absolute;right:7px;top:7px;width:28px;height:28px;margin:0;padding:0;border-radius:50%;font-size:14px;line-height:28px;text-align:center}
 .trip-intro{width:280px;padding:12px 14px 10px}
 .trip-intro .ti-pic{width:46px;height:46px}
@@ -1105,27 +1128,19 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .legend .ltrip summary{cursor:pointer;font:700 13px var(--body);padding:8px 0 2px;border-top:1px solid rgba(36,66,90,.1)}
 .legend .ltrips{display:flex;flex-direction:column;gap:4px;padding:6px 0 2px}
 .legend .ltrips button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:6px 9px;border:1px solid rgba(36,66,90,.12);border-radius:10px;background:#fff;color:var(--ink);font:600 13px var(--body);text-align:left;cursor:pointer}
-.legend .ltrips button small{font-weight:500;color:var(--muted);font-size:11.5px}
+.legend .ltrips button small{font-weight:500;color:var(--muted);font-size:12px}
 .legend .ltrips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .legend .ltrips button.on small{color:#cfdbe5}
 
 /* The trip's controls become available when the opening hands over the camera. */
 body.map-building :is(.trip-cover,.trip-corner,.trip-panel,.trip-bar,.trip-intro){visibility:hidden;pointer-events:none}
 
-/* inside a scene the picture has changed over to (scene-switch.js) the map's place names are not where the scene shows them */
-body.in-scene #labels{opacity:0;transition:opacity .3s}
-body.in-scene #labels *{pointer-events:none!important}
-
-/* a scene is being built (scene-switch.js): a small note at the foot of the map, out of the way */
-#sceneNote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.86);color:#445;font:13px var(--body);pointer-events:none;opacity:0;transition:opacity .35s;z-index:5}
-#sceneNote.on{opacity:1}
-
 /* The model art (js/art.js, html.art-model): two layers. The map is the model; every label, icon and button is a flat
    paper tag set on top of it — warm paper, warm ink, one thin even line, and one bright colour per tag (its own --c),
    so the tags are the most colourful things on screen and the model stays calm underneath. The classic map is unchanged. */
 .art-model{--paper:#f8f3e7;--ferry:#4f86a8;
   /* ink and paper for every tag and button; a vermilion only where north or a sight's own mark needs a colour */
-  --ink:#34312b;--muted:#7a7366;--soft:#efe8d8;--glass:var(--paper);--edge:rgba(52,49,43,.14);--vermilion:#d4553f;--gold:#d39b22;
+  --ink:#34312b;--muted:#6b6559;--soft:#efe8d8;--glass:var(--paper);--edge:rgba(52,49,43,.14);--vermilion:#d4553f;--gold:#d39b22;
   --line:1.6px; /* every drawn line in the tag layer, whatever the icon's size */
   --edge-paper:#ddd2bb; /* the cut edge of the paper: a crisp step below each tag, not a blurred glow */
   --lift:inset 0 0 0 1px rgba(52,49,43,.1),0 2px 0 var(--edge-paper),0 4px 8px -4px rgba(40,36,30,.35);
@@ -1142,8 +1157,7 @@ body.in-scene #labels *{pointer-events:none!important}
 .art-model .pin .tail{border-top-color:var(--paper);filter:drop-shadow(0 2px 0 var(--edge-paper))}
 .art-model .pin .em{background:color-mix(in srgb,var(--c) 48%,var(--paper));box-shadow:inset 0 0 0 2.5px var(--c)}
 .art-model .pin .nm{letter-spacing:.02em}
-.art-model .pin.on .bub{background:var(--c);color:var(--paper)}.art-model .pin.on .tail{border-top-color:var(--c)}
-.art-model .pin.on .em{background:var(--paper);box-shadow:inset 0 0 0 2.5px var(--paper)}
+.art-model .pin.on .bub{box-shadow:0 0 0 3px var(--c),var(--lift)}.art-model .pin.on .tail{border-top-color:var(--c)}
 .art-model .ic img{filter:drop-shadow(0 1px 0 rgba(52,49,43,.4))}
 .art-model .pin .mark{background:var(--paper);box-shadow:0 0 0 1px rgba(52,49,43,.14),0 1.5px 0 var(--edge-paper)}
 .art-model .pin .mark .gl{stroke-width:1.3px}
@@ -1154,6 +1168,12 @@ body.in-scene #labels *{pointer-events:none!important}
 /* words printed on the model: ink with a paper halo (white glows and navy text belonged to the bird's-eye map) */
 .art-model .city{color:rgba(52,49,43,.68);text-shadow:var(--halo)}
 .art-model .city i{background:rgba(52,49,43,.5)}
+/* far view (?far=1, js/far-view.js): the three main cities a size larger (the pins' own name size), and the four parts of
+   the county in the names' display face, widely spaced and lighter, so they read as the ground's own caption under
+   the city names and the pins — the same printed ink and paper halo as every word on the model */
+.art-model .city.major{font-size:15px;color:rgba(52,49,43,.86)}
+.art-model .city.major i{width:8px;height:8px;background:rgba(52,49,43,.7)}
+.art-model .city.region{font-family:var(--fun);font-weight:400;font-size:26px;letter-spacing:.5em;text-indent:.5em;color:rgba(52,49,43,.46)}
 .art-model .place{color:rgba(52,49,43,.74);text-shadow:var(--halo)}
 .art-model .place.sea{color:rgba(248,243,231,.94);text-shadow:0 1px 2px rgba(30,48,58,.45)}
 .art-model .place.river{color:#3c6f8c;text-shadow:var(--halo)}
@@ -1188,4 +1208,97 @@ body.in-scene #labels *{pointer-events:none!important}
 .art-model .place,.art-model .tag b{font-weight:700}
 .art-model .pin .em.flat{background:color-mix(in srgb,var(--c) 16%,var(--paper))}
 .art-model .pin .em.flat .gl{width:68%;height:68%;color:color-mix(in srgb,var(--c) 82%,#2a2824)}
-.art-model .pin.on .em.flat{background:var(--paper)}
+
+/* ---------- One label system (art review 12-11) ----------
+   Everything written on the model is one of two things, and both are the same warm white and the same ink:
+     a paper tag    cut from one sheet of warm-white paper with its grain, ink on it. Flags, the name-only flags, the
+                    city button, the route slips and every button and dial. Rank is size and weight, never another colour.
+     a printed word ink set straight on the model with a thin paper halo: towns, parts of the county, rivers, the sea,
+                    the peaks, the scale. Not tapped, so no paper under them.
+   (Before: the route slips were a cold grey-blue with white type, the name-only flags and station marks pure white,
+   and the printed words kept their daytime ink at night, dark on a dark map.) */
+.art-model{
+  /* the paper's grain: two octaves of fractal noise, the same sheet as the opening's (.ld-label) */
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* printed words: full ink for names, a lighter one for captions under them, the water's own for rivers */
+  --word:rgba(52,49,43,.8);--word-soft:rgba(52,49,43,.54);--word-water:#3c6f8c}
+/* at night the printed words are the paper's white with a dark halo (they were ink on a dark map); the tags stay paper */
+.is-night.art-model{--word:rgba(248,243,231,.94);--word-soft:rgba(248,243,231,.7);--word-water:#bcd6e2;
+  --halo:0 0 2px rgba(22,26,38,.95),0 0 4px rgba(22,26,38,.8),0 1px 7px rgba(22,26,38,.6)}
+.art-model :is(.city,.place,.geographic,.ruler){transition:opacity .35s,color 1.2s,text-shadow 1.2s}
+.art-model :is(.city.gone,.place.gone){transition:opacity .35s,visibility 0s .35s,color 1.2s}
+/* paper: the grain on every tag and control */
+.art-model :is(.pin .bub,.tag,.place.lm,.trip-entry,.lab-entry,.qbtn,.wdial,.compass,.tripsw,.legend,.card,.perf-panel>summary,.perf-body,.rmark .bb,.discovery,#map-arrival-hint){background-image:var(--grain)}
+.art-model #labels .pin.named .bub{background-color:var(--paper)}
+.art-model .place.sta::before{background:var(--paper)}
+/* route slips: a small note on the same paper, ink type in the flags' own face; flatter than a flag (it is read, not
+   tapped) and a size down. Its picture already says ship or train, so it carries no colour of its own. */
+.art-model .tag{background-color:var(--paper);color:var(--ink);font:500 12px/1.35 var(--body);letter-spacing:.02em;padding:3px 9px;border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(52,49,43,.1),0 1.5px 0 var(--edge-paper),0 3px 6px -4px rgba(40,36,30,.3)}
+.art-model .tag b{font:700 12px/1.35 var(--body);margin-left:6px}
+/* printed words: one ink, three sizes */
+.art-model .city{color:var(--word)}
+.art-model .city i{background:var(--word-soft)}
+.art-model .city.major{color:var(--word)}
+.art-model .city.major i{background:var(--word)}
+.art-model .city.region{color:var(--word-soft)}
+/* the four parts of the county: read at a glance on white hills, green hills and at night. The same ink as the names,
+   a weight up, with the paper as a firm edge round each stroke where the thin halo gave way on the relief. Still wide
+   set and without a tag, so the flags stay first. */
+.art-model .city.region{font-weight:700;font-size:25px;letter-spacing:.42em;text-indent:.42em;color:rgba(52,49,43,.74);
+  -webkit-text-stroke:5px rgba(248,243,231,.86);paint-order:stroke fill;text-shadow:0 0 8px rgba(248,243,231,.7)}
+.is-night.art-model .city.region{color:rgba(248,243,231,.9);-webkit-text-stroke-color:rgba(22,26,38,.82);text-shadow:0 0 8px rgba(22,26,38,.7)}
+/* a flag moved clear of a control or in from the screen's edge (labels.js): its tail slides back under the place; put
+   below its place, the tail is on top; too far to point, no tail */
+.pin .tail{translate:var(--tx,0px) 0}
+/* (data-tail on the flag: point, the default; flip; none) */
+.pin[data-tail=flip]{flex-direction:column-reverse}
+.pin[data-tail=flip] .tail{rotate:180deg;margin-top:0;margin-bottom:-1px}
+.pin[data-tail=none] .tail{visibility:hidden}
+/* (far view, js/far-view.js FAR_VIEW.stand) a place standing on its oval: the name is sketch C's tag under it, no tail.
+   As compose-page.js `pill` drew it: its FUN "ZCOOL KuaiLe","PingFang SC" at 400 (the page's --fun then; the
+   miniature style has since set --fun to a serif), 15px for the S tier with a gold star before the word, 13px for the rest; 1.75 times as tall as the word's size, .6 of it either side; paper rgba(255,253,246,.96), a
+   shadow 2px down blurred 8px; the season's ink (labels.js --tag-ink). Nothing else of the flag shows. */
+.pin.ondisc{transform:translate(-50%,4px)}
+.pin[data-tail=disc] .tail{display:none}
+.pin.ondisc .em,.pin.ondisc .ev,.pin.ondisc .mark,.pin.ondisc .more{display:none!important}
+#labels .pin.ondisc .bub,.art-model #labels .pin.ondisc .bub{font:400 13px "ZCOOL KuaiLe","PingFang SC",sans-serif;height:1.75em!important;padding:0 .6em!important;gap:0;border:0;
+  background:rgba(255,253,246,.96)!important;background-image:none!important;box-shadow:0 2px 8px rgba(40,50,40,.28);color:var(--tag-ink,#2b3a2e);transform:none}
+#labels .pin.ondisc.S .bub,.art-model #labels .pin.ondisc.S .bub{font-size:15px}
+#labels .pin.ondisc .nm{font:inherit;color:inherit;letter-spacing:0;position:relative;top:1px}
+#labels .pin.ondisc.S .nm::before{content:'★';display:inline-block;width:1em;margin-left:-1px;color:#e2a019}
+/* the badge keeps to the side away from the tail */
+.pin[data-tail=flip] .mark{top:auto;bottom:-6px}
+.art-model .place{color:var(--word)}
+.art-model .place.lm{color:var(--ink)}
+.art-model .place.river,.art-model .geographic{color:var(--word-water)}
+.art-model .place.far,.art-model .place.peak{color:var(--word-soft)}
+.art-model .geographic.district{color:var(--word)}
+.art-model .place.go{color:#fff}
+.art-model.is-night .place.sea{text-shadow:var(--halo)}
+/* the scale (ruler.js): a line in the lower left, measured on the ground under it, a tick at each end and one half way,
+   its words on it. Printed like the other words, so it turns with them at night. When it steps to another length the
+   old words fade out as the new ones fade in (tokens.json motion.dur and ease). */
+.ruler{position:absolute;left:0;top:0;box-sizing:border-box;height:7px;margin-top:-7px;transform:none;transform-origin:0 100%;padding:0;border-radius:0;
+  background:linear-gradient(var(--rule,var(--ink)),var(--rule,var(--ink))) 50% 100%/1.5px 4px no-repeat;box-shadow:none;
+  border:solid var(--rule,var(--ink));border-width:0 1.5px 1.5px;color:var(--rule,var(--ink));
+  pointer-events:none;transition:opacity .35s}
+.ruler b{position:absolute;left:calc(50% + var(--slide,0px));bottom:6px;transform:translateX(-50%);font:700 12px/1.2 var(--body);letter-spacing:.04em;white-space:nowrap;
+  font-size:13px;-webkit-text-stroke:3.5px var(--paper);paint-order:stroke fill;text-shadow:0 0 5px var(--paper)}
+.ruler b span{color:inherit;font-weight:700}
+.ruler b.in{animation:ruler-in .24s cubic-bezier(.4,0,.6,1) both}
+.ruler b.out{animation:ruler-in .24s cubic-bezier(.4,0,.6,1) reverse both}
+@keyframes ruler-in{from{opacity:0}to{opacity:1}}
+.is-night .ruler b{-webkit-text-stroke-color:rgba(22,26,38,.9);text-shadow:0 0 5px rgba(22,26,38,.8)}
+.ruler.gone{opacity:0;visibility:hidden}
+.is-night .ruler{--rule:rgba(248,243,231,.94)}
+.is-night:not(.art-model) .ruler b{text-shadow:0 0 2px rgba(16,28,48,.95),0 0 5px rgba(16,28,48,.8)}
+/* the classic map's printed words at night: the same turn to white with a dark halo */
+.is-night:not(.art-model) #labels :is(.city,.place:not(.lm):not(.go):not(.sea),.geographic){color:rgba(255,255,255,.9);text-shadow:0 0 2px rgba(16,28,48,.95),0 0 5px rgba(16,28,48,.8)}
+.is-night:not(.art-model) #labels .city i{background:rgba(255,255,255,.75)}
+/* the top-right corner: the time dial stands alone in the corner, as the season's does top left; the buttons are one
+   row beside it, all one height. (The dial sat in the middle of the row and the row was as tall as the dial.) */
+.srow{align-items:flex-start;gap:8px}
+.srow>:is(.trip-entry,.lab-entry,.qbtn){box-sizing:border-box;height:36px;min-height:36px}
+.srow>.qbtn{width:36px}
+#whenTime{margin:0 0 0 6px}

@@ -15,6 +15,8 @@
 import * as THREE from 'three';
 import { SWAP_BAND } from './fade.js';
 import { sightCardTrees } from './near-trees.js';
+import { ART } from './art.js';
+import { spotTone, keyHex } from './spot-look.js';
 
 export const SIGHT_NEAR = Object.freeze({
   swap: [2.6, 4.6],   // camera to model, map units: the close-up form is all there nearer than the first, gone beyond the second
@@ -31,7 +33,8 @@ export const sightFormFades = w => { const close = smooth(w, SWAP_BAND[0], SWAP_
 
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const colour = c => c?.isColor ? c : new THREE.Color(c), shade = (c, f) => colour(c).clone().multiplyScalar(f);
+// (a builder's hex is drawn in the design's colour, spot-look.js)
+const colour = c => c?.isColor ? c : new THREE.Color(spotTone(c)), shade = (c, f) => colour(c).clone().multiplyScalar(f);
 const BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), BLOB = new THREE.IcosahedronGeometry(1, 1), ROCK = new THREE.DodecahedronGeometry(1, 0);
 const cyls = new Map(), cylinder = (rt, rb, seg) => { const k = rt.toFixed(4) + '|' + rb.toFixed(4) + '|' + seg; if (!cyls.has(k)) cyls.set(k, new THREE.CylinderGeometry(rt, rb, 1, seg, 1).toNonIndexed()); return cyls.get(k); };
 const _v = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -89,7 +92,7 @@ const STONE = new Set([0x9a9488, 0xb9b2a6]);
 const PAVING = new Set([0xe3ccb0, 0xd9d2c3]);
 const THATCH = new Set([0x8a7350]);
 // (the village's own tones, near-models.js and houses.js: grey-brown timber and weathered boards, not black on white)
-const POST = new THREE.Color(0x8a7460), BOARD = new THREE.Color(0x806c59), PANE = new THREE.Color(0x56646a), SILL = new THREE.Color(0xe3d9c6);
+const POST = colour(0x8a7460), BOARD = colour(0x806c59), PANE = colour(0x56646a), SILL = colour(0xe3d9c6);
 
 // ---------- roofs: tile rolls down every slope, a roll on every ridge and hip, a thick eave ----------
 function roof(K, triangles, col, thatched) {
@@ -223,7 +226,7 @@ function mound(K, rt, rb, h, lowest) {
     const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j), a0 = rings[i][2], a1 = rings[i + 1][2], f = .9 + K.rnd() * .14 - i * .012, tone = new THREE.Color(f, f * (1 + (K.rnd() - .5) * .04), f * .96), hint = V().subVectors(a, V(0, -rb, 0).applyMatrix4(K.m));
     if (i) K.soft.tri(a, b, c, tone, hint, [a0, a0, a1]); K.soft.tri(a, c, d, tone, hint, [a0, a1, a1]);
   }
-  const u = K.u, grey = new THREE.Color(0x9a9488);
+  const u = K.u, grey = colour(0x9a9488);
   for (let j = 0, n = Math.round(6.283 * rb / (3.1 * u)); j < n; j++) {
     const a = j / n * 6.283 + K.rnd() * .05, R = rb * (lowest ? 1.01 : .98);
     K.rock((1.3 + K.rnd() * .7) * u, Math.cos(a) * R, (.5 + K.rnd() * .5) * u, Math.sin(a) * R, shade(grey, .82 + K.rnd() * .3), .75, a);
@@ -256,9 +259,9 @@ export function createSightNear({ lawnColour }) {
     // A place's trees are the map's own card trees (near-trees.js, card-trees.js), standing where the mark is, as tall as
     // the ball they stand for: a cherry (pink in spring), a maple (red in autumn) or a zelkova by the colour the place's
     // builder gave it, a cedar for a conifer. They take the season, the light and the snow as every other tree does.
-    tree: (parent, x, z, s, hex, material) => { const o = mark(parent, x, 0, z, null); o.userData.cardTree = { h: s * .46,
+    tree: (parent, x, z, s, hex, material, proxies) => { const o = mark(parent, x, 0, z, null); o.proxies=proxies; o.userData.cardTree = { h: s * .46,
       file: hex === 0xf4b6c8 || (material && !material.vertexColors) ? 'tree_default' : hex === 0xd9602b ? 'tree_plateau' : 'tree_oak' }; return o; }, // (the map's sakura material is the one without vertex colours)
-    conifer: (parent, radius, h, hex, x, y, z, material) => { const o = mark(parent, x, y, z, null); o.userData.cardTree = { h: h * 1.05, file: 'tree_pineRoundA' }; return o; },
+    conifer: (parent, radius, h, hex, x, y, z, material, proxies) => { const o = mark(parent, x, y, z, null); o.proxies=proxies; o.userData.cardTree = { h: h * 1.05, file: 'tree_pineRoundA' }; return o; },
     shrub: (parent, radius, hex, x, y, z) => mark(parent, x, y, z, K => shrub(K, radius, hex)),
     mound: (parent, rt, rb, h, x, y, z) => mark(parent, x, y, z, K => mound(K, rt, rb, h, y < .01)),
     // a lawn: its place and half-widths, laid on the ground later (apron)
@@ -278,10 +281,10 @@ export function createSightNear({ lawnColour }) {
       else if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent && !o.material.userData.sightForm && !o.material.userData.to) meshes.push(o);
     });
     const roofs = meshes.filter(isRoof), box3 = new THREE.Box3(), roofBoxes = roofs.map(o => box3.setFromObject(o).clone().applyMatrix4(inverse));
-    for (const o of roofs) roof(kit(new THREE.Matrix4()), trianglesOf(o, toRoot(o)), o.material.color, THATCH.has(o.material.color.getHex()));
+    for (const o of roofs) roof(kit(new THREE.Matrix4()), trianglesOf(o, toRoot(o)), o.material.color, THATCH.has(keyHex(o.material)));
     for (const o of meshes) {
       if (o.geometry.type !== 'BoxGeometry') continue;
-      const { width: w, height: h, depth: d } = o.geometry.parameters, hex = o.material.color.getHex(), m = toRoot(o), K = kit(m), b = box3.setFromObject(o).clone().applyMatrix4(inverse);
+      const { width: w, height: h, depth: d } = o.geometry.parameters, hex = keyHex(o.material), m = toRoot(o), K = kit(m), b = box3.setFromObject(o).clone().applyMatrix4(inverse);
       const wall = (PLASTER.has(hex) || TIMBER.has(hex)) && h >= .09 && Math.min(w, d) >= .1, stone = STONE.has(hex) && h >= .035 && Math.min(w, d) >= .12, slab = (PAVING.has(hex) ? h <= .06 : STONE.has(hex) && h < .035) && Math.min(w, d) >= .14;
       if (wall) {
         // under a pitched roof it is a timber building; anything else keeps its plain wall
@@ -300,7 +303,11 @@ export function createSightNear({ lawnColour }) {
     for (const o of marksFound) {
       if (o.userData.sightLawn) lawns.push({ matrix: toRoot(o), ...o.userData.sightLawn });
       else if (o.userData.cardTree) { const m = toRoot(o), p = V().setFromMatrixPosition(m), k = V().setFromMatrixColumn(m, 1).length();
-        cards.push({ p, h: o.userData.cardTree.h * k, file: o.userData.cardTree.file, tone: random() }); }
+        // Only a successfully registered tree replaces its local stand-in.
+        // Undressed or special animated sights retain their original ownership.
+        const mapped=ART.model && !!o.proxies?.length;
+        if(mapped)for(const proxy of o.proxies)proxy.removeFromParent();
+        cards.push({ p, h: o.userData.cardTree.h * k, file: o.userData.cardTree.file, tone: random(), mapped }); }
       else o.userData.sightNear(kit(toRoot(o)));
       o.parent.remove(o);
     }

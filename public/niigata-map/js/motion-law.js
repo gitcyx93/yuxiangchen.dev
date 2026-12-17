@@ -75,7 +75,10 @@ export const stagedEntry = () => true;
 // One step of a thing's entry: state is { standing, progress (0 gone … 1 standing) }; returns the progress.
 export function stageStep(state, weight, dt) {
   state.standing = weight > (state.standing ? STAGE_ENTRY.sinkBelow : STAGE_ENTRY.riseAbove);
-  const step = dt > 0 ? dt / STAGE_CHANGE.seconds : 0;
+  // With "reduce motion" set in the system a thing is there or gone at once, as the camera jumps instead of flying
+  // (asked only while a move is under way: this runs for every place, every frame).
+  const jump = dt > 0 && (state.progress || 0) !== (state.standing ? 1 : 0) && reducedMotion();
+  const step = jump ? 1 : dt > 0 ? dt / STAGE_CHANGE.seconds : 0;
   const progress = state.standing ? Math.min(1, (state.progress || 0) + step) : Math.max(0, (state.progress || 0) - step);
   if (progress > 0 && progress < 1) nowMoving('entry', state.standing ? progress : 1 - progress);
   return state.progress = progress;

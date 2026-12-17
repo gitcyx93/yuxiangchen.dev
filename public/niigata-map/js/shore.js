@@ -1,3 +1,7 @@
+import { beachNodes } from './map-surface-nodes.js';
+import { beachPage } from './shore-apron.js';
+import { storeStaticInstanceMatrices } from './map-material-nodes.js';
+import { houseNodeShareEnabled } from './webgpu-house-node-sharing.js';
 // Niigata's coast, after the coastline references (docs/visual-references/coastline-four-
 // seasons-20261101 on the assets branch; user 11-01: the shore had no buffer and looked blurry and rough).
 // One sharp field drives everything here: the signed distance to the coastline, computed once from the outline at
@@ -13,6 +17,7 @@
 // It is drawn from the real coastline (world.js LAND), so the prefecture's border is not a shore.
 import { LITE } from './quality.js';
 import * as THREE from 'three';
+import { freezeMapStaticMatrices } from './static-matrices.js';
 import { seasonPalette, SEASON_KEYS, seasonWeights, landWeights, seasonTransition, mixSeasonColour } from './season-blend.js';
 import { setSeasonWeight } from './fade.js';
 import { rngFor } from './random.js';
@@ -24,7 +29,9 @@ import { inPref, nearRiver, onLand } from './world.js';
 import { signedDistance } from './shore-distance.js';
 import { D } from './data.js';
 import { W100, WATER100_GLSL } from './water-map.js';
-import { pilotScale } from './mountain.js';
+import { pilotScale, plantPineBelt } from './mountain.js';
+import { ART } from './art.js';
+const useGrove = () => ART.model && !LITE;
 import { WITHIN } from './show-law.js';
 
 const PX = LITE ? 20 : 40;          // pixels per map unit (1 unit ≈ 2.8 km)
@@ -61,6 +68,8 @@ const DUNE_GRASS = { spring: 0x9fc95a, summer: 0x8cc23c, autumn: 0xb3b056, winte
 const DUNE = { grass: new THREE.Color(DUNE_GRASS.autumn), snow: { value: 0 } };
 const DUNE_COLOURS = SEASON_KEYS.map(k => new THREE.Color(DUNE_GRASS[k]));
 const SUMMER_OBJECTS = new Set(), OPEN_OBJECTS = new Set();
+// where the parasols stand and their colours (season-things-layer.js: their mid and far forms)
+export const BEACH_PARASOLS = [];
 export function shoreSeason() {
   mixSeasonColour(DUNE.grass, DUNE_COLOURS, landWeights); DUNE.snow.value = landWeights[3];
   SUMMER_OBJECTS.forEach(m => setSeasonWeight(m, seasonTransition.parts.beach[1]));
@@ -306,6 +315,7 @@ export const shoreUniforms = () => ({ uShoreField: { value: SHORE.tex }, uShoreG
 export const shoreBand = (x, z) => { const s = shoreAt(x, z); return !!s && s.sand > .6 && s.d > -Math.max(s.pine + .04, .06) && s.d < .02; };
 export const pineBeltAt = (x, z) => { const s = shoreAt(x, z); return !!s && s.sand > .6 && s.pine > 0 && s.d > -(s.pine + .04) && s.d < -.03; };
 
+const BREAKWATER = Object.freeze({ width: .55, height: .035, colour: 0x9fa19a });
 // harbours: where they really are; the breakwaters' shape is illustrative
 const HARBOURS = [
   { name: 'Niigata West Port', at: [139.045, 37.935], size: 1.3 },
@@ -354,7 +364,15 @@ export function plantShorePines(blocked) {
   pines.forEach(t => { t.y = heightAtXZ(t.x, t.z) - .01; t.s *= pilotScale(t.x, t.z, 'pine'); }); // (smaller inside the mountain pilot, as its trees) // the ground as it finally is (pines floated where the relief changed after planning, lint 11-06)
   // the rocks are already placed: those under a place's model (Onogame, Nou) are taken away
   if (shoreRocks) { const { im, rocks } = shoreRocks, Z = new THREE.Matrix4().makeScale(0, 0, 0); rocks.forEach(([x, z, r], i) => { if (blocked(x, z, r)) im.setMatrixAt(i, Z); }); im.instanceMatrix.needsUpdate = true; }
-  instanceByTile(pines, TREE.pine, pineMat, (t, m) => m.compose(v.set(t.x, SURF + t.y, t.z), q.setFromAxisAngle(up, t.a), sc.set(t.s, t.s * t.h, t.s)), 'woods', true, () => rnd() * .6, false);
+  // Keep the mapped belt and the model clearances, but give each trunk to one renderer.
+  if (useGrove()) { plantPineBelt(pines); return; }
+  // The woods fade changes the drawn count, not the matrices. Avoid r186's
+  // per-draw matrix UBO for batches that fit the uniform buffer limit.
+  const build = renderer.backend?.isWebGPUBackend ? {
+    userData: houseNodeShareEnabled(globalThis.location?.search) ? { tileObjectFade: 'pine' } : null,
+    made: im => storeStaticInstanceMatrices(renderer, im),
+  } : null;
+  instanceByTile(pines, TREE.pine, pineMat, (t, m) => m.compose(v.set(t.x, SURF + t.y, t.z), q.setFromAxisAngle(up, t.a), sc.set(t.s, t.s * t.h, t.s)), 'woods', true, () => rnd() * .6, false, {}, build);
 }
 // the rivers' mouths: [lon, lat, size]
 // (the hand-placed list of 10-31, sizes as drawn then; user 11-07: every river reaches the sea, so the mouths found by
@@ -452,7 +470,7 @@ function buildPaths(pines) {
     if (sum < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
     const m = new THREE.MeshStandardMaterial({ color: 0xd9bb86, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     seasonPalette(m, [0xd9bb86, 0xd9bb86, 0xd9bb86, 0xa08a6c]); // a brown track through winter snow
-    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'paths'; scene.add(mesh);
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'paths'; scene.add(mesh); freezeMapStaticMatrices(mesh);
   }
   if (KAKUDA.path) {
     // posts along the cape path's sea side, and pines over the cape round it (the lighthouse itself is traffic.js's)
@@ -481,9 +499,15 @@ export function shoreGroundAt(x, z) {
 // in grassy dune mounds (the references' dunes), only upward, so the land's edge under them never shows
 function buildApron() {
   const D = SHORE.d, A = SHORE.apron, Dk = SHORE.duneK, idx = new Int32Array(W * H).fill(-1), pos = [], dune = [];
+  // (the band's outline is cut per pixel in the shader below and in beachNodes, on the field's filtered values: a mesh of whole
+  // cells only had a staircase of 70 m cells for its outline, at the river mouths and along the land. So the mesh takes
+  // every cell with a corner in the band, and the vertices one cell beyond it that those need)
   const inBand = i => A[i] > .01 && D[i] > -.04 && D[i] < FOOT + A[i] + .08;
+  const near = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inBand(y * W + x))
+    for (let b = Math.max(0, y - 1); b <= Math.min(H - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(W - 1, x + 1); a++) near[b * W + a] = 1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; if (!inBand(i)) continue;
+    const i = y * W + x; if (!near[i]) continue;
     const [mx, mz] = fromUV((x + .5) / PX, (y + .5) / PX), a = A[i];
     const mo = moundAt(mx, mz);
     const pk = pathAt(mx, mz);
@@ -495,6 +519,7 @@ function buildApron() {
   for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
     const a = idx[y * W + x], b = idx[y * W + x + 1], c = idx[(y + 1) * W + x], e = idx[(y + 1) * W + x + 1];
     if (a < 0 || b < 0 || c < 0 || e < 0) continue;
+    if (!inBand(y * W + x) && !inBand(y * W + x + 1) && !inBand((y + 1) * W + x) && !inBand((y + 1) * W + x + 1)) continue;
     const key = Math.floor(x / PIECE) + ',' + Math.floor(y / PIECE);
     if (!pieces.has(key)) pieces.set(key, []);
     pieces.get(key).push(a, c, b, b, c, e);
@@ -506,6 +531,7 @@ function buildApron() {
   if (up < 0) { for (let i = 0; i < tri.length; i += 3) { const t = tri[i + 1]; tri[i + 1] = tri[i + 2]; tri[i + 2] = t; } g.setIndex(tri); g.computeVertexNormals(); }
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 });
   m.onBeforeCompile = sh => {
+    beachNodes(sh,FOOT);
     Object.assign(sh.uniforms, shoreUniforms(), riverUniforms());
     sh.vertexShader = 'attribute float aDune; varying float vDune; varying vec3 vBeachW;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vBeachW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vDune = aDune;');
     sh.fragmentShader = 'varying float vDune; varying vec3 vBeachW;\n' + SHORE_GLSL + '\n' + WATER100_GLSL + '\n' + sh.fragmentShader
@@ -514,6 +540,7 @@ function buildApron() {
   { vec2 p = vBeachW.xz;
     if ( water100( p ).x < 0. ) discard; // a river crossing the beach to the sea (user 11-07): the sea and its plume show through
     vec3 s = shoreAt( p ); float ap = apronAt( p );
+    if ( ap <= .01 || s.x <= -.04 || s.x >= ${FOOT.toFixed(2)} + ap + .08 ) discard; // the band's own outline (buildApron)
     vec3 c = sandAt2( p, s.x - ap, vDune, shorePixelSize );
     // where a town comes to the shore: a sea wall of concrete steps along the land's edge, the beach in front narrow
     float town = builtAt( p ), wall = ( 1. - smoothstep( .03, .06, s.x ) ) * smoothstep( -.05, -.03, s.x ) * town;
@@ -523,6 +550,8 @@ function buildApron() {
     diffuseColor.rgb = c; }`);
   };
   const group = new THREE.Group(); group.name = 'beaches';
+  const page = renderer.backend?.isWebGPUBackend && beachPage(g, m, pieces);
+  if (page) { group.add(page); scene.add(group); return pos.length / 3; }
   let at = 0; const box = new THREE.Box3(), v = new THREE.Vector3(), P3 = g.attributes.position;
   for (const list of pieces.values()) {
     const index = tri.slice(at, at + list.length); at += list.length;
@@ -555,7 +584,7 @@ export function buildShore(built) {
     const a0 = p(-A, -.01), a1 = p(-A, L), a2 = p(A * .35, L * 1.15), b0 = p(A, -.01), b1 = p(A, L * .6);
     pieces.push([...a0, ...a1, .05], [...a1, ...a2, .05], [...b0, ...b1, .045]);
     // a quay inside, along the shore
-    pieces.push([...p(-A * .8, .03), ...p(A * .8, .03), .06]);
+    pieces.push([...p(-A * .8, .03), ...p(A * .8, .03), .06, true]); // (true: the quay keeps its width, the sheds and boats stand on it)
     port.push({ h, p, A, L, ang: Math.atan2(n[0], n[1]), ends: [a2, b1] });
   });
   // groins and offshore breakwaters along the sandy mainland beach (the Niigata coast has rows of them)
@@ -573,12 +602,16 @@ export function buildShore(built) {
   }
   });
   if (pieces.length) {
-    const geos = pieces.map(([ax, az, bx, bz, w]) => {
-      const len = Math.hypot(bx - ax, bz - az), g = new THREE.BoxGeometry(len + w, .07, w);
+    // (they were .035–.06 wide, .07 high and near white (0xdcdcd6): from the middle distances each bar was wider than a
+    // house is drawn there (.07 at zoom level 14) and the brightest thing on the coast. BREAKWATER: drawn at 0.55 of the
+    // planned width and half the height, in the grey of wet concrete blocks, so the row reads as a thin line off the
+    // beach and the houses come first. The plan above (where they are, how long) is unchanged.)
+    const geos = pieces.map(([ax, az, bx, bz, w0, quay]) => {
+      const w = quay ? w0 : w0 * BREAKWATER.width, len = Math.hypot(bx - ax, bz - az), g = new THREE.BoxGeometry(len + w, BREAKWATER.height, w);
       g.rotateY(-Math.atan2(bz - az, bx - ax)); g.translate((ax + bx) / 2, .02, (az + bz) / 2); return g;
     });
-    const m = new THREE.Mesh(mergeAll(geos), new THREE.MeshStandardMaterial({ color: 0xdcdcd6, roughness: .9 }));
-    m.castShadow = m.receiveShadow = true; m.name = 'breakwaters'; scene.add(m);
+    const m = new THREE.Mesh(mergeAll(geos), new THREE.MeshStandardMaterial({ color: BREAKWATER.colour, roughness: .9 }));
+    m.castShadow = m.receiveShadow = true; m.name = 'breakwaters'; scene.add(m); freezeMapStaticMatrices(m);
   }
   // rocks along rocky shores and a few islets
   const rocks = [];
@@ -613,8 +646,8 @@ export function buildShore(built) {
     const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 1, flatShading: true }), stacks.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
     stacks.forEach((k, i) => { M.compose(V.set(k.x, k.h * .45, k.z), Q.setFromEuler(E.set(0, rnd() * 6, 0)), Sc.set(k.r, k.h * .55, k.r * (.8 + rnd() * .3))); im.setMatrixAt(i, M); });
-    im.castShadow = im.receiveShadow = true; im.name = 'sea stacks'; scene.add(im);
-    const tops = stacks.filter(k => k.pine);
+    im.castShadow = im.receiveShadow = true; im.name = 'sea stacks'; scene.add(im); freezeMapStaticMatrices(im);
+    const tops = useGrove() ? [] : stacks.filter(k => k.pine);
     // (the pine's shape lifted off its origin: it stands on a rock, not on the ground, which niigataMap.lint() then leaves be)
     const pineOnRock = TREE.pine.clone(); pineOnRock.translate(0, .02, 0);
     if (tops.length) instanceByTile(tops.map(k => ({ x: k.x, z: k.z, y: k.h - .02 * k.r * 3.2, s: k.r * 3.2, a: rnd() * 6 })), pineOnRock, pineMat,
@@ -624,7 +657,7 @@ export function buildShore(built) {
     const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x9a8e7a, roughness: 1, flatShading: true }), rocks.length);
     const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion();
     rocks.forEach(([x, z, s], i) => { M.compose(new THREE.Vector3(x, s * .35, z), Q.setFromEuler(E.set(rnd() * .6, rnd() * 6, rnd() * .6)), new THREE.Vector3(s, s * (.9 + rnd() * .8), s * (.8 + rnd() * .4))); im.setMatrixAt(i, M); });
-    im.castShadow = im.receiveShadow = true; im.name = 'shore rocks'; scene.add(im);
+    im.castShadow = im.receiveShadow = true; im.name = 'shore rocks'; scene.add(im); freezeMapStaticMatrices(im);
     shoreRocks = { im, rocks };
   }
   // the pine belt behind sandy shores: crowns touching, a little ragged along its edges
@@ -654,6 +687,8 @@ function showcase() {
 // ('beach' tier) the big ports get gantry cranes, warehouses and moored ships, the fishing ports rows of small boats.
 const BIG_PORTS = new Set(['Niigata West Port', 'Niigata East Port', 'Naoetsu', 'Ryotsu']);
 const CRANES_ELSEWHERE = new Set(['Niigata East Port', 'Naoetsu']); // traffic.js stands its container cranes there
+// where a harbour's lamps stand at night (place-lights.js): [x, y, z, kind] — a crane's top, a lighthouse's lamp room
+export const HARBOUR_LAMPS = [];
 function harbourDetails(port) {
   const lights = [], cranes = [], sheds = [], ships = [], boats = [];
   port.forEach(({ h, p, A, L, ang, ends }) => {
@@ -669,6 +704,8 @@ function harbourDetails(port) {
       const [wx, wz] = p(0, -FOOT - .08); sheds.push({ x: wx, z: wz, a: ang, c: 2, s: .7 });
     }
   });
+  for (const c of cranes) HARBOUR_LAMPS.push([c.x, .175, c.z, 'crane']);
+  for (const l of lights) HARBOUR_LAMPS.push([l.x, .15, l.z, 'beacon']);
   const Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const col = a => a.map(c => new THREE.Color(c)), mat = hex => new THREE.MeshStandardMaterial({ color: hex, roughness: .75 });
   const put = (list, geo, m, tier, colour, y = 0, shadows = true) => instanceByTile(list, geo, m, (it, M, i, im) => {
@@ -761,6 +798,7 @@ function buildBathingBeaches() {
     M.compose(V.set(it.x, it.y ?? .005, it.z), Q.setFromEuler(E.set(it.tilt || 0, it.a || 0, 0)), Sc.set(it.sx || 1, 1, 1));
     if (colour) im.setColorAt(i, colour(it)); keep.add(im);
   }, 'beach', shadows, () => rnd() * .6, false);
+  for (const it of parasols) BEACH_PARASOLS.push({ x: it.x, y: it.y, z: it.z, colour: PARASOL[it.c] });
   put(parasols, canopy, mat(0xffffff), summer, it => PARASOL[it.c]); put(parasols, pole, mat(0xf2f0ea), summer, null, false);
   put(towels, towel, mat(0xffffff), summer, it => TOWEL[it.c], false);
   put(buoys, buoy, mat(0xf26a2e), summer, null, false); put(ropes, line, mat(0xf4f1e8), summer, null, false);
