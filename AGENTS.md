@@ -23,14 +23,6 @@ The owner draws arrows and circles on the home page himself. Strokes live in `sr
 - Fallback: any page with `?draw` in the URL opens the same tools locally and downloads `ink-<lang>.json` on save.
 - After changing the page layout, rebuild the Artifact so the owner draws on the current layout.
 
-## 分支和 PR（2026-12-18 主人定，各仓库相同）
-
-- 小改动直接提交到 `main` 并推送，不开分支、不开 PR：文档、记录、一处修复、数值微调、导出的包这类。推之前跑本库的测试或检查。
-- 大改动才开分支和 PR：跨多处的新功能或重构、有风险的改动、要装到主人电脑上运行的东西，或主人说要先看的。
-- 多个 agent 同时在本库，各用自己的工作文件夹（worktree）；推 `main` 前先 `git pull --rebase origin main`，被拒就再拉再推。
-- PR 合并后 GitHub 自动删远端分支；本地同时删掉分支和工作文件夹（`git worktree remove`）。
-- 开工先把 `main` 拉到最新；收工前把提交推上 GitHub，不留只在本地的提交。两边都改了的分支不强推，告诉主人。
-
 <!-- pdl:start（由 personal-design-language 的 npm run export 生成，不手改） -->
 ## 设计语言
 
