@@ -364,10 +364,16 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
 /* 决策列表 */
 #books { display: flex; align-items: center; gap: 8px; }
+#money { position: relative; }
+#money .now { display: flex; align-items: center; gap: 10px; }
+#money .card { position: absolute; top: calc(100% + 6px); right: 0; width: 320px; max-width: calc(100vw - 28px); padding: 12px; font-size: 15px; }
+#money .card > .field { color: var(--ink); }
+#money .card > .pick { display: flex; margin-bottom: 8px; }
+#money .card > .pick button { flex: 1; }
 #books .drop { position: relative; }
 #books .now { display: flex; align-items: center; gap: 10px; max-width: 360px; padding: 6px 14px; }
 #books .drop:first-child .now { font-weight: 600; }
-#books .now::after { content: ""; width: 7px; height: 7px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+:is(#books, #money) .now::after { content: ""; width: 7px; height: 7px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 #books .card { position: absolute; top: calc(100% + 6px); left: 0; width: 400px; max-width: none; max-height: 60vh; overflow: auto; font-size: 15px; }
 #books .line { display: flex; align-items: center; gap: 6px; min-height: 40px; border-bottom: 1px solid var(--line); color: var(--ink); }
 #books .go { flex: 1; padding: 4px 0; border: 0; background: none; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -382,6 +388,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
 /* 窄屏：状态另起一行 */
 @media (max-width: 900px) { #books { flex-wrap: wrap; gap: 6px 8px; } #books .status { flex-basis: 100%; } }
+@media (max-width: 900px) { body > header { position: relative; } #money { position: static; } #money .card { left: 14px; right: 14px; width: auto; max-width: none; } }
 </style>
 <style>
 /* 总览和右栏的记账表。收入来源的颜色和盈亏平衡页是同一套 */
@@ -486,8 +493,23 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "共用": "共通",
     "剩下": "差引",
     "时间": "時間",
-    "第 {0} 个月，还差 {1}日元": "{0}か月目、{1}円の不足",
-    "第 {0} 个月，多出 {1}日元": "{0}か月目、{1}円の余り",
+    "第 {0} 个月，还差 {1}": "{0}か月目、{1}の不足",
+    "第 {0} 个月，多出 {1}": "{0}か月目、{1}の余り",
+    "人民币": "人民元",
+    "美元": "ドル",
+    "元": "元",
+    "货币": "通貨",
+    "1 美元": "1ドル",
+    "1 人民币": "1人民元",
+    "欧洲央行参考汇率，2026-12-22。": "欧州中央銀行の参考レート、2026-12-22。",
+    "份": "件",
+    "每份": "1件",
+    "每个卖几份": "1本の販売数",
+    "售价": "価格",
+    "{0} 旧": "{0}（旧）",
+    "卖断": "買い切り",
+    "每月多": "毎月の伸び",
+    "这个月 {0} 次": "この月 {0}回",
     "总览": "全体",
     "加项目": "プロジェクトを追加",
     "项目": "プロジェクト",
@@ -1036,17 +1058,71 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
+// 货币。决策里的钱一律存日元，这里只管显示和输入：显示时乘 k，填进来再除回去。所以换来换去，原来的数不会变。
+// 选了哪种、汇率多少，存在本机（worth-money），不进决策。换货币和换语言一样，重新载入页面。
+(function (root) {
+  const node = typeof module !== 'undefined', KEY = 'worth-money';
+  const { tr } = node ? require('./lang.js') : root.Lang;
+  const YEN = tr('日元');
+  const from = tr('欧洲央行参考汇率，2026-12-22。');
+  const NAME = { JPY: tr('日元'), CNY: tr('人民币'), USD: tr('美元') }, UNIT = { JPY: YEN, CNY: tr('元'), USD: tr('美元') };
+  const rates = { USD: { v: 161.68, from: 'found', note: from }, CNY: { v: 24.11, from: 'found', note: from } }; // 1 单位等于多少日元
+  let cur = 'JPY';
+  const known = (c) => Object.hasOwn(NAME, c);
+  if (!node) {
+    try {
+      const s = JSON.parse(root.localStorage.getItem(KEY)) || {};
+      if (known(s.cur)) cur = s.cur;
+      for (const c in rates) if (s.rates?.[c]?.v > 0 && typeof s.rates[c].note === 'string') rates[c] = s.rates[c];
+    } catch { /* 存坏了或不让存，就用原来的 */ }
+    const asked = (new URLSearchParams(root.location.search).get('cur') || '').toUpperCase();
+    if (known(asked)) { cur = asked; keep(); }
+  }
+  function keep() { try { root.localStorage.setItem(KEY, JSON.stringify({ cur, rates })); } catch { /* 这次有效 */ } }
+  const per = (c) => (c === 'JPY' ? 1 : rates[c].v); // 1 单位等于多少日元
+  const k = () => 1 / per(cur), foreign = () => cur !== 'JPY';
+
+  // 1、2、5 里最近的整数，给步长和尺子的头用
+  function nice(x, up) { const m = 10 ** Math.floor(Math.log10(x)), all = [1, 2, 5, 10].map((n) => n * m); return Number((up ? all.find((n) => n >= x * 0.999) : all.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))).toPrecision(6)); }
+  const digits = (x) => (!foreign() ? 0 : Math.abs(x) < 100 ? 2 : 0);
+  const write = (x, d) => { const s = Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: d }); return (x < 0 && s !== '0' ? '−' : '') + s; };
+  const num = (yen) => write(yen * k(), digits(yen * k()));
+  const up = (yen) => { const x = yen * k(), d = digits(x), m = 10 ** d; return write(Math.ceil(x * m - 1e-6) / m, d); }; // 门槛往上取整，才真的够
+  // 大数写成万；外币不到一万就直接写
+  function wan(yen, sign) {
+    const x = yen * k(), a = Math.abs(x), s = write(a, digits(a));
+    return s === '0' ? s : (x < 0 ? '−' : sign ? '+' : '') + (a < 1e4 ? s : write(a / 1e4, a >= 1e6 ? 0 : 1) + tr(' 万'));
+  }
+  const is = (unit) => String(unit).startsWith(YEN);          // 「日元」「日元/月」这类单位的数是钱
+  const unit = (u) => (is(u) ? UNIT[cur] + u.slice(YEN.length) : u);
+  // 填的时候可以直接带货币：500美元、$500、100元、8000日元。返回日元；没带货币返回 null
+  const WORDS = [['USD', /^(?:us)?\$(.+)$|^(.+?)(?:美元|美金|ドル|usd)$/i], ['JPY', /^(.+?)(?:日元|日圆|円|jpy)$/i], ['CNY', /^(.+?)(?:人民币|人民元|元|rmb|cny)$/i]];
+  function parse(s) {
+    for (const [c, re] of WORDS) { const m = s.match(re), n = m && (m[1] ?? m[2]); if (n && /^(\d+\.?\d*|\.\d+)$/.test(n)) return Number(n) * per(c); }
+    return null;
+  }
+  const api = {
+    NAME, rates, k, foreign, nice, num, up, wan, is, unit, parse, get cur() { return cur; },
+    use(c) { cur = c; }, // 只给测试用
+    go(c) { cur = c; keep(); const u = new URL(root.location.href); u.searchParams.set('cur', c); if (u.href === root.location.href) root.location.reload(); else root.location.href = u.href; },
+    setRate(c, n) { rates[c] = n; keep(); },
+  };
+  if (node) module.exports = api; else root.Money = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
 // 带出处的数字框。num = { v, from, note, was }，格式见 openspec/changes/own-decisions/design.md 第 1 条。
 //
 // const f = Field.mount(el, { label, unit, step, min, max, digits, empty, onChange });
 //   el       调用方建好的空 div，变成一行：名字、出处标记、输入框、单位
+//   unit     以「日元」开头就当作钱：num.v 一直是日元，框里按现在选的货币显示和填。money: false 关掉
 //   empty    允许留空时，空着显示的字，例如 '不封顶'；留空得到 v: null。不写就不许留空
 //   onChange (num, { done })：左右拖和按住方向键时 done 是 false，松手、回车、离开时是 true
 // f.set(num, 改动)：外面的数变了就调它；「改动」可省略，用来换 label、max 等
 //
 // 换数不经过框时（例如拖尺子）：Field.put(decision, ['tasks', 0, 'hours'], Field.edit(旧 num, 新值))
 (function (root) {
-  const { tr } = typeof module !== 'undefined' ? require('./lang.js') : root.Lang;
+  const { tr } = typeof module !== 'undefined' ? require('./lang.js') : root.Lang, M = typeof module !== 'undefined' ? require('./money.js') : root.Money;
   const FROM = { found: tr('查到'), guess: tr('估算'), mine: tr('自己填'), none: tr('没有依据') };
 
   // ── 数 ──
@@ -1078,6 +1154,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   }
   // 12345 → 1.2 万；sign 为真时正数带加号
   function wan(v, sign) {
+    if (M.foreign()) return M.wan(v, sign);
     const a = Math.abs(v) / 1e4, s = v < -499 ? '−' : sign && v > 499 ? '+' : '';
     return tr`${s}${num(a, a >= 100 ? 0 : 1)} 万`;
   }
@@ -1143,26 +1220,34 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     err.setAttribute('role', 'alert'); err.hidden = true;
     host.replaceChildren(lab, tag, box, unit, err);
 
+    // 外币：num.v 是日元，框里是外币
+    const alien = () => o.money !== false && M.foreign() && M.is(o.unit), many = (x) => (alien() ? (Math.abs(x) < 1000 ? 2 : 0) : o.digits);
+    const out = (v) => (alien() ? v * M.k() : v), into = (x) => (alien() ? x / M.k() : x), write = (v) => num(out(v), many(out(v)));
+    const unitNow = () => (alien() ? M.unit(o.unit) : o.unit);
+    // 框里显示的样子没变，就还是原来那个数，不因为来回换算多出零头
+    const keep = (v) => { for (const x of [n, n && n.was]) if (x && x.v != null && write(x.v) === write(v)) return x.v; return v; };
+
     const say = (t) => { err.textContent = t; err.hidden = !t; };
     function show() {
-      lab.textContent = lab.title = o.label; unit.textContent = o.unit; box.placeholder = o.empty;
+      lab.textContent = lab.title = o.label; unit.textContent = unitNow(); box.placeholder = o.empty;
       if (!n) return;
-      if (!dirty) box.value = n.v == null ? '' : num(n.v, o.digits);
+      if (!dirty) box.value = n.v == null ? '' : write(n.v);
       tag.textContent = n.from === 'none' ? '?' : FROM[n.from]; tag.className = 'from ' + n.from; tag.setAttribute('aria-label', tr`${o.label}：${FROM[n.from]}`);
     }
     const give = (next, done) => { n = next; show(); o.onChange(n, { done }); };
-    const round = (v) => Number(v.toFixed(o.digits));
-    const step = (from, d) => Math.min(o.max, Math.max(o.min, round((Math.round(from / o.step) + d) * o.step)));
+    const round = (v) => Number(v.toFixed(alien() ? 2 : o.digits));
+    const step = (from, d) => { const g = alien() ? M.nice(o.step * M.k()) : o.step; return Math.min(o.max, Math.max(o.min, into(round((Math.round(out(from) / g) + d) * g)))); };
 
     // 打字：回车或离开才算数，不对就退回并说明
     function read(s) {
       s = s.normalize('NFKC').replace(/[,\s]/g, '').replace('−', '-');
       if (!s) return o.empty ? { v: null } : { err: tr('要填一个数') };
-      if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return { err: tr('只能填数字') };
-      const v = round(Number(s));
+      const cash = o.money !== false && M.is(o.unit) ? M.parse(s) : null; // 「500美元」
+      if (cash == null && !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return { err: tr('只能填数字') };
+      const v = keep(cash == null ? into(round(Number(s))) : alien() ? cash : round(cash));
       if (Number(s) < 0) return { err: tr('不能是负数') };
-      if (v < o.min) return { err: tr`最少 ${num(o.min)}` };
-      if (v > o.max) return { err: tr`最多 ${num(o.max)}` };
+      if (v < o.min) return { err: tr`最少 ${num(out(o.min))}` };
+      if (v > o.max) return { err: tr`最多 ${num(out(o.max))}` };
       return { v };
     }
     function take() {
@@ -1208,7 +1293,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     };
     box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
 
-    const f = { get: () => n, commit: (next) => { if (next !== n) give(next, true); }, text: (v) => (v == null ? o.empty : `${num(v, o.digits)} ${o.unit}`) };
+    const f = { get: () => n, commit: (next) => { if (next !== n) give(next, true); }, text: (v) => (v == null ? o.empty : `${write(v)} ${unitNow()}`) };
     tag.addEventListener('click', () => { if (tag.getAttribute('aria-expanded') === 'true') shut(); else openCard(tag, f, true); });
     tag.addEventListener('pointerenter', () => { if (!card && (n.note || n.was)) openCard(tag, f, false); });
     tag.addEventListener('pointerleave', () => { if (card && !card.classList.contains('edit')) shut(); });
@@ -1553,8 +1638,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
-Examples.list.push({ view: 'overview', decision: {"v":1,"id":"me","name":"我的账","T":{"v":36,"from":"guess","note":"用三年再卖掉。"},"shared":{"w":{"v":6250,"from":"mine","note":"人力每月 1,000,000 日元；除以 160 小时，160 是假设。"},"kwh":{"v":31,"from":"found","note":"家电行业通用的目安单价 31 日元/度（Selectra，2026-08）。"},"rate":{"v":3,"from":"guess","note":"这笔钱放在别处一年能涨多少，只影响净现值。"},"free":{"v":80,"from":"guess","note":"每月能花在一个项目上的小时数。一天 4 小时，就是最多 20 天。"}},"tasks":[{"id":"agent","name":"常驻 Agent","hours":{"v":730,"from":"mine","note":"电脑每天都是跑满的。一个月最多 730 小时。"},"must":true},{"id":"rest","name":"电脑上别的活","hours":{"v":730,"from":"guess","note":"搬走 Agent 后 MacBook 照样跑满，所以不算省下它的电费。"},"must":false},{"id":"build","name":"编译和渲染","hours":{"v":20,"from":"guess","note":"自己等着的那部分。"},"must":true},{"id":"ai","name":"本地 AI","hours":{"v":10,"from":"guess","note":"还没开始用。"},"must":false}],"owned":[{"id":"mbp","name":"笔记本电脑","sell":{"v":200000,"from":"guess","note":"没查过二手价。"},"keep":{"v":78,"from":"guess","note":"和 Mac Studio 用同一个数。"},"watt":{"v":80,"from":"guess","note":"全天跑满的平均；40 到 100 瓦都有可能，插个功率计就能换成真数。"},"upkeep":{"v":0,"from":"guess","note":"现状，不多出来。"}}],"options":[{"id":"stay","slot":0,"name":"维持现状","base":true,"items":[{"id":"token","name":"token","kind":"rent","monthly":{"v":79800,"from":"mine","note":"每月约 500 美元，按 1 美元 159.64 日元。"},"hourly":{"v":0,"from":"guess","note":"按月总额记，不按小时"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"net","name":"网费","kind":"rent","monthly":{"v":5000,"from":"guess","note":"家用光纤加手机流量的常见价，换成账单上的数。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"wear","name":"电脑折旧","kind":"rent","monthly":{"v":2900,"from":"guess","note":"按现在值 200,000 日元、每年剩 78% 算，三年摊到每月。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"apple","name":"苹果年费","for":"app","kind":"rent","monthly":{"v":1067,"from":"found","note":"Apple 开发者年费 12,800 日元除以 12（2026-12，整理文）。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"site","name":"域名","kind":"rent","monthly":{"v":150,"from":"guess","note":"一年约 1,800 日元。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}}],"keeps":["mbp"],"by":{"agent":"mbp","rest":"mbp","build":"mbp","ai":null},"saves":{}}],"projects":[{"id":"scan","name":"3D 电商摄影","url":"https://yuxiangchen.dev/scan/","needs":["build"],"way":"service","unit":"day","start":{"v":1,"from":"guess","note":"已经能接。"},"ramp":{"v":2,"from":"guess","note":"每月天数慢慢加上去。"},"build":{"v":20,"from":"guess","note":"定交付流程。"},"upkeep":{"v":4,"from":"guess","note":"沟通、排期。"},"nums":{"orders":{"low":{"v":6,"from":"none","note":"每月接几天还不知道。"},"mid":{"v":12,"from":"none","note":"每月接几天还不知道。"},"high":{"v":20,"from":"none","note":"每月接几天还不知道。"}},"price":{"low":{"v":30000,"from":"mine","note":"一天 3 万日元。"},"mid":{"v":30000,"from":"mine","note":"一天 3 万日元。"},"high":{"v":30000,"from":"mine","note":"一天 3 万日元。"}},"hours":{"low":{"v":4,"from":"mine","note":"一天 4 小时。"},"mid":{"v":4,"from":"mine","note":"一天 4 小时。"},"high":{"v":4,"from":"mine","note":"一天 4 小时。"}},"cut":{"low":{"v":0,"from":"mine","note":"不经平台。"},"mid":{"v":0,"from":"mine","note":"不经平台。"},"high":{"v":0,"from":"mine","note":"不经平台。"}},"acquire":{"low":{"v":0,"from":"mine","note":"不花获客费。"},"mid":{"v":0,"from":"mine","note":"不花获客费。"},"high":{"v":0,"from":"mine","note":"不花获客费。"}},"material":{"low":{"v":0,"from":"guess","note":"寄送由客户付。"},"mid":{"v":0,"from":"guess","note":"寄送由客户付。"},"high":{"v":0,"from":"guess","note":"寄送由客户付。"}}}},{"id":"app","name":"App","needs":["build"],"way":"apps","start":{"v":2,"from":"guess","note":"第一批下个月上架。"},"ramp":{"v":0,"from":"guess","note":"每月叠加，不另算爬坡。"},"build":{"v":40,"from":"guess","note":"搭好上架流程。"},"upkeep":{"v":10,"from":"guess","note":"更新、回复。"},"nums":{"each":{"low":{"v":2550,"from":"found","note":"订阅类 App 上线一年后每月 16 美元，后 25%（RevenueCat 2026）。太小的 App 没统计进去，偏高。"},"mid":{"v":11500,"from":"found","note":"订阅类 App 上线一年后每月 72 美元，中位（RevenueCat 2026）。太小的 App 没统计进去，偏高。"},"high":{"v":68500,"from":"found","note":"订阅类 App 上线一年后每月 429 美元，前 25%（RevenueCat 2026）。太小的 App 没统计进去，偏高。"}},"pace":{"low":{"v":2,"from":"mine","note":"一个月可以产出 2 个。"},"mid":{"v":2,"from":"mine","note":"一个月可以产出 2 个。"},"high":{"v":2,"from":"mine","note":"一个月可以产出 2 个。"}},"grow":{"low":{"v":0,"from":"guess","note":"一直是每月 2 个。"},"mid":{"v":3,"from":"guess","note":"以后预计更快。快多少是估的，每月快 3%，三年后约 5 个。"},"high":{"v":5,"from":"guess","note":"以后预计更快。快多少是估的。"}},"stay":{"low":{"v":94,"from":"guess","note":"老 App 的收入每月掉一点。"},"mid":{"v":97,"from":"guess","note":"老 App 的收入每月掉一点。"},"high":{"v":98,"from":"guess","note":"老 App 的收入每月掉一点。"}},"hours":{"low":{"v":90,"from":"guess","note":"两个 App 每月花的时间。"},"mid":{"v":90,"from":"guess","note":"两个 App 每月花的时间。"},"high":{"v":90,"from":"guess","note":"两个 App 每月花的时间。"}},"fixed":{"low":{"v":0,"from":"guess","note":"年费记在支出里。"},"mid":{"v":0,"from":"guess","note":"年费记在支出里。"},"high":{"v":0,"from":"guess","note":"年费记在支出里。"}}}},{"id":"town","name":"地图广告","url":"https://yuxiangchen.dev/map/","needs":["build"],"way":"ads","start":{"v":4,"from":"guess","note":"先加让人回来的玩法。"},"ramp":{"v":6,"from":"guess","note":"新网站慢慢被搜到。"},"build":{"v":60,"from":"guess","note":"加玩法、减首次加载。"},"upkeep":{"v":4,"from":"guess","note":"更新内容、看数据。"},"nums":{"visits":{"low":{"v":300,"from":"none","note":"每月有多少访问还不知道。"},"mid":{"v":3000,"from":"none","note":"每月有多少访问还不知道。"},"high":{"v":30000,"from":"none","note":"每月有多少访问还不知道。"}},"rpm":{"low":{"v":100,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"},"mid":{"v":200,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"},"high":{"v":300,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"}},"block":{"low":{"v":45,"from":"guess","note":"桌面装拦截的更多，再往上估。"},"mid":{"v":35,"from":"found","note":"中国用户广告拦截率（eyeo，2025 问卷）。"},"high":{"v":30,"from":"found","note":"台湾 31%、香港 28%（eyeo，2025）。"}},"traffic":{"low":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"},"mid":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"},"high":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"}}}},{"id":"calc","name":"计算器","url":"https://yuxiangchen.dev/decide/","needs":[],"way":"fixed","start":{"v":1,"from":"guess","note":"每月固定。"},"ramp":{"v":0,"from":"guess","note":"每月固定。"},"build":{"v":0,"from":"guess","note":"每月固定。"},"upkeep":{"v":0,"from":"guess","note":"每月固定。"},"nums":{"cash":{"low":{"v":0,"from":"guess","note":"现在不收钱。"},"mid":{"v":0,"from":"guess","note":"现在不收钱。"},"high":{"v":0,"from":"guess","note":"现在不收钱。"}}}},{"id":"photo","name":"照片文章","url":"https://yuxiangchen.dev/portrait-retouch/","needs":[],"way":"fixed","start":{"v":1,"from":"guess","note":"每月固定。"},"ramp":{"v":0,"from":"guess","note":"每月固定。"},"build":{"v":0,"from":"guess","note":"每月固定。"},"upkeep":{"v":0,"from":"guess","note":"每月固定。"},"nums":{"cash":{"low":{"v":0,"from":"guess","note":"现在不收钱。"},"mid":{"v":0,"from":"guess","note":"现在不收钱。"},"high":{"v":0,"from":"guess","note":"现在不收钱。"}}}}],"tier":"mid"} });
-Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3年使って売却。","人力每月 1,000,000 日元；除以 160 小时，160 是假设。":"人件費は月1,000,000円。160時間で割る。160は仮定。","家电行业通用的目安单价 31 日元/度（Selectra，2026-08）。":"家電業界の目安単価31円/kWh（Selectra、2026-08）。","这笔钱放在别处一年能涨多少，只影响净现值。":"このお金を他に回した場合の年間利回り。正味現在価値だけに効く。","每月能花在一个项目上的小时数。一天 4 小时，就是最多 20 天。":"1つの収入源に毎月かけられる時間。1日4時間なら最大20日。","常驻 Agent":"常駐Agent","电脑每天都是跑满的。一个月最多 730 小时。":"PCは毎日フル稼働。1か月は最大730時間。","电脑上别的活":"PCの他作業","搬走 Agent 后 MacBook 照样跑满，所以不算省下它的电费。":"Agentを移してもMacBookはフル稼働のままなので、電気代の節約には数えない。","编译和渲染":"ビルドと描画","自己等着的那部分。":"待たされる分。","本地 AI":"ローカルAI","还没开始用。":"まだ使い始めていない。","笔记本电脑":"ノートPC","没查过二手价。":"中古相場は未調査。","和 Mac Studio 用同一个数。":"Mac Studioと同じ値を使う。","全天跑满的平均；40 到 100 瓦都有可能，插个功率计就能换成真数。":"終日フル稼働の平均。40〜100Wの幅がありうる。ワットチェッカーで実測できる。","现状，不多出来。":"現状のまま。増える分はない。","维持现状":"現状維持","token":"トークン","每月约 500 美元，按 1 美元 159.64 日元。":"月約500ドル、1ドル159.64円で換算。","按月总额记，不按小时":"月の総額で計上。時間単位ではない","没有封顶。":"上限なし。","不用维护。":"保守は不要。","网费":"通信費","家用光纤加手机流量的常见价，换成账单上的数。":"自宅の光回線とスマホ通信の一般的な料金。","按月付。":"月払い。","电脑折旧":"PCの減価償却","按现在值 200,000 日元、每年剩 78% 算，三年摊到每月。":"現在の価値200,000円、年78%残る前提で3年に割り振り。","苹果年费":"Apple年会費","Apple 开发者年费 12,800 日元除以 12（2026-12，整理文）。":"Apple開発者の年会費12,800円÷12（2026-12、まとめ記事）。","域名":"ドメイン","一年约 1,800 日元。":"年約1,800円。","3D 电商摄影":"3D商品撮影","已经能接。":"すでに受注できる。","每月天数慢慢加上去。":"月の日数を少しずつ増やす。","定交付流程。":"納品の流れを決める。","沟通、排期。":"連絡と日程調整。","每月接几天还不知道。":"月に何日受けられるかは未定。","一天 3 万日元。":"1日3万円。","一天 4 小时。":"1日4時間。","不经平台。":"プラットフォームは通さない。","不花获客费。":"集客費はかからない。","寄送由客户付。":"送料は客の負担。","App":"アプリ","第一批下个月上架。":"最初の2本は来月公開。","每月叠加，不另算爬坡。":"毎月積み上がるため、立ち上がりは別に見ない。","搭好上架流程。":"公開の流れを整える。","更新、回复。":"更新と返信。","订阅类 App 上线一年后每月 16 美元，后 25%（RevenueCat 2026）。太小的 App 没统计进去，偏高。":"サブスク型アプリの公開1年後の月収は16ドル、下位25%（RevenueCat 2026）。小さすぎるアプリは集計外なので高めに出る。","订阅类 App 上线一年后每月 72 美元，中位（RevenueCat 2026）。太小的 App 没统计进去，偏高。":"サブスク型アプリの公開1年後の月収は72ドル、中央値（RevenueCat 2026）。小さすぎるアプリは集計外なので高めに出る。","订阅类 App 上线一年后每月 429 美元，前 25%（RevenueCat 2026）。太小的 App 没统计进去，偏高。":"サブスク型アプリの公開1年後の月収は429ドル、上位25%（RevenueCat 2026）。小さすぎるアプリは集計外なので高めに出る。","一个月可以产出 2 个。":"月に2本つくれる。","一直是每月 2 个。":"ずっと月2本のまま。","以后预计更快。快多少是估的，每月快 3%，三年后约 5 个。":"今後さらに速くなる見込み。毎月3%ずつなら3年後は月約5本。","以后预计更快。快多少是估的。":"今後さらに速くなる見込み。","老 App 的收入每月掉一点。":"古いアプリの収入は毎月少しずつ減る。","两个 App 每月花的时间。":"アプリ2本に毎月かける時間。","年费记在支出里。":"年会費は支出に計上。","地图广告":"地図の広告","先加让人回来的玩法。":"また来たくなる遊びを先に足す。","新网站慢慢被搜到。":"新しいサイトは少しずつ検索で見つかる。","加玩法、减首次加载。":"遊びを足し、初回の読み込みを軽くする。","更新内容、看数据。":"コンテンツ更新とデータ確認。","每月有多少访问还不知道。":"月間アクセス数は未定。","日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。":"日本のブログのAdSense収益、1,000PVあたり（Xserver、2026、サンプル記載なし）。中国語トラフィックは不明。","桌面装拦截的更多，再往上估。":"PCはブロック利用が多いため、さらに高めに見積もる。","中国用户广告拦截率（eyeo，2025 问卷）。":"中国のユーザーの広告ブロック利用率（eyeo、2025年調査）。","台湾 31%、香港 28%（eyeo，2025）。":"台湾31%、香港28%（eyeo、2025）。","Cloudflare 静态托管，流量不收费。":"Cloudflareの静的ホスティングは転送量無料。","计算器":"シミュレーター","每月固定。":"毎月固定。","现在不收钱。":"今は無料。","照片文章":"写真の記事"});
+Examples.list.push({ view: 'overview', decision: {"v":1,"id":"me","rev":"2026-12-23b","name":"我的账","T":{"v":36,"from":"guess","note":"用三年再卖掉。"},"shared":{"w":{"v":6250,"from":"mine","note":"人力每月 1,000,000 日元；除以 160 小时，160 是假设。"},"kwh":{"v":31,"from":"found","note":"家电行业通用的目安单价 31 日元/度（Selectra，2026-08）。"},"rate":{"v":3,"from":"guess","note":"这笔钱放在别处一年能涨多少，只影响净现值。"},"free":{"v":80,"from":"guess","note":"每月能花在一个项目上的小时数。一天 4 小时，就是最多 20 天。"}},"tasks":[{"id":"agent","name":"常驻 Agent","hours":{"v":730,"from":"mine","note":"电脑每天都是跑满的。一个月最多 730 小时。"},"must":true},{"id":"rest","name":"电脑上别的活","hours":{"v":730,"from":"guess","note":"搬走 Agent 后 MacBook 照样跑满，所以不算省下它的电费。"},"must":false},{"id":"build","name":"编译和渲染","hours":{"v":20,"from":"guess","note":"自己等着的那部分。"},"must":true},{"id":"ai","name":"本地 AI","hours":{"v":10,"from":"guess","note":"还没开始用。"},"must":false}],"owned":[{"id":"mbp","name":"笔记本电脑","sell":{"v":200000,"from":"guess","note":"没查过二手价。"},"keep":{"v":78,"from":"guess","note":"和 Mac Studio 用同一个数。"},"watt":{"v":80,"from":"guess","note":"全天跑满的平均；40 到 100 瓦都有可能，插个功率计就能换成真数。"},"upkeep":{"v":0,"from":"guess","note":"现状，不多出来。"}}],"options":[{"id":"stay","slot":0,"name":"维持现状","base":true,"items":[{"id":"token","name":"token","kind":"rent","monthly":{"v":80840,"from":"mine","note":"每月 500 美元，按 1 美元 161.68 日元。"},"hourly":{"v":0,"from":"guess","note":"按月总额记，不按小时"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"net","name":"网费","kind":"rent","monthly":{"v":5000,"from":"guess","note":"家用光纤加手机流量的常见价，换成账单上的数。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"wear","name":"电脑折旧","kind":"rent","monthly":{"v":2900,"from":"guess","note":"按现在值 200,000 日元、每年剩 78% 算，三年摊到每月。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"apple","name":"苹果年费","for":"app","kind":"rent","monthly":{"v":1067,"from":"found","note":"Apple 开发者年费 12,800 日元除以 12（2026-12，整理文）。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}},{"id":"site","name":"域名","kind":"rent","monthly":{"v":150,"from":"guess","note":"一年约 1,800 日元。"},"hourly":{"v":0,"from":"guess","note":"按月付。"},"cap":{"v":null,"from":"guess","note":"没有封顶。"},"upkeep":{"v":0,"from":"guess","note":"不用维护。"}}],"keeps":["mbp"],"by":{"agent":"mbp","rest":"mbp","build":"mbp","ai":null},"saves":{}}],"projects":[{"id":"scan","name":"3D 电商摄影","url":"https://yuxiangchen.dev/scan/","needs":["build"],"way":"service","unit":"day","start":{"v":1,"from":"guess","note":"已经能接。"},"ramp":{"v":2,"from":"guess","note":"每月天数慢慢加上去。"},"build":{"v":20,"from":"guess","note":"定交付流程。"},"upkeep":{"v":4,"from":"guess","note":"沟通、排期。"},"nums":{"orders":{"low":{"v":6,"from":"none","note":"每月接几天还不知道。"},"mid":{"v":12,"from":"none","note":"每月接几天还不知道。"},"high":{"v":20,"from":"none","note":"每月接几天还不知道。"}},"price":{"low":{"v":30000,"from":"mine","note":"一天 3 万日元。"},"mid":{"v":30000,"from":"mine","note":"一天 3 万日元。"},"high":{"v":30000,"from":"mine","note":"一天 3 万日元。"}},"hours":{"low":{"v":4,"from":"mine","note":"一天 4 小时。"},"mid":{"v":4,"from":"mine","note":"一天 4 小时。"},"high":{"v":4,"from":"mine","note":"一天 4 小时。"}},"cut":{"low":{"v":0,"from":"mine","note":"不经平台。"},"mid":{"v":0,"from":"mine","note":"不经平台。"},"high":{"v":0,"from":"mine","note":"不经平台。"}},"acquire":{"low":{"v":0,"from":"mine","note":"不花获客费。"},"mid":{"v":0,"from":"mine","note":"不花获客费。"},"high":{"v":0,"from":"mine","note":"不花获客费。"}},"material":{"low":{"v":0,"from":"guess","note":"寄送由客户付。"},"mid":{"v":0,"from":"guess","note":"寄送由客户付。"},"high":{"v":0,"from":"guess","note":"寄送由客户付。"}}}},{"id":"app","name":"App","needs":["build"],"way":"sold","start":{"v":2,"from":"guess","note":"第一批下个月上架。"},"ramp":{"v":0,"from":"guess","note":"上架当月就卖。"},"build":{"v":40,"from":"guess","note":"搭好上架流程。"},"upkeep":{"v":10,"from":"guess","note":"更新、回复。"},"nums":{"copies":{"low":{"v":100,"from":"mine","note":"一个卖 100 份。"},"mid":{"v":100,"from":"mine","note":"一个卖 100 份。"},"high":{"v":100,"from":"mine","note":"一个卖 100 份。"}},"price":{"low":{"v":3000,"from":"mine","note":"售价 3,000 日元。"},"mid":{"v":3000,"from":"mine","note":"售价 3,000 日元。"},"high":{"v":3000,"from":"mine","note":"售价 3,000 日元。"}},"cut":{"low":{"v":15,"from":"found","note":"Apple 日本，小企业计划：10% 加支付处理 5%。要自己申请。"},"mid":{"v":15,"from":"found","note":"Apple 日本，小企业计划：10% 加支付处理 5%。要自己申请。"},"high":{"v":15,"from":"found","note":"Apple 日本，小企业计划：10% 加支付处理 5%。要自己申请。"}},"pace":{"low":{"v":2,"from":"mine","note":"每个月做 2–3 个。"},"mid":{"v":2.5,"from":"mine","note":"每个月做 2–3 个。"},"high":{"v":3,"from":"mine","note":"每个月做 2–3 个。"}},"grow":{"low":{"v":0,"from":"guess","note":"每月就做这么多。"},"mid":{"v":0,"from":"guess","note":"每月就做这么多。"},"high":{"v":0,"from":"guess","note":"每月就做这么多。"}},"hours":{"low":{"v":90,"from":"guess","note":"一个 App 约 45 小时。"},"mid":{"v":112,"from":"guess","note":"一个 App 约 45 小时。"},"high":{"v":135,"from":"guess","note":"一个 App 约 45 小时。"}},"fixed":{"low":{"v":0,"from":"guess","note":"年费记在支出里。"},"mid":{"v":0,"from":"guess","note":"年费记在支出里。"},"high":{"v":0,"from":"guess","note":"年费记在支出里。"}}}},{"id":"town","name":"地图广告","url":"https://yuxiangchen.dev/map/","needs":["build"],"way":"ads","start":{"v":4,"from":"guess","note":"先加让人回来的玩法。"},"ramp":{"v":0,"from":"guess","note":"按每月涨多少算。"},"build":{"v":60,"from":"guess","note":"加玩法、减首次加载。"},"upkeep":{"v":4,"from":"guess","note":"更新内容、看数据。"},"nums":{"visits":{"low":{"v":300,"from":"none","note":"每月有多少访问还不知道。"},"mid":{"v":3000,"from":"none","note":"每月有多少访问还不知道。"},"high":{"v":30000,"from":"none","note":"每月有多少访问还不知道。"}},"rpm":{"low":{"v":100,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"},"mid":{"v":200,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"},"high":{"v":300,"from":"found","note":"日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。"}},"block":{"low":{"v":45,"from":"guess","note":"桌面装拦截的更多，再往上估。"},"mid":{"v":35,"from":"found","note":"中国用户广告拦截率（eyeo，2025 问卷）。"},"high":{"v":30,"from":"found","note":"台湾 31%、香港 28%（eyeo，2025）。"}},"traffic":{"low":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"},"mid":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"},"high":{"v":0,"from":"found","note":"Cloudflare 静态托管，流量不收费。"}},"grow":{"low":{"v":5,"from":"guess","note":"新网站慢慢被搜到，随便估的。"},"mid":{"v":10,"from":"guess","note":"新网站慢慢被搜到，随便估的。"},"high":{"v":12,"from":"guess","note":"新网站慢慢被搜到，随便估的。"}}}},{"id":"calc","name":"计算器","url":"https://yuxiangchen.dev/decide/","needs":[],"way":"fixed","start":{"v":1,"from":"guess","note":"每月固定。"},"ramp":{"v":0,"from":"guess","note":"每月固定。"},"build":{"v":0,"from":"guess","note":"每月固定。"},"upkeep":{"v":0,"from":"guess","note":"每月固定。"},"nums":{"cash":{"low":{"v":0,"from":"guess","note":"现在不收钱。"},"mid":{"v":0,"from":"guess","note":"现在不收钱。"},"high":{"v":0,"from":"guess","note":"现在不收钱。"}}}},{"id":"photo","name":"照片文章","url":"https://yuxiangchen.dev/portrait-retouch/","needs":[],"way":"fixed","start":{"v":1,"from":"guess","note":"每月固定。"},"ramp":{"v":0,"from":"guess","note":"每月固定。"},"build":{"v":0,"from":"guess","note":"每月固定。"},"upkeep":{"v":0,"from":"guess","note":"每月固定。"},"nums":{"cash":{"low":{"v":0,"from":"guess","note":"现在不收钱。"},"mid":{"v":0,"from":"guess","note":"现在不收钱。"},"high":{"v":0,"from":"guess","note":"现在不收钱。"}}}}],"tier":"mid"} });
+Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3年使って売却。","人力每月 1,000,000 日元；除以 160 小时，160 是假设。":"人件費は月1,000,000円。160時間で割る。160は仮定。","家电行业通用的目安单价 31 日元/度（Selectra，2026-08）。":"家電業界の目安単価31円/kWh（Selectra、2026-08）。","这笔钱放在别处一年能涨多少，只影响净现值。":"このお金を他に回した場合の年間利回り。正味現在価値だけに効く。","每月能花在一个项目上的小时数。一天 4 小时，就是最多 20 天。":"1つの収入源に毎月かけられる時間。1日4時間なら最大20日。","常驻 Agent":"常駐Agent","电脑每天都是跑满的。一个月最多 730 小时。":"PCは毎日フル稼働。1か月は最大730時間。","电脑上别的活":"PCの他作業","搬走 Agent 后 MacBook 照样跑满，所以不算省下它的电费。":"Agentを移してもMacBookはフル稼働のままなので、電気代の節約には数えない。","编译和渲染":"ビルドと描画","自己等着的那部分。":"待たされる分。","本地 AI":"ローカルAI","还没开始用。":"まだ使い始めていない。","笔记本电脑":"ノートPC","没查过二手价。":"中古相場は未調査。","和 Mac Studio 用同一个数。":"Mac Studioと同じ値を使う。","全天跑满的平均；40 到 100 瓦都有可能，插个功率计就能换成真数。":"終日フル稼働の平均。40〜100Wの幅がありうる。ワットチェッカーで実測できる。","现状，不多出来。":"現状のまま。増える分はない。","维持现状":"現状維持","token":"トークン","每月 500 美元，按 1 美元 161.68 日元。":"月500ドル、1ドル161.68円で換算。","按月总额记，不按小时":"月の総額で計上。時間単位ではない","没有封顶。":"上限なし。","不用维护。":"保守は不要。","网费":"通信費","家用光纤加手机流量的常见价，换成账单上的数。":"自宅の光回線とスマホ通信の一般的な料金。","按月付。":"月払い。","电脑折旧":"PCの減価償却","按现在值 200,000 日元、每年剩 78% 算，三年摊到每月。":"現在の価値200,000円、年78%残る前提で3年に割り振り。","苹果年费":"Apple年会費","Apple 开发者年费 12,800 日元除以 12（2026-12，整理文）。":"Apple開発者の年会費12,800円÷12（2026-12、まとめ記事）。","域名":"ドメイン","一年约 1,800 日元。":"年約1,800円。","3D 电商摄影":"3D商品撮影","已经能接。":"すでに受注できる。","每月天数慢慢加上去。":"月の日数を少しずつ増やす。","定交付流程。":"納品の流れを決める。","沟通、排期。":"連絡と日程調整。","每月接几天还不知道。":"月に何日受けられるかは未定。","一天 3 万日元。":"1日3万円。","一天 4 小时。":"1日4時間。","不经平台。":"プラットフォームは通さない。","不花获客费。":"集客費はかからない。","寄送由客户付。":"送料は客の負担。","App":"アプリ","第一批下个月上架。":"最初の2本は来月公開。","上架当月就卖。":"公開した月に売れる。","搭好上架流程。":"公開の流れを整える。","更新、回复。":"更新と返信。","一个卖 100 份。":"1本につき100件売れる。","售价 3,000 日元。":"価格は3,000円。","Apple 日本，小企业计划：10% 加支付处理 5%。要自己申请。":"Apple（日本）、Small Business Program：10%＋決済処理5%。自分で申請が必要。","每个月做 2–3 个。":"毎月2〜3本つくる。","每月就做这么多。":"毎月この本数でつくる。","一个 App 约 45 小时。":"1本およそ45時間。","年费记在支出里。":"年会費は支出に計上。","地图广告":"地図の広告","先加让人回来的玩法。":"また来たくなる遊びを先に足す。","按每月涨多少算。":"毎月の伸び率で計算。","加玩法、减首次加载。":"遊びを足し、初回の読み込みを軽くする。","更新内容、看数据。":"コンテンツ更新とデータ確認。","每月有多少访问还不知道。":"月間アクセス数は未定。","日本博客挂 AdSense 每千次页面浏览（Xserver，2026，没写样本）。中文流量没查到。":"日本のブログのAdSense収益、1,000PVあたり（Xserver、2026、サンプル記載なし）。中国語トラフィックは不明。","桌面装拦截的更多，再往上估。":"PCはブロック利用が多いため、さらに高めに見積もる。","中国用户广告拦截率（eyeo，2025 问卷）。":"中国のユーザーの広告ブロック利用率（eyeo、2025年調査）。","台湾 31%、香港 28%（eyeo，2025）。":"台湾31%、香港28%（eyeo、2025）。","Cloudflare 静态托管，流量不收费。":"Cloudflareの静的ホスティングは転送量無料。","新网站慢慢被搜到，随便估的。":"新しいサイトは少しずつ検索で見つかる。ざっくりした見積もり。","计算器":"シミュレーター","每月固定。":"毎月固定。","现在不收钱。":"今は無料。","照片文章":"写真の記事"});
 </script>
 <script>
 // 多方案比较。不碰界面，node 里也能跑。格式和算法见 openspec/changes/own-decisions/design.md 第 1 条。
@@ -1764,6 +1849,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     service: { key: 'orders', unit: tr('单'), per: tr('每单'), what: tr('单数') },
     fixed: { key: 'cash', unit: tr('日元'), per: tr('每月'), what: tr('每月收入') }, // 每月就是这么多
     apps: { key: 'each', unit: tr('日元/个'), per: tr('每个 App'), what: tr('每个 App 每月到手') }, // 每月都做出新的，越做越多
+    sold: { key: 'copies', unit: tr('份'), per: tr('每份'), what: tr('每个卖几份') }, // 每月做出几个，每个一次卖掉几份
     day: { key: 'orders', unit: tr('天'), per: tr('每天'), what: tr('天数') }, // 按天算的接单
     ads: { key: 'visits', unit: tr('次访问'), per: tr('每次访问'), what: tr('访问数') },
   };
@@ -1787,6 +1873,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     }
     if (p.way === 'fixed') return { first: 1, stay: 0, cash: 1, hours: 0, fixed: 0 };
     if (p.way === 'apps') return { first: 1, stay: Math.min(pct(n('stay')), 1), cash: 1, hours: 0, fixed: val(n('fixed')) };
+    if (p.way === 'sold') { const cash = val(n('price')) * (1 - pct(n('cut'))) * val(n('pace')); return { first: cash, stay: 0, cash, hours: 0, work: val(n('hours')), fixed: val(n('fixed')) }; } // 每个多卖一份，那个月做出来的几个都多卖一份
     const cash = (val(n('rpm')) * (1 - pct(n('block'))) - val(n('traffic'))) / 1000;
     return { first: cash, stay: 0, cash, hours: 0, fixed: 0 };
   }
@@ -1812,12 +1899,13 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
       }
       return { cash, hours };
     }
+    const grow = 1 + pct(pick(p.nums.grow, tier)); // 每月多几成，只有广告和卖断有
     let subs = 0; // 还在付钱的人，折成「第一个月到手」的倍数
     for (let m = 1; m <= SPAN; m++) {
-      const made = m < start ? 0 : Math.min(n * Math.min(1, (m - start + 1) / ramp), top);
+      const made = m < start ? 0 : Math.min(n * Math.min(1, (m - start + 1) / ramp) * grow ** (m - start), top);
       subs = subs * u.stay + made;
       cash.push(m < start ? 0 : subs * u.first - u.fixed);
-      hours.push((m <= before ? val(p.build) / before : 0) + (m < start ? 0 : made * u.hours + val(p.upkeep)));
+      hours.push((m <= before ? val(p.build) / before : 0) + (m < start ? 0 : made * u.hours + (u.work || 0) + val(p.upkeep)));
     }
     return { cash, hours };
   }
@@ -1827,7 +1915,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   // 到了稳定水平以后，一个月的样子
   function steady(d, p, tier = d.tier, n = count(p, tier)) {
     const u = unit(p, tier), top = cap(d, p, tier), made = Math.min(n, top);
-    return { n, made, cap: top, over: n > top + 1e-9, each: u.cash, cash: made * u.cash - u.fixed, hours: made * u.hours + val(p.upkeep) };
+    return { n, made, cap: top, over: n > top + 1e-9, each: u.cash, cash: made * u.cash - u.fixed, hours: made * u.hours + (u.work || 0) + val(p.upkeep) };
   }
 
   // 用满期限，平均每小时赚多少
@@ -2000,6 +2088,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     fixed: ['cash'],
     apps: ['each', 'pace', 'grow', 'stay', 'hours', 'fixed'],
     ads: ['visits', 'rpm', 'block', 'traffic'],
+    sold: ['copies', 'price', 'cut', 'pace', 'grow', 'hours', 'fixed'],
   };
   // 每个方案都有一份、编辑时不能删的 token 钱；没有就是 undefined
   const token = (option) => option.items.find((i) => i.id === 'token');
@@ -2050,7 +2139,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
       nums(p, { start: tr('上线时间'), ramp: tr('爬坡时间'), build: tr('开发时间'), upkeep: tr('维护时间') }, at);
       need(Object.hasOwn(WAYS, p.way), tr`${at}缺赚钱方式`);
       need(isObj(p.nums), tr`${at}缺收入的数`);
-      for (const k of WAYS[p.way]) for (const t of ['low', 'mid', 'high']) { need(isObj(p.nums[k]), tr`${at}缺 ${k}`); num(p.nums[k][t], tr`${at}的 ${k}`); }
+      for (const k of [...WAYS[p.way], ...(p.way === 'ads' && p.nums.grow ? ['grow'] : [])]) for (const t of ['low', 'mid', 'high']) { need(isObj(p.nums[k]), tr`${at}缺 ${k}`); num(p.nums[k][t], tr`${at}的 ${k}`); }
     }
     need(['low', 'mid', 'high', 'off'].includes(d.tier), tr('缺收入档位'));
   }
@@ -2082,8 +2171,14 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     d.id = uid(); d.name = freeName(book, tr`${d.name} 副本`);
     return { ...book, list: book.list.toSpliced(at + 1, 0, d), current: d.id };
   }
-  // 放一份现成的进来；已经有同编号的就只是切过去，不盖掉改过的
-  const adopt = (book, d) => (get(book, d.id) ? select(book, d.id) : { ...book, list: [...book.list, clone(d)], current: d.id });
+  // 放一份现成的进来；已经有同编号的就只是切过去，不盖掉改过的。
+  // 现成的出了新版（rev 变了），就用新的，以前那份换个编号、名字加「旧」留着
+  function adopt(book, d) {
+    const old = get(book, d.id);
+    if (old && old.rev === d.rev) return select(book, d.id);
+    const kept = old ? book.list.map((x) => (x === old ? { ...x, id: uid(), name: freeName(book, tr`${x.name} 旧`) } : x)) : book.list;
+    return { ...book, list: [...kept, clone(d)], current: d.id };
+  }
   const rename = (book, id, name) => (name.trim() ? put(book, { ...get(book, id), name: name.trim() }) : book);
   // 删掉最后一个时补一个空的，页面总有东西可编辑
   function remove(book, id = book.current) {
@@ -2179,8 +2274,10 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   // ── 数字 ──
   const plain = [0, 1].map((d) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }));
   const num = (v, d = 0) => plain[d].format(v);
+  const M = root.Money;
   const wan = (v, sign) => {
     if (Math.abs(v) < 50) return '0';
+    if (M.foreign()) return M.wan(v, sign);
     const a = Math.abs(v) / 1e4, s = v < 0 ? '−' : sign ? '+' : '';
     return s + num(a, a >= 100 ? 0 : 1) + tr(' 万');
   };
@@ -2337,7 +2434,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
       put(r.c.up, o.base || out ? '' : x.upfront < -0.5 ? tr`收回 ${wan(-x.upfront)}` : wan(x.upfront));
       put(r.c.pb, o.base || out ? '' : v.payback == null ? (v.net > 0 ? tr('靠卖掉') : tr('回不了本')) : v.payback === 0 ? tr('马上') : tr`${num(up(v.payback))} 个月`);
       const n = needs[id], show = n && !o.base && !out;
-      gate(r.token, show ? n[book].token : null, show && n.now.token, (q) => num(up(q)) + tr(' 日元'), (q) => num(q));
+      gate(r.token, show ? n[book].token : null, show && n.now.token, (q) => M.up(q) + (root.Lang.lang === 'ja' ? '' : ' ') + M.unit(tr('日元')), M.num);
       gate(r.hours, show && book === 'time' ? n.time.hours : null, show && n.now.hours, (q) => num(up(q, 1), 1) + tr(' 小时'), (q) => num(q, 1));
     });
   }
@@ -2433,7 +2530,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     let s = '';
     const line = (x1, y1, x2, y2, c, w = 1, more = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${more}/>`;
     const text = (px, py, str, cls = '', a = 'start') => `<text x="${px}" y="${py}" class="${cls}" text-anchor="${a}">${esc(str)}</text>`;
-    for (const v of ticks(...view, Math.max(2, Math.min(5, (g.y1 - g.t) / 44)))) {
+    for (const q of ticks(...view.map((v) => v * M.k()), Math.max(2, Math.min(5, (g.y1 - g.t) / 44)))) {
+      const v = q / M.k();
       if (v) { s += line(g.l, y(v), g.x1, y(v), 'var(--line)'); if (Math.abs(y(v) - y(0)) > 17) s += text(g.l - 10, y(v) + 4.5, wan(v, true), '', 'end'); }
     }
     const top = res.rank[book][0], first = (o) => o.id === top; // 第一名的线粗一点，名字用墨色
@@ -2596,7 +2694,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     const text = (a, b, s, cls, at = 'start') => `<text x="${a}" y="${b}" class="${cls}" text-anchor="${at}">${esc(s)}</text>`;
     // 会压到色块上的字，底下垫一小块纸色
     const plate = (a, b, s, cls, at, size) => { const w = [...String(s)].reduce((n, c) => n + (c > '\u2fff' ? 1 : c === ' ' ? 0.3 : 0.62), 0) * size + 8; return `<rect x="${at === 'end' ? a - w + 4 : a - 4}" y="${b - size - 1}" width="${w}" height="${size + 6}" rx="4" class="plate"/>` + text(a, b, s, cls, at); };
-    let s = '', base = Array(T).fill(0); const g = step(top, Math.max(2, Math.min(5, (B - TOP) / 40)));
+    let s = '', base = Array(T).fill(0); const k = root.Money.k(), g = step(top * k, Math.max(2, Math.min(5, (B - TOP) / 40))) / k;
     for (let v = g; v < top; v += g) { s += line(L, y(v), W, y(v), 'grid'); if (Math.abs(y(v) - y(spend.total)) > 15) s += text(L - 8, y(v) + 4, F.wan(v), 'tick', 'end'); }
     // 每月一格的台阶，看得出是逐月的账
     const tags = [];
@@ -2624,26 +2722,27 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
 // 盈亏平衡页：收入和支出合成一张账，看从哪个月起不亏，每个项目各要做到多少。算法都在 income.js。
 // IncomeView.mount(el, onChange) 建好元素；IncomeView.render(decision) 只更新。
 (function (root) {
-  const { tr } = root.Lang;
+  const { tr, lang } = root.Lang;
   const I = root.Income, F = root.Field, Lines = root.Lines, { see, el, button, newId } = Lines;
   const TIERS = { low: tr('偏低'), mid: tr('常见'), high: tr('偏高') };
   // 尺子跨几个数量级，都用越往右一格越大的
   const RAIL = {
     app: { max: 50000, step: 5, digits: 0 }, service: { max: 300, step: 0.1, digits: 1 }, ads: { max: 1e7, step: 100, digits: 0 },
-    apps: { max: 200000, step: 100, digits: 0 }, day: { max: 31, step: 1, digits: 0, log: false },
+    apps: { max: 200000, step: 100, digits: 0 }, sold: { max: 10000, step: 1, digits: 0 }, day: { max: 31, step: 1, digits: 0, log: false },
   };
   const NUMS = {
     app: [['price', tr('每次付费'), tr('日元'), 10], ['pay', tr('下载后付费的'), '%', 0.1, 100], ['stay', tr('下个月还在付的'), '%', 1, 100], ['cut', tr('商店抽成'), '%', 1, 100], ['fixed', tr('每月固定费'), tr('日元'), 100]],
     service: [['price', tr('每单标价'), tr('日元'), 500], ['cut', tr('平台抽成'), '%', 0.1, 100], ['acquire', tr('每单获客费'), tr('日元'), 500], ['material', tr('每单材料'), tr('日元'), 100], ['hours', tr('每单花的时间'), tr('小时'), 0.5]],
     day: [['price', tr('一天收多少'), tr('日元'), 1000], ['hours', tr('一天几小时'), tr('小时'), 0.5], ['cut', tr('平台抽成'), '%', 0.1, 100], ['acquire', tr('每天获客费'), tr('日元'), 500], ['material', tr('每天材料和交通'), tr('日元'), 500]],
     apps: [['pace', tr('每月做出'), tr('个'), 0.5], ['grow', tr('每月加快'), '%', 0.5, 100], ['stay', tr('收入下个月还剩'), '%', 1, 100], ['hours', tr('每月花的时间'), tr('小时/月'), 5], ['fixed', tr('每月固定费'), tr('日元'), 100]],
-    ads: [['rpm', tr('每千次广告收入'), tr('日元'), 10], ['block', tr('装了广告拦截的'), '%', 1, 100], ['traffic', tr('每千次流量费'), tr('日元'), 10]],
+    ads: [['rpm', tr('每千次广告收入'), tr('日元'), 10], ['block', tr('装了广告拦截的'), '%', 1, 100], ['traffic', tr('每千次流量费'), tr('日元'), 10], ['grow', tr('每月多'), '%', 0.5, 100]],
+    sold: [['price', tr('售价'), tr('日元'), 100], ['cut', tr('商店抽成'), '%', 1, 100], ['pace', tr('每月做出'), tr('个'), 0.5], ['grow', tr('每月加快'), '%', 0.5, 100], ['hours', tr('每月花的时间'), tr('小时/月'), 5], ['fixed', tr('每月固定费'), tr('日元'), 100]],
   };
   const PLAN = [['build', tr('上线前还要花'), tr('小时'), 5], ['start', tr('第几个月上线'), tr('月'), 1, 60], ['ramp', tr('爬到稳定要'), tr('个月'), 1, 60], ['upkeep', tr('上线后维护'), tr('小时/月'), 0.5]];
 
   const add = (p, ...kids) => { p.append(...kids); return p; };
   const say = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-  const yen = (v) => F.num(v, 0);
+  const M = root.Money, yen = M.num, UNIT = M.unit(tr('日元'));
   const upTo = (v, d) => F.num(Math.ceil(v * 10 ** d - 1e-9) / 10 ** d, d); // 门槛往上取整，说「要」才不会少
   const down = (v) => F.num(Math.floor(v * 10 + 1e-9) / 10, 1); // 上限往下取整
   const short = (v, d) => (v >= 1e4 ? tr`${upTo(v / 1e4, v >= 1e5 ? 0 : 1)} 万` : upTo(v, v >= 10 ? 0 : d));
@@ -2663,7 +2762,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     service: [tr('按单卖'), { orders: 5, price: 5000, cut: 0, acquire: 0, material: 0, hours: 2 }],
     app: [tr('订阅'), { downloads: 100, pay: 3, price: 500, cut: 15, stay: 80, fixed: 0 }],
     apps: [tr('每月出新品'), { each: 3000, pace: 1, grow: 0, stay: 97, hours: 40, fixed: 0 }],
-    ads: [tr('广告'), { visits: 10000, rpm: 200, block: 35, traffic: 0 }],
+    sold: [tr('卖断'), { copies: 10, price: 500, cut: 15, pace: 1, grow: 0, hours: 40, fixed: 0 }],
+    ads: [tr('广告'), { visits: 10000, rpm: 200, block: 35, traffic: 0, grow: 0 }],
   };
   const none = (v) => ({ v, from: 'none', note: '' });
   function addProject(way) {
@@ -2706,6 +2806,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     host.replaceChildren(left, right);
   }
 
+  const k1 = (U) => (M.is(U.unit) ? M.k() : 1); // 尺子上的数是钱时，按现在的货币画
   const kindOf = (p) => (p.unit === 'day' ? 'day' : p.way);
   function line(p, k) {
     const U = I.kind(p), R = RAIL[kindOf(p)], box = el('div', 'line ' + Lines.tint(k)), r = { box };
@@ -2716,8 +2817,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     r.why = el('div', 'say'); r.why.hidden = true;
     const rail = el('div');
     r.rail = root.Rail.mount(rail, {
-      label: tr`${p.name}，每月${U.what}`, unit: U.unit, log: true, ...R,
-      onChange: (v, { done }) => { const at = ['projects', k, 'nums', U.key, tier()]; send(F.put(d, at, F.edit(I.pick(d.projects[k].nums[U.key], tier()), v)), done); },
+      label: tr`${p.name}，每月${U.what}`, unit: M.unit(U.unit), log: true, ...R, ...(k1(U) === 1 ? {} : { max: M.nice(R.max * M.k(), true), step: M.nice(R.step * M.k()), digits: 1 }),
+      onChange: (x, { done }) => { const v = x / k1(U); const at = ['projects', k, 'nums', U.key, tier()]; send(F.put(d, at, F.edit(I.pick(d.projects[k].nums[U.key], tier()), v)), done); },
     });
     r.each = el('div'); r.rate = el('div'); r.time = el('div');
     ui.rows[p.id] = r;
@@ -2735,7 +2836,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
         return;
       }
       const e = el('button', 'sumrow ' + Lines.tint(k)); e.type = 'button'; e.onclick = () => { page = p.id; paint(); };
-      box.append(add(e, el('span', 'dotname', p.name), ui.sums[p.id] = el('b'), el('span', 'unit', tr('日元'))));
+      box.append(add(e, el('span', 'dotname', p.name), ui.sums[p.id] = el('b'), el('span', 'unit', UNIT)));
     });
     box.append(el('div', 'space'));
     ui.total = top(tr('支出'), tr('加支出'), () => addLine(Lines.addCost, null));
@@ -2745,14 +2846,14 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     if (mine().length) {
       const e = ui.powerRow = el('button', 'sumrow power'), more = el('div', 'inner'); e.type = 'button';
       const open = (on) => { powerOpen = on; more.hidden = !on; e.setAttribute('aria-expanded', on); }; e.onclick = () => open(more.hidden);
-      box.append(add(e, el('span', '', tr('电费')), ui.sums.power = el('b'), el('span', 'unit', tr('日元'))), more); open(powerOpen);
+      box.append(add(e, el('span', '', tr('电费')), ui.sums.power = el('b'), el('span', 'unit', UNIT)), more); open(powerOpen);
       for (const x of mine()) {
         const k = d.owned.indexOf(x);
         ui.own[x.id] = row(more, { label: x.name, unit: tr('瓦'), step: 1, max: 2000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['owned', k, 'watt'], n), done) });
       }
       ui.kwh = row(more, { label: tr('电价'), unit: tr('日元/度'), step: 1, max: 200, onChange: (n, { done }) => send(F.put(d, ['shared', 'kwh'], n), done) });
     }
-    box.append(add(el('div', 'grand'), el('h2', '', tr('总计')), ui.grand = el('b'), el('span', 'unit', tr('日元'))));
+    box.append(add(el('div', 'grand'), el('h2', '', tr('总计')), ui.grand = el('b'), el('span', 'unit', UNIT)));
 
     if (!token() || d.options.length < 2) return box; // 没有别的方案可比，就没有这一块
     const snow = el('div', 'snow'); snow.append(el('h2', '', tr('再投算力')));
@@ -2784,8 +2885,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     r.page = box; r.tierName = el('span', 'say'); r.fields = [];
     box.append(add(el('div', 'top'), r.title, drop, back), add(el('div', 'tiername'), r.tierName));
     const U = I.kind(p), R = RAIL[kindOf(p)];
-    for (const [key, label, unit, step, max] of [[U.key, U.what, U.unit, R.step], ...NUMS[kindOf(p)]]) r.fields.push([() => I.pick(d.projects[k].nums[key], tier()),
-      row(box, { label, unit, step, max: max || Infinity, onChange: (n, { done }) => send(F.put(d, ['projects', k, 'nums', key, tier()], n), done) })]);
+    for (const [key, label, unit, step, max] of [[U.key, U.what, U.unit, R.step], ...NUMS[kindOf(p)]]) r.fields.push([() => I.pick(d.projects[k].nums[key], tier()) || none(0),
+      row(box, { label, unit, step, max: max || Infinity, onChange: (n, { done }) => send(F.put(d, ['projects', k, 'nums', key], { ...(d.projects[k].nums[key] || { low: none(0), mid: none(0), high: none(0) }), [tier()]: n }), done) })]);
     for (const [key, label, unit, step, max] of PLAN) r.fields.push([() => d.projects[k][key],
       row(box, { label, unit, step, max: max || Infinity, min: key === 'start' ? 1 : 0, onChange: (n, { done }) => send(F.put(d, ['projects', k, key], n), done) })]);
     if (p.way === 'service') r.fields.push([() => d.shared.free, row(box, { label: tr('每个项目能给'), unit: tr('小时/月'), step: 1, max: 730, onChange: (n, { done }) => send(F.put(d, ['shared', 'free'], n), done) })]);
@@ -2800,7 +2901,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     const t = tier(), g = I.ledger(d, see), at = g.month - 1, now = g.total[at], gap = now - g.spend.total;
     see.month = g.month;
     say(ui.head, g.from == null ? tr`${g.T} 个月内还是亏的` : g.from === 1 ? tr('从第一个月起就不亏') : tr`第 ${g.from} 个月起不亏`);
-    say(ui.in.name, tr`第 ${g.month} 个月的收入`); big(ui.in, now); say(ui.in.more, tr`要干 ${yen(g.hours)} 小时`);
+    say(ui.in.name, tr`第 ${g.month} 个月的收入`); big(ui.in, now); say(ui.in.more, tr`要干 ${F.num(g.hours, 0)} 小时`);
     big(ui.out, g.spend.total); ui.wage.set(see.wage ? 'yes' : 'no'); say(ui.total, yen(g.spend.total));
     say(ui.gap.name, gap < -0.5 ? tr('还差') : tr('多出')); big(ui.gap, Math.abs(gap)); ui.gap.box.classList.toggle('ok', gap >= -0.5);
     say(ui.gap.more, g.lack > 0.5 ? (g.from == null ? tr`${g.T} 个月一共要垫 ${F.wan(g.lack)}` : tr`不亏之前一共要垫 ${F.wan(g.lack)}`) : '');
@@ -2810,14 +2911,15 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
       if (p.way === 'fixed') return ui.fix[p.id].set(p.nums.cash[t]);
       const r = ui.rows[p.id], U = I.kind(p), R = RAIL[kindOf(p)], n = I.pick(p.nums[U.key], t), top = I.cap(d, p, t), cash = g.rows[k].cash[at], hours = g.rows[k].hours[at];
       r.name.setAttribute('aria-expanded', page === p.id);
-      say(ui.sums[p.id], yen(cash)); r.sum.replaceChildren(el('b', '', yen(cash)), tr(' 日元'));
+      say(ui.sums[p.id], yen(cash)); r.sum.replaceChildren(el('b', '', yen(cash)), (lang === 'ja' ? '' : ' ') + UNIT);
       say(r.why, tr`${U.what}没有依据`); r.none.setAttribute('aria-label', r.why.textContent);
       r.none.hidden = n.from !== 'none'; if (r.none.hidden) { r.why.hidden = true; r.none.setAttribute('aria-expanded', 'false'); }
       const segs = [{ from: 0, text: '', slot: null }];
       if (top < R.max) segs.push({ from: top, text: '', slot: null });
-      setRail(r.rail, { value: n.v, lanes: [{ segs }], marks: Number.isFinite(g.fill[k]) && g.fill[k] > 0 ? [{ at: g.fill[k], text: tr`不亏 ${short(g.fill[k], R.digits)}` }] : [] });
+      setRail(r.rail, { value: Number((n.v * k1(U)).toFixed(2)), lanes: [{ segs }], marks: Number.isFinite(g.fill[k]) && g.fill[k] > 0 ? [{ at: g.fill[k] * k1(U), text: tr`不亏 ${short(g.fill[k] * k1(U), R.digits)}` }] : [] });
       const u = I.unit(p, t);
-      say(r.each, p.way === 'apps' ? tr`每月做出 ${F.num(I.val(I.pick(p.nums.pace, t)), 1)} 个` : n.v > top + 1e-9 ? tr`每月只做得完 ${down(top)} ${U.unit}` : p.way === 'ads' ? tr`每千次到手 ${yen(u.cash * 1000)}` : tr`${U.per}到手 ${yen(u.cash)}`);
+      const more = p.way === 'ads' && I.val(I.pick(p.nums.grow, t)), begin = Math.max(1, I.val(p.start));
+      say(r.each, more && g.month >= begin ? tr`这个月 ${F.num(n.v * Math.min(1, (g.month - begin + 1) / (I.val(p.ramp) + 1)) * (1 + more / 100) ** (g.month - begin), 0)} 次` : p.way === 'apps' || p.way === 'sold' ? tr`每月做出 ${F.num(I.val(I.pick(p.nums.pace, t)), 1)} 个` : n.v > top + 1e-9 ? tr`每月只做得完 ${down(top)} ${U.unit}` : p.way === 'ads' ? tr`每千次到手 ${yen(u.cash * 1000)}` : tr`${U.per}到手 ${yen(u.cash)}`);
       say(r.time, tr`${F.num(hours, 0)} 小时`);
       say(r.rate, hours > 0 ? tr`每小时 ${yen(cash / hours)}` : '');
       r.page.hidden = page !== p.id; say(r.tierName, tr`按${TIERS[t]}`);
@@ -2847,7 +2949,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     }
   }
 
-  function big(u, v) { u.big.replaceChildren(F.wan(v).replace(tr(' 万'), ''), el('span', '', tr(' 万日元'))); }
+  function big(u, v) { const s = F.wan(v), w = tr(' 万'), much = s.endsWith(w); u.big.replaceChildren(much ? s.slice(0, -w.length) : s, el('span', '', (much ? w : lang === 'ja' ? '' : ' ') + UNIT)); }
 
   const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way, p.unit]), x.owned.map((o) => [o.id, o.name]), x.options.map((o) => [o.id, o.name, o.slot, o.base, o.keeps]), fixed().map((i) => [i.id, i.name])]);
   function render(decision) {
@@ -2867,10 +2969,12 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
 // 总览：所有项目放在一张表里，各自每月收多少、花多少、剩多少，最后一行是总计。点开一行就能改、能加。
 // Overview.mount(el, onChange, onOpen) 建好元素；Overview.render(decision) 只更新。算法在 income.js 的 overview。
 (function (root) {
-  const { tr } = root.Lang, I = root.Income, F = root.Field, L = root.Lines, { see, el, button } = L;
+  const { tr } = root.Lang, Lang = root.Lang, I = root.Income, F = root.Field, M = root.Money, L = root.Lines, { see, el, button } = L;
   const add = (p, ...kids) => { p.append(...kids); return p; };
   const say = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-  const yen = (v) => F.num(v, 0);
+  const yen = M.num;
+  // 49.8 万日元、3,079 美元
+  const cash = (v) => { const s = F.wan(v), gap = Lang.lang === 'ja' || /万$/.test(s) ? '' : ' '; return s + gap + M.unit(tr('日元')); };
   const tier = (d) => (d.tier === 'off' ? 'low' : d.tier);
   const web = (u) => (/^https?:\/\//.test(u || '') ? u : '');
   const SHARED = '共用'; // 行的编号，中文不会和项目编号重复
@@ -2913,7 +3017,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     r.fields.push([(x) => scale(x.shared.w, I.WORK), L.row(r.body, { id: 'wage', name: tr('自己的工资'), step: 10000, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], scale(n, 1 / I.WORK)), done) })]);
     if (base.items.some((i) => i.id === 'token')) r.fields.push([(x) => x.options.find((o) => o.base).items.find((i) => i.id === 'token').monthly, L.row(r.body, { id: 'token', name: 'token', onChange: (n, { done }) => send(I.setToken(d, n), done) })]);
     costs(r, L.costs(d).filter((i) => !ids.has(i.for)));
-    r.power = el('b'); if (base.keeps.length) r.body.append(add(el('div', 'edit power'), el('span', '', tr('电费')), r.power, el('span', 'unit', tr('日元'))));
+    r.power = el('b'); if (base.keeps.length) r.body.append(add(el('div', 'edit power'), el('span', '', tr('电费')), r.power, el('span', 'unit', M.unit(tr('日元')))));
     return r.box;
   }
   function build() {
@@ -2938,7 +3042,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   function paint() {
     const g = I.overview(d, see), signed = (e, v) => { say(e, yen(v)); e.classList.toggle('bad', v < -0.5); e.classList.toggle('good', v > 0.5); };
     see.month = g.month;
-    say(ui.title, g.net < -0.5 ? tr`第 ${g.month} 个月，还差 ${F.wan(-g.net)}日元` : tr`第 ${g.month} 个月，多出 ${F.wan(g.net)}日元`);
+    say(ui.title, g.net < -0.5 ? tr`第 ${g.month} 个月，还差 ${cash(-g.net)}` : tr`第 ${g.month} 个月，多出 ${cash(g.net)}`);
     for (const [v, b] of ui.on) b.setAttribute('aria-pressed', v === see.wage);
     if (rails !== g.T + '|' + g.month) { rails = g.T + '|' + g.month; ui.month.set({ max: g.T, value: g.month }); }
     const top = Math.max(g.spend.total, g.groups.reduce((a, x) => a + Math.max(0, x.income), 0)) || 1, cls = L.tint;
@@ -3236,7 +3340,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   for (const e of document.querySelectorAll('[data-t]')) { if (e.ariaLabel) e.ariaLabel = tr(e.ariaLabel); else e.textContent = tr(e.textContent); }
   const own = first !== Examples.list[0].decision; // 自己用的那份
   let book = old || { v: 1, current: first.id, list: [first], savedAt: null, exportedAt: null };
-  if (own && !Store.get(book, first.id)) book = Store.adopt(book, first); // 以前存的还在，换到新的这份
+  if (own && Store.get(book, first.id)?.rev !== first.rev) book = Store.adopt(book, first); // 以前存的还在，换到新的这份
   let kept = book, saved, frame = 0;   // kept 是上次松手时的样子
   const past = [], undo = $('undo');
   const now = () => Store.get(book);
@@ -3309,9 +3413,29 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     undo.after(box);
   }
 
+  // 换货币，改汇率。钱都存日元，只换显示
+  function money() {
+    const { Money, Field } = root, wrap = document.createElement('div'), b = document.createElement('button'), card = document.createElement('div'), pick = document.createElement('div');
+    wrap.id = 'money'; wrap.className = 'drop'; b.type = 'button'; b.className = 'btn now'; b.textContent = Money.NAME[Money.cur]; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', tr('货币') + ' ' + Money.NAME[Money.cur]);
+    card.className = 'card'; card.hidden = true; pick.className = 'pick';
+    for (const c in Money.NAME) { const x = document.createElement('button'); x.type = 'button'; x.textContent = Money.NAME[c]; x.setAttribute('aria-pressed', c === Money.cur); x.onclick = () => (c === Money.cur ? shut(true) : Money.go(c)); pick.append(x); }
+    card.append(pick);
+    let stale = false; // 改了正在用的汇率，关上时重画
+    for (const [c, label] of [['USD', tr('1 美元')], ['CNY', tr('1 人民币')]]) {
+      const row = document.createElement('div'); card.append(row);
+      const f = Field.mount(row, { label, unit: tr('日元'), money: false, step: c === 'USD' ? 1 : 0.1, min: 0.01, onChange: (n) => { Money.setRate(c, n); stale ||= c === Money.cur; } });
+      f.set(Money.rates[c]);
+    }
+    const shut = (focus) => { card.hidden = true; b.setAttribute('aria-expanded', 'false'); if (stale) return Money.go(Money.cur); if (focus) b.focus(); };
+    b.onclick = () => { if (!card.hidden) return shut(); card.hidden = false; b.setAttribute('aria-expanded', 'true'); };
+    addEventListener('pointerdown', (e) => { if (!card.hidden && !wrap.contains(e.target) && !e.target.closest('.card')) shut(); }, true);
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !card.hidden) shut(true); });
+    wrap.append(b, card); undo.after(wrap);
+  }
+
   Compare.mount($('compare'), change); Editor.mount($('editor'), change); IncomeView.mount($('income'), change); Overview.mount($('overview'), change, (id) => { IncomeView.open(id); show('income'); });
   Editor.mountBooks($('books'), (b) => take(b, true));
-  examples(); langs();
+  examples(); langs(); money();
   undo.onclick = back;
   addEventListener('hashchange', route);
   // 正在打字时，撤销留给输入框自己
