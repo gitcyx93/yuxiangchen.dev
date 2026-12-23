@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>买还是不买</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* 颜色 → 含义（全页只有这两种颜色带含义）
+   蓝 --cash  只算现金
+   橙 --time  加上时间
+   墨色和灰   其余一切 */
+:root {
+  color-scheme: light;
+  --bg: #F8F4EB; --ink: #26241F; --mute: #6F6A5F; --line: #E4DED1;
+  --well: #EFE9DB; --well-edge: #D8D0BE; --key: #FDFBF6; --key-edge: #CDC3AD;
+  --cash: #1F68A8; --time: #C8641B;
+  --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+:lang(ja) { --sans: "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+html { height: 100%; }
+body {
+  margin: 0; min-height: 100%; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); overflow-x: clip;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 五个例子 */
+#tabs { display: flex; gap: 8px; padding: 14px 28px 0; align-items: stretch; }
+#tabs button {
+  flex: 1 1 0; display: flex; align-items: center; gap: 10px; padding: 9px 14px; text-align: start; cursor: pointer;
+  background: var(--key); border: 1px solid var(--key-edge); border-radius: 9px;
+  box-shadow: 0 1px 2px rgb(38 36 31 / .1); transition: background .1s ease-out, box-shadow .1s ease-out;
+}
+#tabs button:hover { background: #fff; box-shadow: 0 2px 5px rgb(38 36 31 / .16); }
+#tabs button[aria-selected=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); box-shadow: none; }
+#tabs svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+#tabs b { display: block; font-weight: 600; line-height: 1.25; }
+#tabs small { display: block; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
+#tabs [aria-selected=true] small { color: #CFC8B8; }
+#tabs #lang { flex: 0 0 auto; justify-content: center; font-weight: 600; }
+
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 36px; padding: 18px 28px 20px; }
+#stage { display: flex; flex-direction: column; }
+h1 { margin: 0; font-size: clamp(22px, 2.1vw, 34px); line-height: 1.2; font-weight: 600; text-wrap: balance; }
+#vs { margin: 4px 0 0; color: var(--mute); }
+
+/* 两个答案 */
+#answers { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; }
+.key::before { content: ""; display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-inline-end: 8px; vertical-align: 4px; background: var(--c); }
+.cash { --c: var(--cash); } .time { --c: var(--time); }
+#answers .big { font-size: clamp(34px, 4.1vw, 68px); font-weight: 600; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; }
+#answers .big span { font-size: .5em; font-weight: 500; letter-spacing: 0; }
+#answers .sub { color: var(--mute); }
+#answers .sub b { color: var(--ink); font-weight: 600; }
+
+/* 用量尺 */
+#usage { margin-top: 14px; }
+.cap { font-weight: 600; }
+.rail { display: flex; align-items: center; gap: 12px; padding: 24px 0 26px; }
+.end { color: var(--mute); font-size: 13px; font-variant-numeric: tabular-nums; }
+#track { position: relative; flex: 1; height: 26px; }
+.lane { position: absolute; inset-inline: 0; height: 12px; background: var(--well); box-shadow: inset 0 1px 2px rgb(38 36 31 / .12); overflow: hidden; }
+.lane.cash { top: 0; border-radius: 6px 6px 0 0; }
+.lane.time { bottom: 0; border-radius: 0 0 6px 6px; }
+.lane i { position: absolute; inset-block: 0; right: 0; background: var(--c); opacity: .5; }
+.mark { position: absolute; width: 2px; height: 20px; background: var(--c); transform: translateX(-1px); }
+.mark.cash { top: -8px; } .mark.time { bottom: -8px; }
+.mark b { position: absolute; left: 0; font-size: 13px; font-weight: 500; white-space: nowrap; transform: translateX(var(--shift, -50%)); }
+.mark.cash b { bottom: 20px; } .mark.time b { top: 20px; }
+
+/* 能拖的东西：凸起，带握纹 */
+.knob {
+  position: absolute; touch-action: none; cursor: ew-resize; white-space: nowrap; z-index: 2;
+  height: 34px; padding: 0 12px; border-radius: 9px; background-color: var(--key); border: 1px solid var(--key-edge);
+  box-shadow: 0 3px 7px rgb(38 36 31 / .2), 0 1px 1px rgb(38 36 31 / .12);
+  font-weight: 600; font-variant-numeric: tabular-nums; transform: translate(-50%, -50%);
+  transition: background .1s ease-out, box-shadow .1s ease-out;
+}
+.knob::before, .knob::after { content: ""; display: inline-block; width: 4px; height: 12px; vertical-align: -1px; border-inline: 1px solid #A9A294; }
+.knob::before { margin-inline-end: 9px; } .knob::after { margin-inline-start: 9px; }
+.knob:hover { background-color: #fff; box-shadow: 0 5px 12px rgb(38 36 31 / .26); }
+.knob.on { background-color: var(--well); box-shadow: 0 1px 2px rgb(38 36 31 / .2); }
+.knob.v { cursor: ns-resize; height: 32px; padding: 0 9px; }
+.knob.v::before, .knob.v::after { width: 12px; height: 4px; border: 0; border-block: 1px solid #A9A294; vertical-align: 3px; }
+.knob.v::before { margin-inline-end: 6px; } .knob.v::after { display: none; }
+#uknob { top: 50%; }
+#uknob { /* 正中的刻线指着现在的位置 */
+  background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink));
+  background-size: 2px 4px; background-position: top center, bottom center; background-repeat: no-repeat;
+}
+.dot {
+  position: absolute; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none;
+  transform: translate(-50%, -50%); z-index: 2; border-radius: 50%;
+}
+.dot::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--time); border: 3px solid var(--key); box-shadow: 0 2px 6px rgb(38 36 31 / .35); transition: inset .1s ease-out; }
+.dot:hover::before, .dot.on::before { inset: 4px; }
+
+/* 时间线 */
+#chart { position: relative; flex: 1; min-height: 250px; margin-top: 4px; }
+#svg { position: absolute; inset: 0; width: 100%; height: 100%; font: 13px var(--sans); }
+#svg text { fill: var(--mute); font-variant-numeric: tabular-nums; }
+#svg .strong { fill: var(--ink); font-weight: 600; }
+#svg .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+
+/* 右栏 */
+aside { display: flex; flex-direction: column; gap: 16px; }
+h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+#reset { border: 1px solid var(--key-edge); background: var(--key); border-radius: 6px; padding: 1px 10px; font-size: 13px; font-weight: 500; cursor: pointer; }
+#reset:hover { background: #fff; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 98px 68px; align-items: center; gap: 8px; min-height: 33px; border-top: 1px solid var(--line); }
+.row .src, .row .unit { font-size: 13px; color: var(--mute); white-space: nowrap; }
+.row .src.found, .row .src.mine { color: var(--ink); }
+.row label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.row input {
+  width: 100%; height: 27px; padding: 0 8px; text-align: end; font: 600 15px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink);
+  background: var(--key); border: 1px solid var(--key-edge); border-radius: 6px; box-shadow: 0 1px 1px rgb(38 36 31 / .1);
+  cursor: ew-resize; touch-action: pan-y;
+}
+.row input:hover { background: #fff; }
+.row input:focus { cursor: text; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 0; border-top: 1px solid var(--line); text-align: end; font-weight: 400; white-space: nowrap; }
+thead th, thead td { border: 0; font-size: 13px; }
+tbody th { text-align: start; cursor: help; }
+td { font-weight: 600; }
+#out { margin: 0; padding: 0; list-style: none; color: var(--mute); }
+#out li { border-top: 1px solid var(--line); padding: 4px 0; }
+
+#tip {
+  position: fixed; z-index: 9; max-width: 290px; padding: 9px 12px; pointer-events: none; font-size: 14px;
+  background: #FFFDF8; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 16px -8px rgb(38 36 31 / .35);
+}
+#tip b { display: block; font-size: 15px; font-weight: 600; }
+#tip div { color: var(--mute); }
+#tip strong { color: var(--ink); font-weight: 600; }
+
+/* 矮屏（1280×720 的投影） */
+@media (min-width: 1001px) and (max-height: 790px) {
+  #tabs { padding-top: 10px; } #tabs button { padding-block: 5px; }
+  main { padding-block: 12px 12px; }
+  .row { min-height: 30px; } th, td, #out li { padding-block: 2px; } aside { gap: 9px; }
+  #answers, #usage { margin-top: 8px; } #chart { min-height: 215px; }
+  #answers .big { font-size: 42px; }
+}
+@media (max-width: 1000px) {
+  #tabs { overflow-x: auto; padding-inline: 16px; padding-bottom: 6px; } #tabs button { flex: none; }
+  main { display: block; padding-inline: 16px; }
+  #chart { height: 340px; } aside { margin-top: 24px; }
+  #answers { gap: 14px; }
+}
+@media (max-width: 480px) {
+  #answers .big { font-size: 27px; } .row { grid-template-columns: minmax(0, 1fr) 40px 90px 64px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav id="tabs" role="tablist"></nav>
+<main>
+  <section id="stage">
+    <header>
+      <h1 id="q"></h1>
+      <p id="vs"></p>
+    </header>
+    <div id="answers"></div>
+    <div id="usage">
+      <div class="cap" id="uname"></div>
+      <div class="rail">
+        <span class="end">0</span>
+        <div id="track">
+          <div class="lane cash"><i></i></div>
+          <div class="lane time"><i></i></div>
+          <div class="mark cash"><b></b></div>
+          <div class="mark time"><b></b></div>
+          <button id="uknob" class="knob" role="slider"></button>
+        </div>
+        <span class="end" id="umax"></span>
+      </div>
+    </div>
+    <div id="chart">
+      <svg id="svg" aria-hidden="true"></svg>
+      <button id="pknob" class="knob v" role="slider"></button>
+      <button id="tknob" class="knob" role="slider"></button>
+      <button id="eknob" class="dot" role="slider"></button>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2><span id="hAssume"></span><button id="reset" hidden></button></h2>
+      <div id="ledger"></div>
+    </section>
+    <section>
+      <table id="table"></table>
+    </section>
+    <section id="outsec">
+      <h2 id="hOut"></h2>
+      <ul id="out"></ul>
+    </section>
+  </aside>
+</main>
+<div id="tip" role="status" hidden></div>
+<script>
+// 经济模型。不碰界面，node 里也能跑。
+// 每个方案都和「维持现状」比：现状是继续租，或继续用手上的东西。
+// 两本账：cash 只算真的进出的钱；time 在它上面加上时间（省下的和花掉的）。
+(function (root) {
+  // flow(p) 返回每月：cash 净现金、time 时间折成的钱、spend 付出去的运行费用。
+  function parts(c, p) {
+    const f = c.flow(p);
+    return { cash: f.cash, time: f.cash + f.time, spend: f.spend };
+  }
+  // 一开始付的钱。配件 acc 也要付，但当作卖不掉
+  const price = (p) => (p.P || 0) + (p.acc || 0);
+  // t 个月后转手能拿回多少
+  const resale = (p, t) => (p.P || 0) * Math.pow((p.keep || 0) / 100, t / 12);
+  // t 个月时的累计净收益，不含转卖
+  const cum = (c, p, kind, t) => -price(p) + parts(c, p)[kind] * t;
+  // 用满 T 个月再卖掉
+  const net = (c, p, kind) => cum(c, p, kind, p.T) + resale(p, p.T);
+
+  // 回本月数，不靠转卖
+  function payback(c, p, kind) {
+    const n = parts(c, p)[kind];
+    if (price(p) === 0) return n >= 0 ? 0 : Infinity;
+    return n > 0 ? price(p) / n : Infinity;
+  }
+
+  // 用满 T 个月、再卖掉，正好不赔不赚的用量。用得越多越划算，所以二分。
+  function breakeven(c, p, kind) {
+    const at = (u) => net(c, Object.assign({}, p, { u }), kind);
+    if (at(0) >= 0) return 0;
+    let lo = 0, hi = c.u.hard;
+    if (at(hi) < 0) return Infinity;
+    for (let i = 0; i < 60; i++) {
+      const m = (lo + hi) / 2;
+      if (at(m) >= 0) hi = m; else lo = m;
+    }
+    return hi;
+  }
+
+  function npv(c, p, kind) {
+    const n = parts(c, p)[kind], r = Math.pow(1 + p.rate / 100, 1 / 12) - 1;
+    let v = -price(p);
+    for (let t = 1; t <= p.T; t++) v += n / Math.pow(1 + r, t);
+    return v + resale(p, p.T) / Math.pow(1 + r, p.T);
+  }
+
+  function evaluate(c, p) {
+    const f = parts(c, p), paid = price(p) + f.spend * p.T;
+    const tco = paid - resale(p, p.T);
+    const out = { tco, perMonth: tco / p.T, resale: resale(p, p.T) };
+    for (const k of ['cash', 'time']) {
+      out[k] = {
+        monthly: f[k], net: net(c, p, k), payback: payback(c, p, k),
+        breakeven: breakeven(c, p, k), npv: npv(c, p, k),
+        roi: paid > 0 ? net(c, p, k) / paid : 0,
+      };
+    }
+    return out;
+  }
+
+  const api = { price, parts, resale, cum, net, payback, breakeven, npv, evaluate };
+  if (typeof module !== 'undefined') module.exports = api; else root.Model = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+// 五个例子的数和文字。
+// 每个文字写成 [中文, 日文]。
+// 出处 src：found = 查到的价格；guess = 估算。查价日期都是 2026-12-23。
+(function (root) {
+  const kwhPerMonth = (w) => (w * 730) / 1000;
+
+  // 各例子共用的数
+  const shared = {
+    w: { v: 2000, step: 100, max: 20000, unit: ['日元/小时', '円/時間'], name: ['一小时值多少', '1時間の価値'], src: 'guess',
+      tip: ['把时间折成钱用的单价。改它，所有「加上时间」的结果都会变。', '時間をお金に換算する単価。変えると「時間も含む」の結果がすべて変わる。'] },
+    kwh: { v: 31, step: 1, max: 80, unit: ['日元/度', '円/kWh'], name: ['电价', '電気代単価'], src: 'found',
+      tip: ['家电行业通用的目安单价 31 日元/度（Selectra，2026-08）。', '家電業界の目安単価31円/kWh（Selectra、2026-08）。'] },
+    rate: { v: 3, step: 0.5, max: 20, unit: ['%/年', '%/年'], name: ['折现率', '割引率'], src: 'guess',
+      tip: ['这笔钱放在别处一年能涨多少。只影响净现值。', 'このお金を他に回した場合の年間利回り。正味現在価値だけに効く。'] },
+  };
+
+  const keepTip = {
+    pc: ['每过一年，转手价剩下前一年的几成。', '1年ごとに売却価格が前年の何割残るか。'],
+    mac: ['参照：2023 年的 M2 Max 基本款，三年后回收价仍有 170,000 日元（PRICE BASE，2026-07）。这里按更保守的算。', '参考：2023年のM2 Max標準構成は3年後も買取17万円（PRICE BASE、2026-07）。ここでは控えめに設定。'],
+    cam: ['参照：2021 年底发售的 α7 IV 机身，现在回收价约 119,000 到 156,000 日元（PRICE BASE、ネットオフ，2026）。', '参考：2021年末発売のα7 IVボディは現在の買取が約11.9万〜15.6万円（PRICE BASE、ネットオフ、2026）。'],
+  };
+  const keep = (v, tip) => ({ v, step: 1, max: 100, unit: ['%/年', '%/年'], name: ['每年保值', '年間残価率'], src: 'guess', tip });
+  const P = (v, max, src, tip, name) => ({ v, step: 1000, max, unit: ['日元', '円'], name: name || ['购入价', '購入価格'], src, tip });
+  const watt = (v, tip) => ({ v, step: 1, max: 400, unit: ['瓦', 'W'], name: ['平均功耗', '平均消費電力'], src: 'guess', tip });
+  const upkeep = (v) => ({ v, step: 0.5, max: 20, unit: ['小时/月', '時間/月'], name: ['维护花的时间', '保守にかかる時間'], src: 'guess',
+    tip: ['更新、排错、重启。云服务器也要管系统，这里只算自建多出来的部分。', '更新・障害対応・再起動。クラウドでもOS管理は必要なので、自前で増える分だけ。'] });
+  const extra = { v: 0, step: 500, max: 200000, unit: ['日元/月', '円/月'], name: ['因此多赚的现金', '増えた現金収入'], src: 'guess',
+    tip: ['只填真的到账的钱：多接的单、省掉的外包费。没有就是 0。', '実際に入ったお金だけ：増えた受注、減った外注費。なければ0。'] };
+
+  const cases = [
+    {
+      id: 'linux', answer: 'payback', xmax: 60,
+      name: ['二手 Linux 主机', '中古Linuxマシン'],
+      q: ['多久能够收回成本？', '何か月で元が取れるか？'],
+      vs: ['买一台常驻跑 Agent，不再租云服务器', '1台買ってAgentを常駐させ、クラウドの契約をやめる'],
+      u: { max: 16000, hard: 200000, step: 100, def: 6454, digits: 0, unit: ['日元/月', '円/月'], name: ['省掉的云服务器', '浮くクラウド代'], src: 'found',
+        tip: ['さくらのVPS 8GB，年付每月 6,454 日元（比较站 atsoho，2026-07；只看到搜索摘要）。', 'さくらのVPS 8GB、年払いで月6,454円（比較サイトatsoho、2026-07。検索結果の要約のみ確認）。'] },
+      T: 36,
+      params: {
+        P: P(65000, 300000, 'found', ['ThinkCentre M70q Tiny Gen 4 二手，i5-13400T、16GB（エルミタージュ秋葉原，2026；只看到搜索摘要）。', 'ThinkCentre M70q Tiny Gen 4 中古、i5-13400T・16GB（エルミタージュ秋葉原、2026。検索結果の要約のみ確認）。']),
+        keep: keep(80, keepTip.pc),
+        watt: watt(15, ['小型主机常驻轻负载的估计，插个功率计就能换成真数。', '小型PCを軽負荷で常時稼働した場合の見積もり。ワットチェッカーで実測できる。']),
+        upkeep: upkeep(1),
+      },
+      flow(p) { const e = kwhPerMonth(p.watt) * p.kwh; return { cash: p.u - e, time: -p.upkeep * p.w, spend: e }; },
+      out: [['学会自己运维', '運用スキルが身につく'], ['数据在自己手里', 'データが手元にある'], ['停电断网时服务会停', '停電・断線で止まる']],
+    },
+    {
+      id: 'mac', answer: 'usage', xmax: 60,
+      name: ['Mac Studio', 'Mac Studio'],
+      q: ['高额投入能否带来足够的额外价值？', '高い投資に見合う価値は生まれるか？'],
+      vs: ['买新机器，对比继续用现在的电脑', '新しく買う場合と、今のPCを使い続ける場合'],
+      u: { max: 20, hard: 400, step: 0.5, def: 4, digits: 1, unit: ['小时/月', '時間/月'], name: ['每月省下的时间', '毎月浮く時間'], src: 'guess',
+        tip: ['编译、渲染、本地 AI 少等的时间。记一周就能换成真数。', 'ビルド・レンダリング・ローカルAIの待ち時間の短縮分。1週間記録すれば実測値になる。'] },
+      T: 48,
+      params: {
+        P: P(419800, 1500000, 'found', ['M5 Max、36GB、512GB 的起价，含税；学生价 385,800 日元（gori.me，2026-09）。', 'M5 Max・36GB・512GBの税込最小構成。学割は385,800円（gori.me、2026-09）。']),
+        keep: keep(78, keepTip.mac),
+        watt: watt(25, ['上一代 M4 Max 官方数据：空闲 6 瓦，最高 145 瓦（Apple）。25 瓦是估计的全天平均。', '前世代M4 Maxの公式値：アイドル6W、最大145W（Apple）。25Wは1日平均の見積もり。']),
+        extra,
+      },
+      flow(p) { const e = kwhPerMonth(p.watt) * p.kwh; return { cash: p.extra - e, time: p.u * p.w, spend: e }; },
+      out: [['能做以前跑不动的事', '今まで動かせなかったことができる'], ['少等待，思路不断', '待ち時間で思考が途切れない'], ['钱被占住，不能用在别处', '資金が他に使えなくなる']],
+    },
+    {
+      id: 'camera', answer: 'usage', xmax: 60,
+      name: ['相机', 'カメラ'],
+      q: ['使用频率达到多少才值得购买？', 'どれくらい使えば買う価値があるか？'],
+      vs: ['买 α7 IV 和 24-70mm 镜头，对比每次租同一套', 'α7 IVと24-70mmを買う場合と、同じセットを毎回借りる場合'],
+      u: { max: 24, hard: 365, step: 1, def: 6, digits: 0, unit: ['次/年', '回/年'], name: ['一年拍几次', '年間の撮影回数'], src: 'guess',
+        tip: ['只数「不买就得去租」的那几次。手机能应付的不算。', '「買わなければ借りる」回だけを数える。スマホで足りる分は含めない。'] },
+      T: 48,
+      params: {
+        P: P(649000, 2000000, 'found', ['机身 361,900（ソニーストア）加 FE 24-70mm F2.8 GM II 287,100（ケーズデンキ），2026-12。', 'ボディ361,900円（ソニーストア）＋FE 24-70mm F2.8 GM II 287,100円（ケーズデンキ）、2026-12。'], ['机身和镜头', 'ボディとレンズ']),
+        acc: { v: 30000, step: 1000, max: 500000, unit: ['日元', '円'], name: ['配件', 'アクセサリー'], src: 'guess',
+          tip: ['存储卡、备用电池、包。当作卖不掉，不算残值。', 'カード・予備電池・バッグ。売却額はゼロとみなす。'] },
+        rent: { v: 31600, step: 100, max: 200000, unit: ['日元/次', '円/回'], name: ['租一次', 'レンタル1回'], src: 'found',
+          tip: ['同一套，三泊四日起，平时价；现在活动价 28,440（Rentio，2026-12）。', '同じセット、3泊4日から、通常価格。現在のキャンペーン価格は28,440円（Rentio、2026-12）。'] },
+        keep: keep(82, keepTip.cam),
+        care: { v: 1000, step: 100, max: 50000, unit: ['日元/月', '円/月'], name: ['保养和保险', '手入れと保険'], src: 'guess',
+          tip: ['清洁、修理、保险平均到每月。', 'クリーニング・修理・保険の月平均。'] },
+        pick: { v: 1, step: 0.5, max: 10, unit: ['小时/次', '時間/回'], name: ['租借来回的时间', '貸し借りの手間'], src: 'guess',
+          tip: ['下单、收货、打包寄回。买了就省掉。', '注文・受け取り・返送。買えば不要になる。'] },
+      },
+      flow(p) { return { cash: (p.u * p.rent) / 12 - p.care, time: (p.u * p.pick * p.w) / 12, spend: p.care }; },
+      out: [['想拍就能拍', '撮りたい時に撮れる'], ['商业拍摄的收入：租来拍也能赚，两边抵消', '撮影の収入：借りても得られるので相殺される']],
+    },
+    {
+      id: 'cloud', answer: 'usage', xmax: 60,
+      name: ['云服务器', 'クラウド'],
+      q: ['什么情况下自建设备更划算？', 'どんな場合に自前のほうが得か？'],
+      vs: ['自己买一台 16GB 主机，对比按小时租同样大小的云服务器', '16GBのマシンを買う場合と、同じ容量を時間課金で借りる場合'],
+      u: { max: 730, hard: 730, step: 10, def: 100, digits: 0, unit: ['小时/月', '時間/月'], name: ['每月开机多久', '毎月の稼働時間'], src: 'guess',
+        tip: ['一个月最多 730 小时。常驻的服务就是拉满。', '1か月は最大730時間。常駐サービスなら最大値。'] },
+      T: 36,
+      params: {
+        hour: { v: 22, step: 0.5, max: 500, unit: ['日元/小时', '円/時間'], name: ['云：每小时', 'クラウド：1時間'], src: 'found',
+          tip: ['ConoHa VPS 16GB（官方资料，日期不明；只看到搜索摘要）。', 'ConoHa VPS 16GB（公式資料、日付不明。検索結果の要約のみ確認）。'] },
+        cap: { v: 15743, step: 100, max: 200000, unit: ['日元/月', '円/月'], name: ['云：每月封顶', 'クラウド：月額上限'], src: 'found',
+          tip: ['同一份资料里的月费。用得再多也只收这么多。', '同じ資料の月額。どれだけ使ってもこれが上限。'] },
+        P: P(65000, 300000, 'found', ['和「二手 Linux 主机」同一台。', '「中古Linuxマシン」と同じ機種。'], ['自建：购入价', '自前：購入価格']),
+        keep: keep(80, keepTip.pc),
+        watt: watt(15, ['只在开机的小时里耗电。', '稼働中の時間だけ電力を使う。']),
+        upkeep: upkeep(1),
+      },
+      flow(p) { const e = (p.watt * p.u * p.kwh) / 1000; return { cash: Math.min(p.u * p.hour, p.cap) - e, time: -p.upkeep * p.w, spend: e }; },
+      out: [['云可以随时加大或关掉', 'クラウドはいつでも拡張・停止できる'], ['云的硬件坏了不用自己修', 'クラウドなら故障対応が不要']],
+    },
+    {
+      id: 'subscription', answer: 'usage', xmax: 24,
+      name: ['软件与 AI 订阅', 'ソフトとAIのサブスク'],
+      q: ['每月省下多少时间才值得订？', '毎月何時間浮けば元が取れるか？'],
+      vs: ['订一个 AI 服务，对比不订', 'AIサービスを契約する場合と、しない場合'],
+      u: { max: 20, hard: 400, step: 0.5, def: 5, digits: 1, unit: ['小时/月', '時間/月'], name: ['每月省下的时间', '毎月浮く時間'], src: 'guess',
+        tip: ['减去检查和返工的时间之后，净省下来的。', '確認ややり直しの時間を引いた正味の短縮分。'] },
+      T: 12,
+      params: {
+        fee: { v: 3480, step: 100, max: 100000, unit: ['日元/月', '円/月'], name: ['订阅费', '月額料金'], src: 'found',
+          tip: ['每月 20 美元的一档（Claude Pro、ChatGPT Plus），按 1 美元 158 日元加一成消费税折算。', '月20ドルのプラン（Claude Pro、ChatGPT Plus）を1ドル158円＋消費税10%で換算。'] },
+        extra,
+      },
+      flow(p) { return { cash: p.extra - p.fee, time: p.u * p.w, spend: p.fee }; },
+      out: [['学到新东西', '新しいことが学べる'], ['做出以前做不出的东西', '今まで作れなかったものが作れる']],
+    },
+  ];
+
+  // 界面和测试都从这里取默认值。
+  function defaults(c) {
+    const p = { u: c.u.def, T: c.T };
+    for (const k in shared) p[k] = shared[k].v;
+    for (const k in c.params) p[k] = c.params[k].v;
+    return p;
+  }
+
+  const api = { cases, shared, defaults };
+  if (typeof module !== 'undefined') module.exports = api; else root.Cases = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+{
+  const M = self.Model, { cases, shared, defaults } = self.Cases;
+  const $ = (id) => document.getElementById(id);
+  const TXT = {
+    cash: ['只算现金', '現金だけ'], time: ['加上时间', '時間も含む'],
+    assume: ['假设', '前提'], out: ['没算进去的', '計算に入れていないもの'], reset: ['恢复原值', '元に戻す'],
+    found: ['查到', '調査'], guess: ['估算', '見積'], mine: ['你改的', '変更'],
+    never: ['收不回来', '回収できない'], always: ['一直划算', '常に得'], over: ['20 年以上', '20年以上'],
+    month: ['个月', 'か月'], atleast: ['至少', '最低'], wan: ['万', '万'],
+    even: ['收回成本', '損益ゼロ'], sell: ['卖掉', '売却'], sellAt: ['这时卖掉能拿回', 'この時点の売却額'],
+    price: ['购入价', '購入価格'], horizon: ['打算用多久', '使う期間'], curve: ['净收益，拖它反推用量', '純益（ドラッグで使用量を逆算）'],
+    lang: ['日', '中'],
+    tco: ['总持有成本', '総保有コスト'], per: ['月均成本', '月あたりコスト'], pb: ['回本时间', '回収期間'], roi: ['投资回报率', '投資収益率'], npv: ['净现值', '正味現在価値'],
+    tcoTip: ['TCO：付出去的所有现金，减去最后转卖拿回的。', 'TCO：支払った現金の合計から、最後の売却額を引いたもの。'],
+    perTip: ['总持有成本 ÷ 使用月数。', '総保有コスト ÷ 使用月数。'],
+    pbTip: ['不靠转卖，累计净收益回到零要多久。', '売却に頼らず、累計純益がゼロに戻るまでの期間。'],
+    roiTip: ['ROI：用满后的净收益（含转卖）÷ 付出去的现金。', 'ROI：期間終了時の純益（売却込み）÷ 支払った現金。'],
+    npvTip: ['NPV：把以后的钱按折现率换成今天的钱再加总。大于零才比把钱放在别处好。', 'NPV：将来のお金を割引率で現在価値に直した合計。ゼロを超えれば、他に回すより得。'],
+  };
+  const ICON = {
+    linux: '<rect x="3" y="8" width="20" height="10" rx="1.5"/><path d="M6 11h7M6 14h7"/><circle cx="19" cy="13" r="1.4"/>',
+    mac: '<rect x="3" y="7" width="20" height="13" rx="3"/><path d="M7 16.5h.01M10 16.5h.01M14 16.5h5"/>',
+    camera: '<path d="M3 9h5l2-3h6l2 3h5v12H3z"/><circle cx="13" cy="14.5" r="4"/>',
+    cloud: '<path d="M8 20a5 5 0 0 1-.6-9.9A6 6 0 0 1 19 11.5 4.3 4.3 0 0 1 18.500 20z"/>',
+    subscription: '<path d="M21 9a9 9 0 0 0-16-1M5 4v4h4M5 17a9 9 0 0 0 16 1M21 22v-4h-4"/>',
+  };
+
+  let L = 0;
+  try { L = +localStorage.getItem('cw-lang') || 0; } catch {}
+  const t = (k) => TXT[k][L];
+  let vals = {}, cur = cases[0], drag = null, view = null, hoverT = null;
+  const init = () => { vals = {}; for (const c of cases) vals[c.id] = defaults(c); };
+  init();
+  const P = (c = cur) => vals[c.id];
+  const spec = (k, c = cur) => (k === 'u' ? c.u : c.params[k] || shared[k]);
+  const orig = (k, c = cur) => (k === 'u' ? c.u.def : spec(k, c).v);
+
+  // ── 数字 ──
+  const num = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d });
+  const wan = (v, sign) => {
+    const a = Math.abs(v) / 1e4, s = v < -49 ? '−' : sign && v > 49 ? '+' : '';
+    return s + num(a, a >= 100 ? 0 : 1) + ' ' + t('wan');
+  };
+  const up = (v, d) => { const k = 10 ** d; return Math.ceil(v * k - 1e-9) / k; }; // 门槛往上取整，说「至少」才不会错
+  const months = (m) => (m === Infinity ? null : m > 240 ? undefined : Math.max(0, up(m, 0)));
+  const uText = (u, c = cur, d = c.u.digits) => `${num(u, d)} ${c.u.unit[L]}`;
+  function answer(c, r) { // → [前缀, 数, 单位]
+    if (c.answer === 'payback') {
+      const m = months(r.payback);
+      return m === null ? ['', t('never'), ''] : m === undefined ? ['', t('over'), ''] : ['', num(m), t('month')];
+    }
+    if (r.breakeven === Infinity) return ['', t('never'), ''];
+    if (r.breakeven <= 0) return ['', t('always'), ''];
+    return [t('atleast'), num(up(r.breakeven, c.u.digits), c.u.digits), c.u.unit[L]];
+  }
+
+  // ── 固定的部分：换例子或换语言时重画 ──
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function build() {
+    document.documentElement.lang = L ? 'ja' : 'zh-CN';
+    const tabs = $('tabs'); tabs.replaceChildren();
+    for (const c of cases) {
+      const b = el('button'); b.id = 'tab-' + c.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', c === cur);
+      b.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true">${ICON[c.id]}</svg>`;
+      const s = el('span'); s.append(el('b', '', c.name[L]), el('small')); b.append(s);
+      b.onclick = () => go(c); tabs.append(b);
+    }
+    const lb = el('button', '', t('lang')); lb.id = 'lang'; lb.lang = L ? 'zh-CN' : 'ja';
+    lb.setAttribute('aria-label', L ? '中文' : '日本語');
+    lb.onclick = () => { L = 1 - L; try { localStorage.setItem('cw-lang', L); } catch {} build(); render(); };
+    tabs.append(lb);
+
+    $('q').textContent = cur.q[L]; $('vs').textContent = cur.vs[L];
+    $('uname').textContent = cur.u.name[L]; $('umax').textContent = num(cur.u.max);
+    $('hAssume').textContent = t('assume'); $('reset').textContent = t('reset'); $('hOut').textContent = t('out');
+
+    const led = $('ledger'); led.replaceChildren();
+    for (const k of ['u', ...Object.keys(cur.params), 'w', ...(cur.params.watt ? ['kwh'] : []), 'rate']) {
+      const s = spec(k), r = el('div', 'row'), i = el('input');
+      const lab = el('label', '', s.name[L]); lab.htmlFor = i.id = 'in-' + k; i.inputMode = 'decimal'; i.autocomplete = 'off';
+      const src = el('span', 'src'); src.id = 'src-' + k;
+      r.append(lab, src, i, el('span', 'unit', s.unit[L])); led.append(r);
+      tipOn(lab, () => [s.name[L], s.tip[L]]); tipOn(src, () => [s.name[L], s.tip[L]]);
+      scrub(i, k);
+    }
+    $('out').replaceChildren(...cur.out.map((o) => el('li', '', o[L])));
+
+    const tb = $('table'); tb.replaceChildren();
+    const h = tb.createTHead().insertRow(); h.append(el('td'));
+    for (const k of ['cash', 'time']) h.append(el('th', k + ' key', t(k)));
+    const body = tb.createTBody();
+    for (const k of ['tco', 'per', 'pb', 'roi', 'npv']) {
+      const tr = body.insertRow(), th = el('th', '', t(k)); tr.id = 'r-' + k; th.scope = 'row'; tr.append(th);
+      tipOn(th, () => [t(k), t(k + 'Tip')]);
+      if (k === 'tco' || k === 'per') tr.insertCell().colSpan = 2; else { tr.insertCell(); tr.insertCell(); }
+    }
+    const a = $('answers'); a.replaceChildren();
+    for (const k of ['cash', 'time']) {
+      const d = el('div'); d.append(el('div', k + ' key', t(k)), el('div', 'big'), el('div', 'sub')); d.id = 'a-' + k; a.append(d);
+    }
+    for (const [id, k] of [['uknob', 0], ['pknob', 'price'], ['tknob', 'horizon'], ['eknob', 'curve']]) $(id).setAttribute('aria-label', k ? t(k) : cur.u.name[L]);
+  }
+
+  // ── 会变的部分 ──
+  function set(k, v, c = cur) {
+    const s = k === 'T' ? { max: cur.xmax } : spec(k, c);
+    v = Math.min(Math.max(k === 'T' ? 1 : 0, v), k === 'u' ? s.hard : s.max);
+    if (shared[k]) for (const id in vals) vals[id][k] = v; else vals[c.id][k] = v;
+  }
+  function render() {
+    const p = P(), e = M.evaluate(cur, p);
+    for (const c of cases) {
+      const x = answer(c, M.evaluate(c, P(c)).time);
+      $('tab-' + c.id).querySelector('small').textContent = x.filter(Boolean).join(' ');
+    }
+    for (const k of ['cash', 'time']) {
+      const [pre, n, unit] = answer(cur, e[k]), big = $('a-' + k).children[1], sub = $('a-' + k).children[2];
+      big.replaceChildren();
+      if (pre) big.append(el('span', '', pre + ' '));
+      big.append(n); if (unit) big.append(el('span', '', ' ' + unit));
+      sub.replaceChildren(L ? `${p.T}か月使うと ` : `用 ${p.T} 个月 `, el('b', '', wan(e[k].net, true) + (L ? '円' : '日元')));
+      // 用量尺
+      const be = e[k].breakeven, pos = Math.min(be / cur.u.max, 1) * 100, off = be > cur.u.max;
+      const mark = document.querySelector('.mark.' + k), lane = document.querySelector('.lane.' + k + ' i');
+      lane.style.left = pos + '%';
+      mark.hidden = be === 0 || off; mark.style.left = pos + '%';
+      const d = cur.u.max < 100 ? 1 : 0;
+      mark.firstChild.textContent = num(up(be === Infinity ? 0 : be, d), d);
+    }
+    const uk = $('uknob');
+    uk.textContent = uText(p.u, cur, 1); uk.style.left = Math.min(p.u / cur.u.max, 1) * 100 + '%';
+    aria(uk, 0, cur.u.max, p.u, uText(p.u, cur, 1));
+
+    for (const i of document.querySelectorAll('#ledger input')) {
+      const k = i.id.slice(3); if (document.activeElement !== i || drag) i.value = num(p[k], 2);
+      const kind = p[k] !== orig(k) ? 'mine' : spec(k).src, s = $('src-' + k);
+      s.textContent = t(kind); s.className = 'src ' + kind;
+    }
+    $('reset').hidden = !cases.some((c) => { const d = defaults(c), q = P(c); return Object.keys(d).some((k) => d[k] !== q[k]); });
+
+    const cell = (r, i, v) => { $('r-' + r).cells[i].textContent = v; };
+    const yen = L ? '円' : '日元';
+    cell('tco', 1, wan(e.tco) + yen); cell('per', 1, num(Math.round(e.perMonth / 10) * 10) + ' ' + yen);
+    ['cash', 'time'].forEach((k, i) => {
+      const m = months(e[k].payback);
+      cell('pb', i + 1, M.price(p) === 0 ? '—' : m === null ? t('never') : m === undefined ? t('over') : `${num(m)} ${t('month')}`);
+      cell('roi', i + 1, (e[k].roi < -0.0005 ? '−' : '') + num(Math.abs(e[k].roi * 100)) + '%');
+      cell('npv', i + 1, wan(e[k].npv, true));
+    });
+    draw();
+  }
+  const aria = (b, lo, hi, v, txt) => { b.setAttribute('aria-valuemin', lo); b.setAttribute('aria-valuemax', hi); b.setAttribute('aria-valuenow', Math.round(v * 100) / 100); b.setAttribute('aria-valuetext', txt); };
+
+  // ── 时间线 ──
+  const BOX = { l: 104, r: 104, t: 16, b: 40 };
+  function domain() {
+    const p = P(), ys = [0, -M.price(p)];
+    for (const k of ['cash', 'time']) ys.push(M.cum(cur, p, k, p.T), M.net(cur, p, k), M.cum(cur, p, k, Math.min(cur.xmax, p.T * 1.15)));
+    const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo || 1) * 0.08;
+    return [lo - pad, Math.max(hi + pad, (hi - lo) * 0.12)];
+  }
+  let anim = 0;
+  function draw() {
+    // 拖价格和曲线时纵轴不动，不然手里的东西会跑；松手再缩放到合适
+    const want = domain();
+    if (!view) view = want;
+    if (drag && drag.freeze) view = [Math.min(view[0], want[0]), Math.max(view[1], want[1])];
+    else if (Math.abs(view[0] - want[0]) + Math.abs(view[1] - want[1]) > (want[1] - want[0]) * 0.002) {
+      const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.28;
+      view = view.map((v, i) => v + (want[i] - v) * k);
+      cancelAnimationFrame(anim); anim = requestAnimationFrame(draw);
+    } else view = want;
+    paint();
+  }
+  const geo = () => {
+    const W = $('chart').clientWidth, H = $('chart').clientHeight, small = W < 560;
+    const l = small ? 84 : BOX.l, r = small ? 74 : BOX.r, x1 = W - r, y1 = H - BOX.b;
+    return {
+      W, H, l, x1, y1, small,
+      x: (m) => l + (m / cur.xmax) * (x1 - l), y: (v) => y1 - ((v - view[0]) / (view[1] - view[0])) * (y1 - BOX.t),
+      mx: (px) => ((px - l) / (x1 - l)) * cur.xmax, vy: (py) => view[0] + ((y1 - py) / (y1 - BOX.t)) * (view[1] - view[0]),
+    };
+  };
+  function ticks(lo, hi) {
+    const raw = (hi - lo) / 5, mag = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag, out = [];
+    for (let v = Math.ceil(lo / s) * s; v <= hi; v += s) out.push(Math.abs(v) < s / 1e6 ? 0 : v);
+    return out;
+  }
+  function paint() {
+    const p = P(), g = geo(), { x, y } = g, price = M.price(p), res = M.resale(p, p.T), COL = { cash: 'var(--cash)', time: 'var(--time)' };
+    let s = '';
+    const line = (x1, y1, x2, y2, c, w = 1, more = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${more}/>`;
+    const text = (px, py, str, cls = '', a = 'start') => `<text x="${px}" y="${py}" class="${cls}" text-anchor="${a}">${str}</text>`;
+    const py = price > 0 ? y(-price) : -99;
+    for (const v of ticks(...view)) {
+      s += line(g.l, y(v), g.x1, y(v), v ? 'var(--line)' : 'var(--ink)', v ? 1 : 1.25);
+      if (v && Math.abs(y(v) - py) > 24) s += text(g.l - 10, y(v) + 4.5, wan(v, true), '', 'end');
+    }
+    if (Math.abs(y(0) - py) > 24) s += text(g.l - 10, y(0) + 4.5, t('even'), 'strong', 'end');
+    const step = cur.xmax > 24 ? 12 : 6;
+    for (let m = 0; m <= cur.xmax; m += step) {
+      s += line(x(m), g.y1, x(m), g.y1 + 5, 'var(--key-edge)');
+      if (Math.abs(x(m) - x(p.T)) > 62) s += text(x(m), g.y1 + 25, m, '', 'middle');
+    }
+    s += line(x(p.T), BOX.t, x(p.T), g.y1, 'var(--key-edge)', 1.5);
+    // 两条线。T 之后变淡
+    const ends = [];
+    for (const k of ['cash', 'time']) {
+      const e = M.cum(cur, p, k, p.T), n = e + res;
+      s += `<clipPath id="c"><rect x="${g.l}" y="0" width="${g.x1 - g.l}" height="${g.y1}"/></clipPath>`;
+      s += line(x(p.T), y(e), x(cur.xmax), y(M.cum(cur, p, k, cur.xmax)), COL[k], 2, 'opacity=".25" clip-path="url(#c)"');
+      s += line(x(0), y(-price), x(p.T), y(e), COL[k], 2.5, 'stroke-linecap="round"');
+      if (res > 0) s += line(x(p.T), y(e), x(p.T), y(n), COL[k], 2.5, 'opacity=".45"') + `<circle cx="${x(p.T)}" cy="${y(n)}" r="5" fill="var(--bg)" stroke="${COL[k]}" stroke-width="2.5"/>`;
+      if (k === 'cash') s += `<circle cx="${x(p.T)}" cy="${y(e)}" r="5" fill="${COL[k]}" stroke="var(--bg)" stroke-width="2"/>`;
+      ends.push({ k, at: y(n), v: n, from: y(e) });
+    }
+    const top = ends[0].at < ends[1].at ? ends[0] : ends[1];
+    if (res > 0 && top.from - top.at > 26) s += text(x(p.T) - 12, top.at + 5, `${t('sell')} ${wan(res, true)}`, 'halo', 'end');
+    // 回本点
+    const pbs = ['cash', 'time'].map((k) => ({ k, m: M.payback(cur, p, k) })).filter((o) => price > 0 && o.m <= cur.xmax);
+    for (const o of pbs) {
+      const near = Math.abs(x(o.m) - x(p.T)) < 60, after = o.m > p.T;
+      s += `<circle cx="${x(o.m)}" cy="${y(0)}" r="5.5" fill="${COL[o.k]}" stroke="var(--bg)" stroke-width="2"/>`;
+      s += text(x(o.m) + (near ? (after ? 4 : -8) : 0), y(0) + (o.k === 'cash' ? -13 : 23), `${num(up(o.m, 0))} ${t('month')}`, 'strong halo', near ? (after ? 'start' : 'end') : 'middle');
+    }
+    // 右端标签，挤在一起就上下让开
+    ends.sort((a, b) => a.at - b.at);
+    const gap = g.small ? 20 : 38;
+    if (ends[1].at - ends[0].at < gap) { const m = (ends[0].at + ends[1].at) / 2; ends[0].at = m - gap / 2; ends[1].at = m + gap / 2; }
+    for (const e of ends) {
+      const right = x(p.T) + 14 + 92 < g.W, a = right ? 'start' : 'end', px = x(p.T) + (right ? 14 : -14);
+      s += text(px, e.at + 5, wan(e.v, true), 'strong halo', a);
+      if (!g.small) s += text(px, e.at + 21, t(e.k), 'halo', a);
+    }
+    if (hoverT != null && !drag) s += line(x(hoverT), BOX.t, x(hoverT), g.y1, 'var(--ink)', 1);
+    $('svg').innerHTML = s;
+
+    const pk = $('pknob'), tk = $('tknob'), ek = $('eknob'), pv = cur.params.P ? p.P : 0;
+    pk.hidden = !cur.params.P; pk.textContent = wan(-price, true); pk.style.left = g.l - 48 + 'px'; pk.style.top = y(-price) + 'px';
+    tk.textContent = `${p.T} ${t('month')}`; tk.style.left = x(p.T) + 'px'; tk.style.top = g.y1 + 20 + 'px';
+    ek.style.left = x(p.T) + 'px'; ek.style.top = y(M.cum(cur, p, 'time', p.T)) + 'px';
+    if (cur.params.P) aria(pk, 0, cur.params.P.max, pv, `${num(pv)}`);
+    aria(tk, 1, cur.xmax, p.T, tk.textContent); aria(ek, 0, cur.u.max, p.u, uText(p.u, cur, 1));
+  }
+
+  // ── 动手 ──
+  const snap = (v, s) => Math.round((Math.round(v / s) * s) * 100) / 100;
+  // 反推：要让曲线在 T 时到达 v，用量得是多少
+  function solveU(v) {
+    const p = P(), at = (u) => M.cum(cur, { ...p, u }, 'time', p.T);
+    let lo = 0, hi = cur.u.max;
+    if (at(hi) <= v) return hi;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (at(m) < v) lo = m; else hi = m; }
+    return hi;
+  }
+  function grab(btn, freeze, move, key) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); btn.focus({ preventScroll: true }); btn.setPointerCapture(e.pointerId); btn.classList.add('on'); hideTip();
+      const b = btn.getBoundingClientRect();
+      drag = { freeze, dx: e.clientX - (b.left + b.width / 2), dy: e.clientY - (b.top + b.height / 2) };
+    });
+    btn.addEventListener('pointermove', (e) => { if (drag && btn.hasPointerCapture(e.pointerId)) { move(e.clientX - drag.dx, e.clientY - drag.dy); render(); } });
+    const end = () => { btn.classList.remove('on'); if (drag) { drag = null; render(); } };
+    btn.addEventListener('pointerup', end); btn.addEventListener('pointercancel', end); btn.addEventListener('lostpointercapture', end);
+    btn.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+      if (d) { e.preventDefault(); key(d); render(); }
+    });
+  }
+  const nudgeU = (d) => set('u', snap(P().u + d * cur.u.step, cur.u.step));
+  grab($('uknob'), false, (cx) => { const r = $('track').getBoundingClientRect(); set('u', Math.min(cur.u.max, snap(((cx - r.left) / r.width) * cur.u.max, cur.u.step))); }, nudgeU);
+  const inChart = (cx, cy) => { const r = $('chart').getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
+  grab($('pknob'), true, (cx, cy) => set('P', snap(-geo().vy(inChart(cx, cy)[1]) - (P().acc || 0), 1000)), (d) => set('P', P().P + d * 1000));
+  grab($('tknob'), false, (cx, cy) => set('T', Math.round(geo().mx(inChart(cx, cy)[0]))), (d) => set('T', P().T + d));
+  grab($('eknob'), true, (cx, cy) => set('u', snap(solveU(geo().vy(inChart(cx, cy)[1])), cur.u.step)), nudgeU);
+  $('track').addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    const r = $('track').getBoundingClientRect(); set('u', snap(((e.clientX - r.left) / r.width) * cur.u.max, cur.u.step)); render();
+  });
+
+  // 右栏的数：左右拖着调，点一下直接输入
+  function scrub(i, k) {
+    let from = null;
+    i.addEventListener('pointerdown', (e) => { if (document.activeElement === i) return; from = { x: e.clientX, v: P()[k], moved: false }; if (e.pointerType === 'mouse') e.preventDefault(); i.setPointerCapture(e.pointerId); });
+    i.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      const d = e.clientX - from.x;
+      if (!from.moved && Math.abs(d) < 4) return;
+      from.moved = true; drag = drag || { freeze: false }; set(k, snap(from.v + Math.round(d / 5) * spec(k).step, spec(k).step)); render();
+    });
+    const end = (e) => { if (!from) return; const m = from.moved; from = null; drag = null; if (!m && e.type === 'pointerup') { i.focus(); i.select(); } render(); };
+    i.addEventListener('pointerup', end); i.addEventListener('pointercancel', end);
+    i.addEventListener('input', () => { const v = parseFloat(i.value.replace(/[,，\s]/g, '')); if (v >= 0) { set(k, v); render(); } });
+    i.addEventListener('blur', render);
+    i.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') i.blur();
+      const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (d) { e.preventDefault(); set(k, snap(P()[k] + d * spec(k).step, spec(k).step)); i.value = num(P()[k], 2); render(); }
+    });
+  }
+  $('reset').onclick = () => { init(); render(); };
+
+  // ── 悬停 ──
+  const tip = $('tip'), hideTip = () => { tip.hidden = true; };
+  function showTip(x, top, bottom) {
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px';
+    tip.style.top = (top - h - 12 > 8 ? top - h - 12 : bottom + 12) + 'px';
+  }
+  function tipOn(e, f) {
+    const show = () => { if (drag) return; const [a, b] = f(), r = e.getBoundingClientRect(); tip.replaceChildren(el('b', '', a), el('div', '', b)); showTip(r.left + r.width / 2, r.top, r.bottom); };
+    e.tabIndex = 0;
+    e.addEventListener('pointerenter', show); e.addEventListener('focus', show); e.addEventListener('pointerleave', hideTip); e.addEventListener('blur', hideTip);
+  }
+  tipOn($('uname'), () => [cur.u.name[L], cur.u.tip[L]]);
+  for (const id of ['pknob', 'eknob', 'tknob']) $(id).addEventListener('pointerenter', () => {
+    if (drag) return; hoverT = null; paint(); const r = $(id).getBoundingClientRect();
+    tip.replaceChildren(el('b', '', $(id).getAttribute('aria-label'))); showTip(r.left + r.width / 2, r.top, r.bottom);
+  });
+  for (const id of ['pknob', 'eknob', 'tknob']) $(id).addEventListener('pointerleave', hideTip);
+  const readout = (e) => {
+    if (drag) return;
+    const g = geo(), [cx] = inChart(e.clientX, 0), m = Math.round(g.mx(cx));
+    if (m < 0 || m > cur.xmax) { hoverT = null; hideTip(); return paint(); }
+    hoverT = m; paint();
+    const p = P(), out = [el('b', '', `${m} ${t('month')}`)];
+    for (const k of ['cash', 'time']) { const d = el('div', k + ' key', t(k) + ' '); d.append(el('strong', '', wan(M.cum(cur, p, k, m), true))); out.push(d); }
+    if (p.P) { const d = el('div', '', t('sellAt') + ' '); d.append(el('strong', '', wan(M.resale(p, m)))); out.push(d); }
+    tip.replaceChildren(...out);
+    const r = $('chart').getBoundingClientRect(); showTip(r.left + g.x(m) + (m > cur.xmax / 2 ? -120 : 120), e.clientY, e.clientY);
+  };
+  $('svg').addEventListener('pointermove', readout); $('svg').addEventListener('pointerdown', readout);
+  $('svg').addEventListener('pointerleave', () => { hoverT = null; hideTip(); paint(); });
+
+  // ── 切换 ──
+  function go(c, keepHash) { cur = c; view = null; hoverT = null; hideTip(); if (!keepHash) try { history.replaceState(null, '', '#' + c.id); } catch {} build(); render(); }
+  addEventListener('hashchange', () => { const c = cases.find((x) => '#' + x.id === location.hash); if (c && c !== cur) go(c, true); });
+  addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && !e.altKey && cases[e.key - 1]) go(cases[e.key - 1]); });
+  const start = (d) => {
+    if (d && d.vals) for (const id in vals) Object.assign(vals[id], d.vals[id]);
+    cur = cases.find((x) => '#' + x.id === location.hash) || cases.find((x) => d && x.id === d.cur) || cases[0];
+    build(); render();
+  };
+  start();
+  const hot = self.claude && self.claude.hot;
+  if (hot) { hot.snapshot && hot.snapshot(() => ({ vals, cur: cur.id })); if (hot.ready) hot.ready(start); else if (hot.data) start(hot.data); }
+  const ro = new ResizeObserver(() => paint()); ro.observe($('chart'));
+}
+</script>
+</body>
+</html>
