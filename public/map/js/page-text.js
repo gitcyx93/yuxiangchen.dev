@@ -19,6 +19,7 @@ export const PAGE = {
   "hintClick": {"zh": "点击地点查看", "en": "Click a spot to view", "ja": "場所をクリックして表示"},
   "hintClose": {"zh": "关闭操作提示", "en": "Dismiss controls hint", "ja": "操作ヒントを閉じる"},
   "artLab": {"zh": "美术实验室", "en": "Art Lab", "ja": "アートラボ"},
+  "town": {"zh": "小镇", "en": "Town", "ja": "町"},
   "trip": {"zh": "查看行程", "en": "View itinerary", "ja": "行程を見る"}
 };
 // A touch screen has no wheel: where the main pointer is a finger (the same question css/map.css asks for the
