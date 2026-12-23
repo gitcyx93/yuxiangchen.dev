@@ -247,7 +247,7 @@ function stage() {
     lamp.ariaValueNow = String(Math.round(lx * 100));
     // measured from where the model stands on screen
     const c = el.clientWidth > 760 ? 0.65 : 0.5;
-    sun.position.set((lx - c) * 1.7, 0.62 - ly * 0.46, 0.3);
+    sun.position.set((lx - c) * 1.7, 0.62 - ly * 0.46, 0.4);
     R.shadowMap.needsUpdate = dirty = true;
   };
   let grab: [number, number, number, number] | null = null;

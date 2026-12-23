@@ -161,7 +161,8 @@ const calc = {
   body { margin: 0; background: var(--bg); color: var(--ink); font: var(--body) / 1.6 var(--sans); overflow-x: clip; }
   h1, h2, h3, p, ul { margin: 0; padding: 0; }
   h2 { font-size: var(--h2); line-height: 1.25; font-weight: 600; text-wrap: balance; }
-  :lang(ja) h1, :lang(ja) h2 { word-break: auto-phrase; }
+  p, li, td, .doors span { text-wrap: pretty; }
+  :lang(ja) body { word-break: auto-phrase; }
   .nb { display: inline-block; }
   button { font: inherit; color: inherit; }
   img, video { display: block; width: 100%; }
