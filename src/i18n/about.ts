@@ -45,6 +45,7 @@ const PHOTO_EDITING = '/photo-editing/';
 // 计算器：同一页，中文和日文；短链在 public/_redirects
 const BREAKEVEN = '/breakeven/';
 const DECIDE = '/decide/';
+const SCAN = '/scan/';
 const FILMS = {
   spring: '/niigata/takada-yozakura.html',
   summer: '/niigata/nagaoka-hanabi.html',
@@ -70,6 +71,7 @@ export const ABOUT: Record<Lang, About> = {
       // TODO（主人补）：应用名和一句话。没补之前这一行只显示名字
       { name: 'iOS / Mac 应用', desc: '' },
       { name: '划算计算器', desc: '买哪个划算，每月赚多少才不亏。数字都能改，图可以拖。', links: [{ label: '盈亏平衡', href: BREAKEVEN, hrefLang: 'zh-CN' }, { label: '方案比较', href: DECIDE, hrefLang: 'zh-CN' }] },
+      { name: '3D 商品摄影', desc: '商品扫描一次，场景随便换。', links: [{ label: '打开', href: SCAN, hrefLang: 'zh-CN' }] },
       {
         name: '新潟四季小动画',
         desc: '每季一段竖屏短片，用网页代码画的。',
@@ -102,6 +104,7 @@ export const ABOUT: Record<Lang, About> = {
     work: [
       { name: 'iOS / Mac apps', desc: '' },
       { name: 'Is it worth it?', desc: 'Which option pays off, and how much you need to earn each month to break even. Every number can be changed.', links: [{ label: 'Break-even (Japanese)', href: `/ja${BREAKEVEN}`, hrefLang: 'ja' }, { label: 'Compare options (Japanese)', href: `/ja${DECIDE}`, hrefLang: 'ja' }] },
+      { name: '3D product photography', desc: 'Scan a product once, then place it in any scene.', links: [{ label: 'Open (Japanese)', href: `/ja${SCAN}`, hrefLang: 'ja' }] },
       {
         name: 'Niigata in four seasons',
         desc: 'One short vertical film per season, drawn in web code.',
@@ -135,6 +138,7 @@ export const ABOUT: Record<Lang, About> = {
     work: [
       { name: 'iOS / Mac アプリ', desc: '' },
       { name: 'お得度シミュレーター', desc: 'どれを買うと得か、毎月いくら稼げば黒字か。数字は変えられます。', links: [{ label: '損益分岐', href: `/ja${BREAKEVEN}`, hrefLang: 'ja' }, { label: 'プラン比較', href: `/ja${DECIDE}`, hrefLang: 'ja' }] },
+      { name: '3D 商品撮影', desc: '商品のスキャンは一度、場面は何度でも。', links: [{ label: '開く', href: `/ja${SCAN}`, hrefLang: 'ja' }] },
       {
         name: '新潟 四季のミニアニメ',
         desc: '季節ごとに一本、縦型のショート。ウェブのコードで描いています。',
