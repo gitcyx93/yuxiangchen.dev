@@ -161,7 +161,6 @@ export const flightEase = t => t < .5 ? 4 * t ** 3 : 1 - Math.pow(-2 * t + 2, 3)
 
 // ---------- the time of day (daytime.js), in seconds ----------
 export const DAY_MOTION = Object.freeze({
-  opening: 4.5,            // opened at night: dusk falls first
   clockTurn: 8,            // the clock reaches the next time of day
   // a time of day picked on the control: `least` seconds, longer the more there is to see change, `most` for a whole
   // night-to-day (wholeChange: that much change, in daytime.js's own measure)

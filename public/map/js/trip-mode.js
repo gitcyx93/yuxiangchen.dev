@@ -220,7 +220,7 @@ function addMark(stop) {
   if (el.addEventListener) el.addEventListener('click', () => showIntro(stop.id, true));
   return { el, label, no, em: i, stop, base: groundAt(stop.lonlat, .1), pos: groundAt(stop.lonlat, .1), pic: false };
 }
-// the picture is taken once, ahead of time (while the cover or the opening flight is up), one a frame
+// the picture is taken once, ahead of time (while the cover is up), one a frame
 function modelOf(stop) {
   const [kind, id] = (stop.place || '').split(':');
   return tripModelOf(stop.id) || (kind === 'aizu' ? localModelOf(id) : kind === 'spot' ? SPOTS.find(s => s.id === id)?.model : null) || null;
@@ -1048,7 +1048,7 @@ export function initTripMode(t) {
   // a link to one day opens on that day; otherwise a cover with the trip's name and a start button
   const linked = dayFromHash(location.hash), start = linked !== null && linked < trip.days.length ? linked : -1;
   if (start < 0) cover(back);
-  // once the opening flight has landed: the linked day, or (after the cover) the whole trip
+  // once no camera show is playing: the linked day, or (after the cover) the whole trip
   const opening = setInterval(() => {
     if (document.body.classList.contains('camera-show')) return;
     clearInterval(opening); if (start >= 0) showDay(start); // (after the cover, its Start button has already gone to the first place)

@@ -15,7 +15,7 @@
 // dusk and night. On opening, the viewer's own clock picks one (morning 5–8, day 8–16, dusk 16–20, night 20–5) and the
 // sun then creeps along that time's stretch of sky with the real clock; when the clock reaches the next time, the map
 // eases into it. The stretches are set by the sun's height, so a winter dusk and a summer dusk look alike. Night is
-// short on purpose. Opening at night, the map starts at dusk and darkens into night with the opening flight.
+// short on purpose.
 // The sun-and-moon dial at the top right (when.js) lets people carry the sun to another time; it then stays there.
 // For checking: ?time=morning|day|dusk|night, or an hour (?time=17.2) that then stands still; ?moon=14.8 fixes the
 // moon's age in days (0 new, 7.4 first quarter, 14.8 full, 22.1 last quarter).
@@ -468,11 +468,7 @@ function initializeClock(decl) {
   opened = true;
   if (CLOCK.fixed !== null) {
     DAY.hour = CLOCK.fixed; CLOCK.period = DAY.period = periodAtHour(DAY.hour, decl);
-  } else if (CLOCK.chase === null) {
-    if (CLOCK.period === 'night' && !CLOCK.chosen && !reducedMotion()) {
-      DAY.hour = stretch('dusk', decl)[1] - .3; glide = { from: DAY.hour, t: 0, dur: DAY_MOTION.opening };
-    } else DAY.hour = target(decl);
-  }
+  } else if (CLOCK.chase === null) DAY.hour = target(decl);
 }
 // A change of time runs at an even pace of what is seen, not of the hours (user 11-11: changes felt slow and not
 // smooth — measured, four fifths of a change from dusk to night happened in half a second of its five, the rest stood

@@ -1,19 +1,15 @@
 // Initialization failures must not leave an unexplained empty map.
 // This reports a browser capability failure; it does not claim to enable a GPU.
 import { S, L, on, emit, syncHash } from './state.js';
-import { endLoading, showPoster, startTips, plainOpening, initOpening } from './loading.js';
+import { endLoading, initMenu } from './loading.js';
 import { hasReleasedGeometry } from './release.js';
 import { webGLRecoveryURL } from './share-state.js';
 import { startTripOpening, closeTripOpening } from './trip-opening.js';
-import { LITE } from './quality.js';
 import { PAGE } from './page-text.js';
 
 // Available before the content files or WebGL have loaded, including when either fails.
 const TEXT = {
- title: { zh: '新潟冒险地图', en: 'Niigata Adventure Map', ja: '新潟ぼうけんマップ' },
- language: { zh: '语言', en: 'Language', ja: '言語' },
  loading: { zh: '正在初始化三维地图…', en: 'Preparing the 3D map…', ja: '立体地図を準備しています…' },
- liteStart: { zh: '⚡ 使用轻量模式', en: '⚡ Open lite mode', ja: '⚡ 軽量モードで開く' },
  webglTitle: { zh: '当前浏览器未能显示三维地图', en: 'This browser could not display the 3D map', ja: 'このブラウザーでは立体地図を表示できませんでした' },
  startupTitle: { zh: '地图暂时未能载入', en: 'The map could not be loaded', ja: '地図を読み込めませんでした' },
  contextLost: { zh: '图形连接已中断，正在等待浏览器恢复。', en: 'The graphics connection was interrupted. Waiting for the browser to restore it.', ja: 'グラフィックスの接続が中断されました。ブラウザーの復旧を待っています。' },
@@ -30,6 +26,8 @@ if (!document.body.classList.contains('app-shell') && location.hash.length < 2) 
  const wanted = [stored, ...(navigator.languages || [navigator.language])].map(v => String(v || '').toLowerCase().split(/[-_]/)[0]);
  S.lang = wanted.find(v => ['zh', 'en', 'ja'].includes(v)) || 'zh';
 }
+// The start menu's and the settings panel's.
+const languageButtons = document.querySelectorAll('button[data-l]');
 let activeFailure = null;
 function showFailure(error,contextLost=false){
  closeTripOpening();
@@ -45,24 +43,13 @@ function showFailure(error,contextLost=false){
  const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent=L(TEXT.details);pre.textContent=String(error?.message||error);details.append(summary,pre);panel.append(title,text,retry,details);document.body.append(panel);
 }
 function renderBootLanguage() {
- document.title=L(TEXT.title); document.documentElement.lang={zh:'zh-CN',en:'en',ja:'ja'}[S.lang];
+ document.title=L(PAGE.title); document.documentElement.lang={zh:'zh-CN',en:'en',ja:'ja'}[S.lang];
  const loading=document.getElementById('map-loading');
  if(loading) loading.textContent=L(TEXT.loading);
- // The page shell's own words (niigata-play.html is written in Chinese).
- const say=(selector,key,attr)=>document.querySelectorAll(selector).forEach(el=>attr?el.setAttribute(attr,L(PAGE[key])):el.textContent=L(PAGE[key]));
- say('.ld-title','titleA'); const titleB=document.createElement('span'); titleB.textContent=L(PAGE.titleB);
- document.querySelector('.ld-title')?.append(titleB);
- say('#map-opening','openingLabel','aria-label'); say('#stage','stage','aria-label');
- say('.ld-note','tipsLabel','aria-label'); say('.ld-note-label','tipsHead');
- const hint=document.querySelectorAll('#map-arrival-hint span');
- ['hintDrag','hintZoom','hintClick'].forEach((key,i)=>{ if(hint[i]) hint[i].textContent=L(PAGE[key]); });
- say('#map-arrival-hint button','hintClose','aria-label');
- say('a.lab-entry','artLab'); say('.srow a.trip-entry','trip');
- const liteLink=document.getElementById('opening-lite');
- if(liteLink) liteLink.textContent=L(TEXT.liteStart);
- const langs=document.getElementById('langs');
- langs.setAttribute('aria-label',L(TEXT.language));
- langs.querySelectorAll('button').forEach(button=>{
+ // The page shell's own words (niigata-play.html is written in Chinese and names each one's text here).
+ document.querySelectorAll('[data-say]').forEach(el=>{el.textContent=L(PAGE[el.dataset.say]);});
+ document.querySelectorAll('[data-say-label]').forEach(el=>el.setAttribute('aria-label',L(PAGE[el.dataset.sayLabel])));
+ languageButtons.forEach(button=>{
   button.classList.toggle('on',button.dataset.l===S.lang);
   button.setAttribute('aria-pressed',String(button.dataset.l===S.lang));
   button.setAttribute('lang',button.dataset.l);
@@ -71,24 +58,17 @@ function renderBootLanguage() {
  if(activeFailure) showFailure(activeFailure.error,activeFailure.contextLost);
 }
 // Keep language selection usable while loading and if WebGL/data initialization fails.
-document.getElementById('langs').querySelectorAll('button').forEach(button=>button.onclick=()=>{
+languageButtons.forEach(button=>button.onclick=()=>{
  S.lang=button.dataset.l; try{localStorage.setItem(LANGUAGE_KEY,S.lang);}catch{/* the choice still holds for this visit */} syncHash(); emit('lang');
 });
 on('lang',renderBootLanguage);
 try{
- const openingLite = document.getElementById('opening-lite');
- if (openingLite) {
-   const url = new URL(location.href); url.searchParams.set('quality', 'lite');
-   openingLite.href = url.href; openingLite.hidden = LITE;
- }
  renderBootLanguage();
  const tripEntry = document.querySelector('a.trip-entry');
  const quality = new URLSearchParams(location.search).get('quality');
  if (quality && tripEntry) { const url = new URL(tripEntry.href); url.searchParams.set('quality', quality); tripEntry.href = url.href; }
  startTripOpening(); // a guest trip's own opening plays while the map loads
- initOpening();
- startTips();
- showPoster({ opening: plainOpening(), time: new URLSearchParams(location.search).get('time') });
+ initMenu();
  performance.mark('niigata:boot');
  const { renderer, report } = await import('./map-renderer.js');
  if (report.nativeWebGPU) {
