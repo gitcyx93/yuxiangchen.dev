@@ -15,16 +15,12 @@ export const CAMERA_PRESETS = Object.freeze([
 
 const NIGHT_START = Object.freeze([138.90, 37.71, 145, .3, -48]);
 export const CAMERA_SHOWS = Object.freeze({
-  // One continuous arrival at the overview. Keep the first pose aligned with the existing opening posters.
+  // One continuous arrival at the overview.
   opening: { duration: 4.2, period: 'day', frames: [
     { at: 0, pose: [138.75, 37.52, 170, .19, 0] },
     { at: 4.2, home: true }
   ] },
-  // Automatic night visits land at the same overview; the optional city showcase keeps its longer route.
-  night: { duration: 12, period: 'night', automatic: { duration: 5.2, frames: [
-    { at: 0, pose: NIGHT_START },
-    { at: 5.2, home: true }
-  ] }, frames: [
+  night: { duration: 12, period: 'night', frames: [
     { at: 0, pose: NIGHT_START },
     { at: 3.5, pose: [139.0, 37.85, 73, .75, -36] },
     { at: 8, pose: [139.045, 37.916, 24, 1.15, -23] },

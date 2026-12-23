@@ -43,7 +43,7 @@ const captureKey = adaptive => adaptive ? [innerWidth, innerHeight].join('/') : 
 
 export function startupReport() {
   const marks = performance.getEntriesByType('mark').filter(m => m.name.startsWith('niigata:'));
-  const phases = ['boot', 'modules', 'data', 'ground', 'early-frame', 'world', 'models', 'fields', 'details', 'banks', 'ready', 'first-frame'];
+  const phases = ['boot', 'modules', 'data', 'ground', 'world', 'models', 'fields', 'details', 'banks', 'ready', 'first-frame'];
   let previous = 0;
   const stages = {};
   for (const name of phases) {

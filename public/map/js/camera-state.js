@@ -47,9 +47,7 @@ function sampleScalar(frames, tangents, key, i, u) {
     (-2 * u3 + 3 * u2) * b[key] + (u3 - u2) * span * tangents[key][i + 1];
 }
 
-// radiusRate: the speed the camera is already closing in at when the track starts (change of ln distance per second,
-// negative inward), so a move that is under way carries on instead of starting from rest.
-export function createCameraTrack(keyframes, { radiusRate = 0 } = {}) {
+export function createCameraTrack(keyframes) {
   if (!Array.isArray(keyframes) || keyframes.length < 2) throw new TypeError('A camera track needs two frames');
   let previousTheta;
   const frames = keyframes.map((frame, index) => {
@@ -70,9 +68,6 @@ export function createCameraTrack(keyframes, { radiusRate = 0 } = {}) {
   if (frames[0].at !== 0) throw new RangeError('A camera track starts at zero');
   const duration = frames.at(-1).at;
   const tangents = Object.fromEntries(['x', 'y', 'z', 'radius', 'phi', 'theta', 'fov', 'light'].map(key => [key, trackTangents(frames, key)]));
-  // Only toward the next frame, and never faster than the straight run to it: the curve stays between its two ends.
-  const run = (frames[1].radius - frames[0].radius) / frames[1].at;
-  if (Number.isFinite(radiusRate) && radiusRate * run > 0) tangents.radius[0] = Math.abs(radiusRate) < Math.abs(run) ? radiusRate : run;
   function sample(time) {
     const t = Math.max(0, Math.min(duration, Number.isFinite(time) ? time : 0));
     let i = frames.findIndex((f, j) => j && t <= f.at) - 1;

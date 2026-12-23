@@ -22,12 +22,12 @@ import { glyph } from './glyphs.js';
 import { fetchResource, resourceFailure } from './resource-loader.js';
 import { createBreakers } from './sound-clock.js';
 import { DAY } from './daytime.js';
+import { soundMuted, setSoundMuted } from './sound-setting.js';
 import { TIME_CUES, landscapeClock, landscapeGain, timeCue } from './map-cues.js';
 
 const VOL = .7;
-let ctx = null, master = null, bus = null, muted = false;
+let ctx = null, master = null, bus = null, muted = soundMuted();
 let nativeActive = globalThis.__NIIGATA_APP_ACTIVE__ !== false, initialized = false;
-try { muted = localStorage.getItem('nm-sound') === 'off'; } catch (e) {}
 
 // what is on screen (smoothed shares 0..1) and what is being played (for niigataMap.sound)
 export const SOUND = { view: { sea: 0, forest: 0, field: 0, town: 0, water: 0 }, mix: {},
@@ -397,11 +397,7 @@ function paintButton() {
   button.setAttribute('aria-label', L(muted ? BUTTON_TEXT.muted : BUTTON_TEXT.enabled));
   button.title = button.getAttribute('aria-label');
 }
-function setMuted(value) {
-  muted = !!value; paintButton();
-  try { localStorage.setItem('nm-sound', muted ? 'off' : 'on'); } catch { /* Sound still works without persistent storage. */ }
-  if (muted) stop(); else void start();
-}
+on('sound', value => { muted = value; paintButton(); if (muted) stop(); else void start(); });
 function syncLifecycle() {
   if (!ctx) return;
   if (!audioAllowed()) { master.gain.setValueAtTime(0, ctx.currentTime); void ctx.suspend().catch(() => {}); }
@@ -419,7 +415,7 @@ export function initSound() {
   paintButton();
   const button = $('bSound');
   if (button) button.onclick = event => {
-    event.stopPropagation(); setMuted(!muted);
+    event.stopPropagation(); setSoundMuted(!muted);
     if (!muted) setTimeout(() => ready() && click(false), 60);
   };
   // Gesture unlock and native/visibility state are independent. A native
@@ -428,6 +424,7 @@ export function initSound() {
     if (await start()) { removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); }
   };
   addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
+  if (navigator.userActivation?.hasBeenActive) void unlock(); // (the start menu was answered before this was here)
   document.addEventListener('visibilitychange', syncLifecycle);
   addEventListener('niigata:app-active', event => { nativeActive = event.detail?.isActive !== false; syncLifecycle(); });
   addEventListener('pagehide', () => { if (ctx) void ctx.suspend().catch(() => {}); });
@@ -444,7 +441,7 @@ export function initSound() {
     const toggle = button.id === 'bCity' || button.closest('.tools') || button.hasAttribute('aria-pressed');
     click(button.classList.contains('x') || (toggle && !button.classList.contains('on')), !!toggle);
   }, true);
-  Object.assign(SOUND, { meter, measure, start, setMuted });
+  Object.assign(SOUND, { meter, measure, start, setMuted: setSoundMuted });
 }
 
 // Agent measurement settles mix weights without inventing a future map time.

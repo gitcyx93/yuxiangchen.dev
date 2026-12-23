@@ -31,10 +31,9 @@ import { makeFrameCap } from './graphics-options.js';
 import { updateClouds } from './cloud-cards.js';
 import { buildBeyond, updateBeyond } from './beyond.js';
 import { initCamera, updateCamera, flyTo } from './camera.js';
-import { initCameraSystem, openingStartPose } from './camera-system.js';
-import { applyCameraPose } from './camera.js';
+import { initCameraSystem } from './camera-system.js';
 import { nameLayer, layerNames, showLayer, shadowLayer, updateFarLayers, FAR, FAR_SHADOWS } from './far-layers.js';
-import { loadStage, plainOpening, showPicture, holdPush, pushRate, releasePush, endLoading, connectOpening } from './loading.js';
+import { loadStage, menuWanted, mapReady, endLoading } from './loading.js';
 import { mountCameraPanel } from './camera-panel.js';
 import { initLabels, layoutLabels } from './labels.js';
 import { initUI, renderUI, applyOpts } from './ui.js';
@@ -119,46 +118,29 @@ try {
 } finally { rasterAbort.abort(); }
 performance.mark(startupRasters ? 'niigata:rasters:hit' : 'niigata:rasters:fallback');
 performance.mark('niigata:data');
-// The scene is built in parts, with a painted frame between them (loading.js). The sea, the land and its painted
-// ground come first: on a plain visit that picture takes over from the poster, from where the opening flight
-// starts, and the roads, fields, trees and houses fade in over it as they are built.
+// The scene is built in parts, with a painted frame between them (loading.js).
 const startSeason = globalThis.NIIGATA_SCENE_RECIPE?.season || tripSeason || seasonOfMonth(new Date().getMonth() + 1);
-const earlyPicture = plainOpening();
+const menuUp = menuWanted();
 const houseNodes = installHouseNodeSharing({ renderer, scene, camera, sun: sun.shadow, enabled: houseNodeShareEnabled(location.search),
   warmSun: new URLSearchParams(location.search).get('houseSunWarmup')!=='off' });
 const mainWarmStats=installMainColorStage({renderer,scene,camera,enabled:houseNodeShareEnabled(location.search)&&
   new URLSearchParams(location.search).get('mainWarmup')!=='off'});
 // Placement precedes the forest's courtyard trees and the ground's settlement paint. Meshes enter the shared
-// view-priority queue, so landing the opening flight no longer triggers one large house build.
+// view-priority queue, so opening the map does not trigger one large house build.
 function buildHouses() { buildSettle(); paintSettled(HOUSES_DRAWN); buildCityDetails(cityHouses()); nameLayer(scene, 'houses'); }
-// A still of what has been built so far. The frame loop does not run yet, so this sets only what a far view needs.
-async function drawEarlyPicture() {
-  if (!earlyPicture) return;
-  const dist = camera.position.distanceTo(controls.target);
-  CITY_DISTANCE.value = dist; SHRINK.value = houseScale(dist);
-  CITY_VIEW_UNIFORMS.uHouseTypify.value = houseTypify(dist); TREE_FORM_UNIFORMS.uTreeTypify.value = treeTypify(dist);
-  if (LITE) updateLiteReliefBlend(performance.now(), toolPicture || !performance.getEntriesByName('niigata:early-frame').length);
-  updateDaytime(0); updateShadow(dist, { rebuilt: true }); updateHaze(dist); renderMap();
-  if (!performance.getEntriesByName('niigata:early-frame').length) performance.mark('niigata:early-frame'); // tools/build-posters.cjs takes the poster here
-  await showPicture(renderer.domElement);
-}
 await loadStage('terrain');
 installNatureTrees();
 layNatureWater();
 buildWorldBase(startupRasters); buildBeyond();
 buildGround();performance.mark('niigata:ground'); nameLayer(scene, 'terrain');
-if (earlyPicture) { resize(); initPalette(startSeason); applyCameraPose(openingStartPose()); }
-await drawEarlyPicture();
 await loadStage('roads');
 await laterData;
 buildWorldRoutes();performance.mark('niigata:world'); nameLayer(scene, 'routes');
-await drawEarlyPicture();
 await loadStage('fields');
 await laterKit;
 buildSpotModels();performance.mark('niigata:models'); nameLayer(scene, 'places');
 FIELD_HOOKS.edge = noteTrack;
 await laterFields.catch(() => {}); if (!LITE) buildFields();performance.mark('niigata:fields'); nameLayer(scene, 'fields');
-await drawEarlyPicture();
 await loadStage('towns');
 await laterParts;
 // each part gets its name as it is built: far-layers.js leaves out the ones that cannot be seen from afar
@@ -189,7 +171,6 @@ function updateCityLandmark(dt) {
   const market = CITY_LANDMARK.active && objectPose('market');
   if (market && cityMarket) { cityMarket.top.copy(market.labelPosition); cityMarket.radius = market.radius; }
 }
-await drawEarlyPicture();
 await loadStage('finish');
 swans.traverse(o => { if (o.castShadow) markMovingCaster(o, { preserveVisible: true }); });
 if (ART.model && !LITE && !SOFTWARE_GRAPHICS) installMapAhead(renderer,scene,camera,controls,sun);
@@ -199,26 +180,21 @@ artScene?.openYahikoVisit();
 const renderView = artScene?.renderView ?? renderMap;
 addEventListener('resize', resize); resize();
 
-// After the early picture the camera stays where that picture was taken; the stage goes on being pushed in
-// (loading.js) until the flight takes over from what is on screen (renderFrame).
-if (!earlyPicture) { camera.position.set(0, 190, 40); controls.target.copy(HOME_TGT); }
+camera.position.set(0, 190, 40); controls.target.copy(HOME_TGT);
 // Restore the actual view and appearance before UI listeners take their first model pictures.
 initPalette(startSeason);
 const dev = initPreviewTools();
-iconsAfterStart(earlyPicture);
+iconsAfterStart(menuUp);
 initUI(); renderUI(); applyOpts(); initPerfPanel(); initSound();
 if (tripData) initTripMode(tripData);
 const shared = initSharedView();
 const cityViewRestored = initCityViewReview({ restored: dev.restored || shared.restored });
-const cameraSystem = initCameraSystem({ restored: dev.restored || shared.restored || cityViewRestored, preview: dev.preview, openingFromHere: earlyPicture });
+const cameraSystem = initCameraSystem({ restored: dev.restored || shared.restored || cityViewRestored, preview: dev.preview });
 mountCameraPanel(cameraSystem);
 
 renderer.info.autoReset = false;
 const timer = new THREE.Timer(), labelsEl = $('labels');
 let firstFrame=true, liveFrames = 0, mapTime = 0, paced = 1;
-const opening = connectOpening(cameraSystem, { enabled: earlyPicture, onEnter() {
-  startIconWork(); if (QUALITY.terrain && !toolPicture) void loadTerrainDetail();
-} });
 // the panels' own transitions and animations (css/map.css) keep the same pace as the map
 function paceInterface() {
   if (MOTION.speed === 1 && paced === 1) return;
@@ -236,14 +212,7 @@ const viewAt = new THREE.Vector3(), viewTurn = new THREE.Quaternion(), frameCap=
 const captureFps = globalThis.__NIIGATA_CAPTURE_FPS__; // opt-in for continuous Playwright pictures only
 for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(type, idlePace.note, { passive: true, capture: true });
 function renderFrame(now) {
-  // The opening never stands still. The first live frame is drawn from where the early picture was taken, under the
-  // stage's push, and takes the cost of everything built since. On the second, a quick one, the flight starts from
-  // exactly as far in as the push has come and at the push's speed, and the stage is let go in the same frame.
-  if (earlyPicture && liveFrames < 2 && ++liveFrames === 2) {
-    const pushed = holdPush();
-    if (!cameraSystem.carryOn(pushed, pushRate(pushed))) { camera.position.sub(controls.target).divideScalar(pushed).add(controls.target); controls.update(); }
-    releasePush(); opening.ready();
-  }
+  if (liveFrames < 2 && ++liveFrames === 2) mapReady(); // (the first frame carries the cost of everything built, and is on the screen now)
   renderer.info.reset(); perfBegin(now); motionFrame();
   // the step is never negative: a clock that steps back would run camera flights backwards
   // the map's time runs at MOTION.speed against real time (motion-law.js): every change below slows down with it
@@ -272,7 +241,7 @@ function renderFrame(now) {
   updateAreas(dt, dist);
   updateSurfaceDetails(dt,dist,t);
   updateFarLayers(dist, { polarAngle: CITY_VIEW.polarAngle, fov: camera.fov, viewportHeight: innerHeight, cameraMask: camera.layers.mask });
-  if (LITE) updateLiteReliefBlend(now, toolPicture || (firstFrame && !earlyPicture));
+  if (LITE) updateLiteReliefBlend(now, toolPicture || firstFrame);
   updateDaytime(dt); updateShadow(dist); updateHaze(dist); updateMapLens(dist);
   if (updateSceneBuilds(camera).shadowImpact !== 'none') invalidateShadows();
   if (!LITE) updateMountainPilot();
@@ -283,7 +252,7 @@ function renderFrame(now) {
   layoutLabels(dist, t); updateRoute(dist); updateTripMode(dist, elapsed); updateSound(dt, t, dist);
   perfStage('标签与界面');
   perfRenderBegin(); renderView(); perfStage('渲染提交'); perfEnd(now);
-  if(firstFrame){performance.mark('niigata:first-frame');firstFrame=false;if(LITE)void loadLiteWoods();if(!earlyPicture){startIconWork();if(QUALITY.terrain&&!toolPicture)void loadTerrainDetail();}}
+  if(firstFrame){performance.mark('niigata:first-frame');firstFrame=false;if(LITE)void loadLiteWoods();startIconWork();if(QUALITY.terrain&&!toolPicture)void loadTerrainDetail();}
   adaptResolution(now);
 }
 bindRenderLifecycle({ renderer, renderFrame: pacedFrame, document, window, beforeResume: () => { idlePace.note(); timer.reset(); resize(); } });
@@ -314,7 +283,7 @@ window.niigataMap = { ...(artScene && { sceneSwitch: artScene.sceneSwitchReport 
 window.niigataMap.postReport = mapPostReport;
 window.niigataMap.softwareScene = softwareSceneReport;
 window.niigataMap.qualityReport = qualityReport; // (quality() under the function's own name, which tools/cloud-check.cjs asks for first)
-if (!earlyPicture) endLoading({ immediate: true }); // tools and restored views get their controls at once
+if (!menuUp) endLoading({ immediate: true }); // tools and restored views get their controls at once
 initDev();
 initPerfTools(dev);
 mountDaytimeReview();

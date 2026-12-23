@@ -1,7 +1,6 @@
 // One owner for authored views and showcase tracks. update() is called only by
 // main.js's existing render loop; input always hands the camera back immediately.
 import { camera, HOME_POS, HOME_TGT, P, SURF, renderer } from './scene.js';
-import { LITE } from './quality.js';
 import { ART } from './art.js';
 import { S, L, on, emit } from './state.js';
 import { CAMERA_NAV, setCameraMode, captureCameraPose, applyCameraPose, stopCameraMotion, onCameraInteraction } from './camera.js';
@@ -24,18 +23,10 @@ const TEXT = {
   saved: { zh: '收藏镜头', ja: '保存した視点', en: 'Saved view' }
 };
 
-// Where that flight starts: main.js shows the first picture of the land from here while the rest is still being built.
-export function openingStartPose() {
-  const show = CAMERA_SHOWS[DAY.period === 'night' ? 'night' : 'opening'];
-  const arrival = show.automatic || show;
-  return { ...poseVectors(arrival.frames[0].pose, { project: P, heightAt: heightAtXZ, surface: SURF }), fov: innerWidth < 700 ? 48 : 32 };
-}
-
-export function initCameraSystem({ restored = false, preview, openingFromHere = false } = {}) {
+export function initCameraSystem({ restored = false, preview } = {}) {
   const listeners = new Set();
   const query = new URLSearchParams(location.search);
   let saved = [], active = null, activeId = null, progress = 0, lastSequence = null, applying = false, announceIn = 0;
-  let visibilityPaused = null;
   let memoryOnly = false;
   // A recalled view freezes the map's clock so its picture repeats; the hold ends with the next move.
   let held = null;
@@ -49,7 +40,7 @@ export function initCameraSystem({ restored = false, preview, openingFromHere = 
   function snapshot() {
     const state = active;
     return { mode: CAMERA_NAV.mode, activeId, presets: CAMERA_PRESETS, saved: saved.map(({ id, name }) => ({ id, name })),
-      playing: !!state, automatic: state?.automatic || false, paused: state?.paused || false, sequenceId: state?.id || lastSequence,
+      playing: !!state, paused: state?.paused || false, sequenceId: state?.id || lastSequence,
       progress, lightingMix: getLightingMix(), memoryOnly,
       status: state ? `${L(TEXT[state.id])}${state.paused ? ' · ' + L(TEXT.paused) : ''}` : '' };
   }
@@ -75,7 +66,6 @@ export function initCameraSystem({ restored = false, preview, openingFromHere = 
   // Flights only own the camera. The explicit lighting demonstration borrows
   // the clock and restores the user's complete time/transition choice on exit.
   function stop(reason = 'stop') {
-    visibilityPaused = null;
     if (!active) return false;
     const previous = active; active = null;
     stopCameraMotion();
@@ -140,45 +130,27 @@ export function initCameraSystem({ restored = false, preview, openingFromHere = 
     if (active.lighting) setLightingMix(frame.light);
     progress = frame.progress;
   }
-  // The explicit entry button lands at the authored end. A gesture still stops where the viewer grabbed the map.
-  function finish() {
-    if (!active) return false;
-    active.elapsed = active.track.duration;
-    sampleShow();
-    return stop('finish');
-  }
-  // fromHere: the first frame is the camera as it stands (the early picture's, already pushed in; main.js)
-  function play(id = 'opening', { automatic = false, fromHere = false } = {}) {
-    const show = CAMERA_SHOWS[id]; if (!show) return false;
-    const definition = automatic && show.automatic ? show.automatic : show;
+  function play(id = 'opening') {
+    const definition = CAMERA_SHOWS[id]; if (!definition) return false;
     stop(); release();
-    if (!automatic && definition.period) setPeriod(definition.period, undefined, { immediate: true });
+    if (definition.period) setPeriod(definition.period, undefined, { immediate: true });
     const lighting = definition.lighting === true;
     const day = lighting ? captureDayState() : null, current = captureCameraPose();
     const frameFov = innerWidth < 700 ? 48 : 32;
     const frames = definition.frames.map(frame => ({ at: frame.at, light: frame.light ?? getLightingMix(),
       camera: frame.home ? { position: HOME_POS.toArray(), target: HOME_TGT.toArray(), fov: frameFov }
-        : frame.current || (fromHere && frame.at === 0) ? current : geographic(frame.pose, frameFov) }));
+        : frame.current ? current : geographic(frame.pose, frameFov) }));
     stopCameraMotion();
-    active = { id, automatic, lighting, day, freezeT: S.freezeT ?? null, elapsed: 0, paused: false,
-      frames, track: createCameraTrack(frames), resumeSave: preview?.suspend?.() };
+    active = { id, lighting, day, freezeT: S.freezeT ?? null, elapsed: 0, paused: false,
+      track: createCameraTrack(frames), resumeSave: preview?.suspend?.() };
     lastSequence = id; progress = 0; activeId = null;
     if (!lighting) S.freezeT = null;
     else setPresentationHour(day.hour);
     applying = true; emit('select-place', null, { quiet: true }); applying = false;
     document.body.classList.add('camera-show');
-    if (reducedMotion()) finish();
+    if (reducedMotion()) { active.elapsed = active.track.duration; sampleShow(); stop('finish'); }
     else { sampleShow(); notify(); }
     return true;
-  }
-  // The opening's handoff (main.js): the picture on screen has been pushed in by `scale` and is still closing in at
-  // `rate` (per second). The automatic flight restarts from exactly that view at that speed.
-  function carryOn(scale, rate) {
-    if (!active || !active.automatic || !(scale >= 1) || !Number.isFinite(rate)) return false;
-    const { position, target, fov } = active.frames[0].camera;
-    active.frames[0] = { ...active.frames[0], camera: { target, fov, position: position.map((v, i) => target[i] + (v - target[i]) / scale) } };
-    active.track = createCameraTrack(active.frames, { radiusRate: -rate }); active.elapsed = 0;
-    sampleShow(); return true;
   }
   function update(dt) {
     if (!active || active.paused) return;
@@ -188,7 +160,6 @@ export function initCameraSystem({ restored = false, preview, openingFromHere = 
     else { announceIn -= dt; if (announceIn <= 0) { announceIn = .15; notify(); } }
   }
   function pause() {
-    visibilityPaused = null;
     if (!active) return false;
     active.paused = !active.paused; notify(); return active.paused;
   }
@@ -216,31 +187,20 @@ export function initCameraSystem({ restored = false, preview, openingFromHere = 
   on('view-restore', () => { stop('interaction'); activeId = null; held = null; notify(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && active) { stop(); e.preventDefault(); } });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (active && !active.paused) { visibilityPaused = active.automatic ? active : null; active.paused = true; notify(); }
-    } else {
-      const resume = active && active === visibilityPaused && active.paused;
-      visibilityPaused = null;
-      if (resume) { active.paused = false; notify(); }
-    }
+    if (document.hidden && active && !active.paused) pause();
   });
   renderer.domElement.addEventListener('webglcontextlost', () => {
-    visibilityPaused = null;
     if (active && !active.paused) pause();
   });
   addEventListener('niigata:app-active', e => {
-    if (e.detail?.isActive === false) { visibilityPaused = null; if (active && !active.paused) pause(); }
+    if (e.detail?.isActive === false && active && !active.paused) pause();
   });
 
   const api = { snapshot, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    go, save, remove, capture, exportData, importData, linkURL, copyLink, play, carryOn, pause, stop, finish, seek, update, setMode, setLightingMix: setMix };
+    go, save, remove, capture, exportData, importData, linkURL, copyLink, play, pause, stop, seek, update, setMode, setLightingMix: setMix };
   const view = query.get('view'), show = query.get('show');
   if (view && resolve(view)) go(view);
   else if (show && CAMERA_SHOWS[show]) play(show);
-  else if (!restored && !LITE && !['clean', 'dev', 'perf', 'review', 'camera'].some(key => query.has(key)) &&
-    (!query.has('preview') || query.has('fresh'))) {
-    captureDayState(); play(DAY.period === 'night' ? 'night' : 'opening', { automatic: true, fromHere: openingFromHere });
-  }
   else if (!restored) applyCameraPose({ position: HOME_POS.toArray(), target: HOME_TGT.toArray(), fov: camera.fov });
   return api;
 }

@@ -611,60 +611,35 @@ body.train-tool #labels .pin.tripnear .bub{transform:scale(1.14) translateY(-3px
 /* at night the place labels step back a little, so they don't glare against the dark map (daytime.js) */
 .is-night #labels{filter:brightness(.86) saturate(.92);transition:filter 1.5s}
 
-/* Arrival: the title occupies the sea, while the land stays visible. Motion only uses opacity and transform. */
 #map-loading{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #stage{overflow:hidden;outline:none}
-#stage .ld-poster{position:absolute;z-index:2;top:0;left:50%;height:100%;min-width:100%;object-fit:cover;transform:translateX(-50%);opacity:0;transition:opacity .5s;pointer-events:none}
-#stage .ld-poster.on{opacity:1}
-#stage .ld-veil{position:absolute;z-index:1;inset:0;width:100%;height:100%;pointer-events:none}
-/* closing in at one steady speed from the first picture to the flight (js/loading.js PUSH: the same two numbers) */
-#stage.ld-push{animation:ld-push 36s linear forwards}
-/* The opening (js/loading.js). The picture stays whole; the words sit on one sheet of warm-white paper laid on it.
-   Colours are the owner's editorial ones (personal-design-language dialects/editorial/tokens.json); motion uses one
-   entrance and one exit for everything, .32s on cubic-bezier(.4,0,.6,1), nothing springy. */
-#map-opening{--ld-paper:#FAF8F3;--ld-title:#1F4D3A;--ld-text:#353B35;--ld-muted:#626960;--ld-accent:#8D5D37;--ld-line:#E0E2DA;--ld-press:#12301F;
-  --ld-ease:cubic-bezier(.4,0,.6,1);--ld-t:.32s;--arrival-space:clamp(36px,5.3vw,88px);
-  /* where the sheet's shadow falls: away from the sun of the hour the map opens at (north is up at the start) */
-  --ld-sx:0px;--ld-sy:-5px;--ld-sb:14px;--ld-sc:rgba(12,32,44,.34);
-  position:fixed;inset:0;z-index:90;color:var(--ld-text);pointer-events:none;transition:opacity .5s}
-#map-opening[data-period="morning"]{--ld-sx:-12px;--ld-sy:-3px;--ld-sb:20px;--ld-sc:rgba(36,40,60,.32)}
-#map-opening[data-period="dusk"]{--ld-sx:14px;--ld-sy:-3px;--ld-sb:24px;--ld-sc:rgba(60,30,20,.36)}
-#map-opening[data-period="night"]{--ld-sx:0px;--ld-sy:2px;--ld-sb:30px;--ld-sc:rgba(2,10,30,.5)}
-.ld-label{position:absolute;left:var(--arrival-space);top:50%;box-sizing:border-box;width:320px;max-width:calc(100vw - 72px);padding:32px 28px 24px;border-radius:3px;
-  background:var(--ld-paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  box-shadow:0 1px 1px rgba(12,32,44,.3),var(--ld-sx) var(--ld-sy) var(--ld-sb) var(--ld-sc);
-  transform:translateY(-50%) rotate(-1.2deg);transform-origin:20% 50%;animation:ld-lay .45s var(--ld-ease) .1s both}
-.ld-season{display:flex;align-items:center;gap:10px;margin:0;font:500 13px var(--body);letter-spacing:.08em;color:var(--ld-accent)}
-.ld-season i{width:1px;height:12px;background:var(--ld-line)}
-#map-opening .ld-title{margin:16px 0 0 -3px;font:700 clamp(64px,6vw,88px)/1.08 var(--body);letter-spacing:.04em;color:var(--ld-title)}
-#map-opening .ld-title span{display:block;margin:12px 0 0 4px;font-size:22px;font-weight:700;letter-spacing:.24em;color:var(--ld-text)}
-.ld-note{display:block;margin-top:24px;padding-top:16px;border-top:1px solid var(--ld-line)}
-.ld-note-label{display:block;margin-bottom:8px;font:700 11px var(--body);letter-spacing:.16em;color:var(--ld-accent)}
-#map-tip{font:500 13px/1.85 var(--body);min-height:72px;color:var(--ld-text);text-wrap:pretty}
-#map-tip span{display:block;animation:ld-in var(--ld-t) var(--ld-ease)}
-/* what is being built, as it is: six parts, a mark for each one finished (loadStage) */
-.ld-build{display:flex;align-items:center;gap:12px;margin-top:16px;font:500 12px var(--body);color:var(--ld-muted)}
-#opening-steps{display:flex;gap:4px;margin:0;padding:0;list-style:none}
-#opening-steps li{width:16px;height:3px;border-radius:2px;background:var(--ld-line);transition:background var(--ld-t) var(--ld-ease)}
-#opening-steps li.on{background:var(--ld-title)}
-#opening-steps li.now{background:var(--ld-accent)}
-.ld-action{position:absolute;right:var(--arrival-space);top:38px;text-align:right;pointer-events:auto;animation:ld-rise var(--ld-t) var(--ld-ease) .1s both}
-/* a button with a body: it stands 3px proud of the page and goes down when pressed */
-#opening-enter{display:inline-flex;align-items:center;gap:16px;min-height:44px;padding:10px 20px;border:0;border-radius:999px;background:var(--ld-title);box-shadow:0 3px 0 var(--ld-press),0 10px 18px -8px rgba(12,32,44,.55);color:var(--ld-paper);font:700 14px var(--body);letter-spacing:.04em;cursor:pointer;transition:transform .1s var(--ld-ease),box-shadow .1s var(--ld-ease)}
-#opening-enter svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--ld-t) var(--ld-ease)}
-#opening-enter:hover svg{transform:translateX(3px)}
-#opening-enter:active{transform:translateY(3px);box-shadow:0 0 0 var(--ld-press),0 4px 8px -6px rgba(12,32,44,.55)}
-#opening-enter:focus-visible{outline:3px solid var(--ld-paper);outline-offset:3px}
-#opening-action-hint{display:table;margin:14px 0 0 auto;padding:4px 12px;border-radius:999px;background:var(--ld-paper);font:500 12px var(--body);color:var(--ld-text)}
-#opening-lite{display:table;margin:8px 0 0 auto;padding:4px 12px;border-radius:999px;background:var(--ld-paper);color:var(--ld-muted);font:500 12px var(--body);text-underline-offset:3px}
-#opening-lite[hidden]{display:none}
-/* the sheet is picked up as the flight begins */
-#map-opening.flying .ld-label{animation:ld-lift .45s var(--ld-ease) both}
-#map-opening.done{opacity:0;pointer-events:none}
-#map-opening.done .ld-action{pointer-events:none}
-/* Invisible controls also leave keyboard navigation. The live stage is available throughout the flight. */
-body.map-building :is(.when,.side,.nav,#sdUI,#labels){opacity:0;visibility:hidden;pointer-events:none}
-body.map-building:not(.map-interactive) #stage{pointer-events:none}
+/* The start menu (js/loading.js): one card in the panels' own paper, over the sky and then over the map. Whatever can be
+   pressed stands proud of the card, and what is picked is ink, as in the settings panel. */
+#start-menu{position:fixed;inset:0;z-index:90;display:grid;place-items:center;transition:opacity .3s}
+#start-menu.done{opacity:0;pointer-events:none}
+.sm-card{box-sizing:border-box;width:min(440px,calc(100vw - 32px));padding:28px;border:1px solid var(--edge);border-radius:18px;background:var(--glass);box-shadow:var(--shadow);outline:none}
+.sm-card h1{margin:0 0 20px;font:700 32px/1.2 var(--fun);text-align:center;text-wrap:balance}
+.sm-card h2{margin:20px 0 8px;font:700 13px var(--body);color:var(--muted)}
+.sm-card button{box-sizing:border-box;min-height:40px;padding:0 6px;border:1px solid var(--edge);border-radius:12px;background:#fff;box-shadow:var(--shadow-sm);color:var(--ink);font:700 14px var(--body);cursor:pointer}
+.sm-card button:hover{border-color:var(--ink)}
+.sm-card button:active{transform:translateY(1px);box-shadow:none}
+.sm-card button:focus-visible{outline:3px solid #357ab7;outline-offset:2px}
+.sm-card button.on,.sm-card #menu-start{background:var(--ink);border-color:var(--ink);color:#fff}
+.sm-langs{display:grid;gap:10px}
+.sm-langs button{min-height:52px;font-size:18px}
+.sm-row{display:flex;gap:6px}
+.sm-row button{flex:1 0 auto;padding:0 10px;font-size:13px}
+#menu-quality-note{margin:8px 0 0;min-height:18px;font:500 12px/18px var(--body);color:var(--muted)}
+.sm-foot{display:flex;gap:10px;margin-top:24px}
+.sm-foot button{min-height:48px}
+.sm-card #menu-back{padding:0 18px}
+.sm-card #menu-start{position:relative;overflow:hidden;flex:1;font-size:16px}
+/* pressed before the map is there: what is being built, and how far along it is */
+.sm-card #menu-start.waiting{font-size:14px;cursor:progress}
+#menu-start.waiting::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:4px;background:var(--gold);transform:scaleX(var(--built));transform-origin:0 50%;transition:transform .3s}
+/* Invisible controls also leave keyboard navigation. */
+body.map-building :is(.when,.side,.nav,#sdUI,#labels,.skybadge){opacity:0;visibility:hidden;pointer-events:none}
+body.map-building #stage{pointer-events:none}
 body.map-arriving :is(.when,.side,.nav,#sdUI,#labels){animation:ld-in .45s backwards}
 body.map-arriving :is(.side,.nav){animation-delay:.08s}
 body.map-arriving #sdUI{animation-delay:.14s}
@@ -672,14 +647,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 #map-arrival-hint i{width:3px;height:3px;border-radius:50%;background:#9ba9a3}
 #map-arrival-hint button{display:grid;place-items:center;width:24px;height:24px;padding:0;margin-left:3px;border:0;border-radius:50%;background:#e9ede5;color:#526d70;font:500 18px var(--body);cursor:pointer}
 #map-arrival-hint button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-@keyframes ld-push{to{transform:scale(1.5)}}
 @keyframes ld-in{from{opacity:0}to{opacity:1}}
-@keyframes ld-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-/* laid down: it arrives a little above the table, its shadow wide, and settles */
-@keyframes ld-lay{from{opacity:0;transform:translateY(calc(-50% - 10px)) rotate(-2.4deg) scale(1.02);box-shadow:0 1px 1px rgba(12,32,44,0),calc(var(--ld-sx)*2.5) calc(var(--ld-sy)*2.5 + 18px) 44px rgba(12,32,44,.2)}}
-@keyframes ld-lift{to{opacity:0;transform:translateY(calc(-50% - 22px)) rotate(-3.2deg) scale(1.04);box-shadow:0 1px 1px rgba(12,32,44,0),calc(var(--ld-sx)*3) calc(var(--ld-sy)*3 + 30px) 60px rgba(12,32,44,.16)}}
-@media(max-height:720px){.ld-label{padding:24px 28px 20px}#map-opening .ld-title{font-size:64px}.ld-note{margin-top:16px;padding-top:12px}}
-@media(prefers-reduced-motion:reduce){#stage.ld-push{animation:none}.ld-label,.ld-action{animation:none}#map-opening.flying .ld-label{opacity:0}}
 /* trip mode (js/trip-mode.js, user 11-13): the day list on the left; a place's card moves to the right edge */
 .trip-panel{position:fixed;z-index:40;left:max(16px,env(safe-area-inset-left,0px));top:calc(max(16px,env(safe-area-inset-top,0px)) + 64px);width:320px;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
   background:var(--glass);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--shadow);padding:14px 14px 10px;box-sizing:border-box;font-size:13px;line-height:1.45}
@@ -1134,7 +1102,7 @@ body.map-arriving #sdUI{animation-delay:.14s}
 .legend .ltrips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .legend .ltrips button.on small{color:#cfdbe5}
 
-/* The trip's controls become available when the opening hands over the camera. */
+/* The trip's controls become available when the map does. */
 body.map-building :is(.trip-cover,.trip-corner,.trip-panel,.trip-bar,.trip-intro){visibility:hidden;pointer-events:none}
 
 /* The model art (js/art.js, html.art-model): two layers. The map is the model; every label, icon and button is a flat
@@ -1220,7 +1188,7 @@ body.map-building :is(.trip-cover,.trip-corner,.trip-panel,.trip-bar,.trip-intro
    (Before: the route slips were a cold grey-blue with white type, the name-only flags and station marks pure white,
    and the printed words kept their daytime ink at night, dark on a dark map.) */
 .art-model{
-  /* the paper's grain: two octaves of fractal noise, the same sheet as the opening's (.ld-label) */
+  /* the paper's grain: two octaves of fractal noise */
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   /* printed words: full ink for names, a lighter one for captions under them, the water's own for rivers */
   --word:rgba(52,49,43,.8);--word-soft:rgba(52,49,43,.54);--word-water:#3c6f8c}
@@ -1230,7 +1198,7 @@ body.map-building :is(.trip-cover,.trip-corner,.trip-panel,.trip-bar,.trip-intro
 .art-model :is(.city,.place,.geographic,.ruler){transition:opacity .35s,color 1.2s,text-shadow 1.2s}
 .art-model :is(.city.gone,.place.gone){transition:opacity .35s,visibility 0s .35s,color 1.2s}
 /* paper: the grain on every tag and control */
-.art-model :is(.pin .bub,.tag,.place.lm,.trip-entry,.lab-entry,.qbtn,.wdial,.compass,.tripsw,.legend,.card,.perf-panel>summary,.perf-body,.rmark .bb,.discovery,#map-arrival-hint){background-image:var(--grain)}
+.art-model :is(.pin .bub,.tag,.place.lm,.trip-entry,.lab-entry,.qbtn,.wdial,.compass,.tripsw,.legend,.card,.perf-panel>summary,.perf-body,.rmark .bb,.discovery,#map-arrival-hint,.sm-card){background-image:var(--grain)}
 .art-model #labels .pin.named .bub{background-color:var(--paper)}
 .art-model .place.sta::before{background:var(--paper)}
 /* route slips: a small note on the same paper, ink type in the flags' own face; flatter than a flag (it is read, not

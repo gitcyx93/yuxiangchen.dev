@@ -168,8 +168,8 @@ function schedule() {
 // a picture of any model in the pins' own way (trip-mode.js: the trip's places that are not places of the map)
 export function pictureOf(model) { return LITE ? null : withSeasonAppearance(() => photo({ model }, OUT, OUT, SHOT / OUT, .68)); }
 export function startIconWork() { workStarted = true; schedule(); }
-// On a plain visit the pins' pictures are not taken while the map is still loading (they are hidden during the
-// opening flight anyway): pins start with their emoji and get their picture once the work above has begun.
+// On a plain visit the pins' pictures are not taken while the map is still loading (they are hidden behind the
+// start menu anyway): pins start with their emoji and get their picture once the work above has begun.
 let waitForWork = false;
 export function iconsAfterStart(on) { waitForWork = on; }
 
