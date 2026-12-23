@@ -21,7 +21,7 @@
   --bg: #F8F4EB; --ink: #26241F; --mute: #6F6A5F; --line: #E4DED1;
   --well: #EFE9DB; --well-edge: #D8D0BE; --key: #FDFBF6; --key-edge: #CDC3AD;
   --o1: #0281C9; --o2: #D06605; --o3: #389F6C; --o4: #B44F99; --o5: #55408F;
-  --in1: #2F7F6B; --in2: #C27C12; --in3: #7B5EA7; --in4: #A8577E; --spend: #B8391F; --ok: #1F7A4D;
+  --in1: #2F7F6B; --in2: #C27C12; --in3: #7B5EA7; --in4: #A8577E; --in5: #85806F; --spend: #B8391F; --ok: #1F7A4D;
   --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 :root:lang(ja) { --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
@@ -234,7 +234,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income b { font-weight: 600; color: var(--ink); }
 
 /* 四个收入来源各一个颜色，图、名字、尺子都用它；支出和缺口一个颜色 */
-#income .in1 { --c: var(--in1); } #income .in2 { --c: var(--in2); } #income .in3 { --c: var(--in3); } #income .in4 { --c: var(--in4); }
+#income .in1 { --c: var(--in1); } #income .in2 { --c: var(--in2); } #income .in3 { --c: var(--in3); } #income .in4 { --c: var(--in4); } #income .in5 { --c: var(--in5); }
 #income .answers { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 0 26px; margin-top: 8px; align-items: start; }
 #income .answer { position: relative; }
 #income .answer h2 { font-weight: 500; }
@@ -253,7 +253,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .flow .rail { margin-left: 58px; } #income .flow .rail .bars { display: none; } #income .flow .rail .needle { display: none; } #income .flow .rail .axis { height: 36px; } #income .flow .rail .knob { top: 18px; }
 .flow .grid { stroke: var(--line); } .flow .zero { stroke: var(--key-edge); }
 .flow .area { stroke: var(--bg); stroke-width: 1; }
-.flow .in1 { fill: var(--in1); } .flow .in2 { fill: var(--in2); } .flow .in3 { fill: var(--in3); } .flow .in4 { fill: var(--in4); }
+.flow .in1 { fill: var(--in1); } .flow .in2 { fill: var(--in2); } .flow .in3 { fill: var(--in3); } .flow .in4 { fill: var(--in4); } .flow .in5 { fill: var(--in5); }
 .flow line.spend { stroke: var(--spend); stroke-width: 2.5; } .flow line.now { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .flow .cross { fill: var(--bg); stroke: var(--ok); stroke-width: 3; }
 .flow text { font-size: 13px; fill: var(--mute); font-variant-numeric: tabular-nums; }
@@ -290,14 +290,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .top h2 { margin: 0; }
 #income .top { gap: 8px; } #income .top .btn { padding: 2px 10px; font-size: 14px; }
 #income .tiername { margin-bottom: 4px; }
-#income .rename { width: 100%; padding: 1px 5px; border: 1px solid transparent; border-radius: 5px; background: none; text-overflow: ellipsis; }
-#income .rename:hover, #income .rename:focus { background: var(--key); border-color: var(--key-edge); }
 #income .top .rename { flex: 1; font-weight: 600; }
-#income .cost { grid-template-columns: minmax(0, 1fr) auto auto 98px 68px; }
-#income .cost > label { display: none; } #income .cost .rename { margin-left: -6px; text-align: start; font-weight: 400; box-shadow: none; cursor: text; }
-#income .cost .rename:not(:hover, :focus) { background: none; border-color: transparent; }
-#income .cost > .btn { padding: 0 6px; border-color: transparent; background: none; box-shadow: none; color: var(--mute); }
-#income .cost > .btn:hover { background: var(--well); color: var(--ink); }
 #income .more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
 #income .more .btn { padding: 2px 12px; }
 
@@ -369,18 +362,84 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 /* 窄屏：状态另起一行 */
 @media (max-width: 900px) { #books { flex-wrap: wrap; gap: 6px 8px; } #books .status { flex-basis: 100%; } }
 </style>
+<style>
+/* 总览和右栏的记账表。收入来源的颜色和盈亏平衡页是同一套 */
+#overview { display: none; padding: 14px 28px 40px; }
+[data-view=overview] #overview { display: block; }
+[data-view=overview] :is(#compare, #editor, #income) { display: none; }
+[data-view=overview] main { display: block; }
+.over { max-width: 980px; margin: 0 auto; }
+.over .in1 { --c: var(--in1); } .over .in2 { --c: var(--in2); } .over .in3 { --c: var(--in3); } .over .in4 { --c: var(--in4); } .over .in5 { --c: var(--in5); } .over .shared { --c: var(--key-edge); }
+.over .headline { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 14px; }
+.over .rail .bars, .over .rail .needle { display: none; } .over .rail .axis { height: 36px; } .over .rail .knob { top: 18px; }
+.over .bars2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; margin: 14px 0 22px; }
+.over .stack { display: flex; gap: 2px; height: 30px; }
+.over .stack i { overflow: hidden; min-width: 2px; padding: 0 8px; box-sizing: border-box; border-radius: 4px; background: var(--c); color: #fff; font: 600 13px/30px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+.over .stack i:empty { padding: 0; } .over .stack i.shared { color: var(--ink); }
+.over .item { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 124px) 92px; align-items: center; column-gap: 12px; min-height: 44px; text-align: end; font-variant-numeric: tabular-nums; }
+.over .item > :first-child { text-align: start; }
+.over .item.head { min-height: 32px; color: var(--mute); font-size: 14px; }
+.over .group { border-top: 1px solid var(--line); }
+.over .item b { font-weight: 500; } .over .hours { color: var(--mute); font-size: 14px; }
+.over .bad { color: var(--spend); } .over .good { color: var(--ok); }
+.over .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.over .name { min-width: 0; margin-left: -6px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; font-weight: 600; text-align: start; cursor: pointer; }
+.over .name::before, .sumrow .dotname::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+.over .name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 9px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); }
+.over .name[aria-expanded=true]::after { transform: translateY(-3px) rotate(45deg); }
+.over .name:hover { background: var(--well); }
+.over .web { padding: 2px 6px; border-radius: 5px; color: var(--mute); text-decoration: none; } .over .web:hover { background: var(--well); color: var(--ink); }
+.over .body { max-width: 560px; margin: 0 0 14px 19px; }
+.over .body h3 { margin: 8px 0 4px; font-size: 14px; font-weight: 500; color: var(--mute); }
+.over .body .top { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; } .over .body .top .btn, .over .edit .btn { padding: 2px 10px; font-size: 14px; }
+.over .edit, .over .site { display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 1px solid var(--line); }
+.over .edit .rename, .over .url { flex: 1; } .over .edit.power > :first-child { flex: 1; } .over .edit.power .unit { width: 60px; font-size: 13px; color: var(--mute); }
+.over .site { margin-top: 10px; } .over .site span { color: var(--mute); font-size: 14px; }
+.over .item.grand { min-height: 54px; border-top: 2px solid var(--ink); font-size: 19px; } .over .grand b { font-weight: 700; } .over .grand h2 { margin: 0; font-size: 19px; }
+.over .more { display: flex; gap: 8px; margin-top: 10px; }
+
+/* 一行：名字、删、出处、数、单位 */
+.cost.field { grid-template-columns: minmax(0, 1fr) auto auto 98px 68px; }
+.cost > label { display: none; }
+.rename { width: 100%; padding: 1px 5px; border: 1px solid transparent; border-radius: 5px; background: none; text-overflow: ellipsis; }
+.rename:hover, .rename:focus { background: var(--key); border-color: var(--key-edge); }
+.cost .rename { margin-left: -6px; padding: 1px 5px; text-align: start; font-weight: 400; box-shadow: none; cursor: text; }
+.cost .rename:not(:hover, :focus) { background: none; border-color: transparent; }
+.cost > .btn { padding: 0 6px; border-color: transparent; background: none; box-shadow: none; color: var(--mute); }
+.cost > .btn:hover { background: var(--well); color: var(--ink); }
+
+/* 盈亏平衡页右栏 */
+.sumrow, #income .grand { display: grid; grid-template-columns: minmax(0, 1fr) auto 68px; align-items: center; column-gap: 8px; width: 100%; min-height: 33px; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: start; font-variant-numeric: tabular-nums; }
+.sumrow { cursor: pointer; } .sumrow:hover { background: var(--well); }
+.sumrow b, #income .grand b { padding-right: 9px; font-weight: 600; } .sumrow .unit, #income .grand .unit { font-size: 13px; color: var(--mute); }
+.sumrow.power > :first-child::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 9px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+#income .inner { padding-left: 0; }
+#income .right .space { height: 14px; }
+#income .total.income { color: var(--ink); }
+#income .grand { min-height: 42px; border-top: 2px solid var(--ink); color: var(--spend); font-size: 18px; } #income .grand h2 { margin: 0; color: var(--ink); font-size: 18px; } #income .grand b.ok { color: var(--ok); }
+
+@media (max-width: 600px) {
+  #overview { padding: 12px 14px 40px; }
+  .over .item { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0; padding: 6px 0; }
+  .over .item > :first-child { grid-column: 1 / -1; } .over .hours, .over .item.head > :first-child { display: none; }
+  .over .item > b, .over .item.head > span { text-align: start; }
+  .over .body { margin-left: 0; }
+}
+</style>
 </head>
 <!-- 空位归谁：books、editor 是编辑线，compare 是比较线，income 是收入线，views、undo 是合并 -->
 <body data-view="compare">
 <header>
   <div id="books"></div>
   <div id="views" class="pick" role="tablist">
+    <button role="tab" data-view="overview" aria-selected="false" aria-controls="overview" data-t>总览</button>
     <button role="tab" data-view="compare" aria-selected="true" aria-controls="compare" data-t>方案比较</button>
     <button role="tab" data-view="income" aria-selected="false" aria-controls="income" data-t>盈亏平衡</button>
   </div>
   <button id="undo" class="btn" disabled data-t>撤销</button>
 </header>
 <main>
+  <section id="overview" role="tabpanel" aria-label="总览" data-t></section>
   <section id="compare" role="tabpanel" aria-label="方案比较" data-t></section>
   <section id="income" role="tabpanel" aria-label="盈亏平衡" data-t></section>
   <aside id="editor" aria-label="编辑" data-t></aside>
@@ -389,6 +448,28 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 // 日文。左边是中文原文，右边是日文；{0} 是程序填的数。ui 是界面，data 是例子的名字和出处。
 (function (root) {
   const ui = {
+    "按数量算": "数量で計算",
+    "加支出": "支出を追加",
+    "电费": "電気代",
+    "总计": "合計",
+    "收入名字": "収入名",
+    "每月": "毎月",
+    "每月收入": "月の収入",
+    "新的收入": "新しい収入",
+    "新的支出": "新しい支出",
+    "支出名字": "支出名",
+    "打开网页：": "ページを開く：",
+    "去改怎么算": "計算を変える",
+    "加支出：": "支出を追加：",
+    "网址": "URL",
+    "共用": "共通",
+    "剩下": "差引",
+    "时间": "時間",
+    "第 {0} 个月，还差 {1}日元": "{0}か月目、{1}円の不足",
+    "第 {0} 个月，多出 {1}日元": "{0}か月目、{1}円の余り",
+    "总览": "全体",
+    "加项目": "プロジェクトを追加",
+    "项目": "プロジェクト",
     "日元/个": "円/本",
     "看哪个月": "表示する月",
     "支出": "支出",
@@ -584,7 +665,6 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "收入按哪一档": "収入の想定",
     "到刻线就补上缺口，斜线是做不完的": "目盛線で不足解消、斜線は対応しきれない分",
     "每小时赚": "1時間の稼ぎ",
-    "加项目": "収入源追加",
     "加项目：": "収入源を追加：",
     "每月至少赚多少才不亏？": "毎月いくら稼げば赤字にならない？",
     "每月成本": "月の費用",
@@ -669,7 +749,6 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "每小时费用": "時間単価",
     "有的方案缺 token 这一项": "トークンの項目がないプランがあります",
     "token 要按每月付的钱记": "トークンは月払いで記録",
-    "项目": "収入源",
     "上线时间": "公開時期",
     "爬坡时间": "立ち上げ期間",
     "开发时间": "開発時間",
@@ -1658,6 +1737,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const UNIT = {
     app: { key: 'downloads', unit: tr('次下载'), per: tr('每次下载'), what: tr('下载数') },
     service: { key: 'orders', unit: tr('单'), per: tr('每单'), what: tr('单数') },
+    fixed: { key: 'cash', unit: tr('日元'), per: tr('每月'), what: tr('每月收入') }, // 每月就是这么多
     apps: { key: 'each', unit: tr('日元/个'), per: tr('每个 App'), what: tr('每个 App 每月到手') }, // 每月都做出新的，越做越多
     day: { key: 'orders', unit: tr('天'), per: tr('每天'), what: tr('天数') }, // 按天算的接单
     ads: { key: 'visits', unit: tr('次访问'), per: tr('每次访问'), what: tr('访问数') },
@@ -1680,6 +1760,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       const cash = val(n('price')) * (1 - pct(n('cut'))) - val(n('acquire')) - val(n('material'));
       return { first: cash, stay: 0, cash, hours: val(n('hours')), fixed: 0 };
     }
+    if (p.way === 'fixed') return { first: 1, stay: 0, cash: 1, hours: 0, fixed: 0 };
     if (p.way === 'apps') return { first: 1, stay: Math.min(pct(n('stay')), 1), cash: 1, hours: 0, fixed: val(n('fixed')) };
     const cash = (val(n('rpm')) * (1 - pct(n('block'))) - val(n('traffic'))) / 1000;
     return { first: cash, stay: 0, cash, hours: 0, fixed: 0 };
@@ -1816,7 +1897,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const b = breakeven(d), o = baseOf(d), out = [];
     if (wage) out.push({ id: 'wage', v: b.labor });
     if (o.items.some((i) => i.id === 'token')) out.push({ id: 'token', v: b.token });
-    for (const i of o.items) if (i.id !== 'token') out.push({ id: i.id, name: i.name, v: device(d, o, i) });
+    for (const i of o.items) if (i.id !== 'token') out.push({ id: i.id, name: i.name, for: i.for, v: device(d, o, i) });
     if (o.keeps.length) out.push({ id: 'power', v: b.power });
     return { items: out, total: sum(out.map((x) => x.v)) };
   }
@@ -1836,7 +1917,15 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     return { T, month: at + 1, spend, rows, total, from: from > T ? null : from, lack, fill, hours: sum(rows.map((r) => r.hours[at])) };
   }
 
-  const api = { ledger, spending, kind, WORK, DAY, UNIT, forecast, thresholds, months, steady, perHour, unit, cap, count, breakeven, setToken, snowball, cover, val, pick };
+  // 每个项目各收多少、各花多少、剩多少。没记在哪个项目名下的支出算共用
+  function overview(d, opt) {
+    const g = ledger(d, opt), at = g.month - 1, ids = new Set(d.projects.map((p) => p.id));
+    const own = (f) => { const items = g.spend.items.filter(f); return { items, spend: sum(items.map((i) => i.v)) }; };
+    const groups = d.projects.map((p, k) => { const x = own((i) => i.for === p.id), income = g.rows[k].cash[at]; return { id: p.id, income, hours: g.rows[k].hours[at], net: income - x.spend, ...x }; });
+    return { ...g, groups, shared: own((i) => !ids.has(i.for)), income: g.total[at], net: g.total[at] - g.spend.total };
+  }
+
+  const api = { overview, ledger, spending, kind, WORK, DAY, UNIT, forecast, thresholds, months, steady, perHour, unit, cap, count, breakeven, setToken, snowball, cover, val, pick };
   if (typeof module !== 'undefined') module.exports = api; else root.Income = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
@@ -1883,6 +1972,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const WAYS = {
     app: ['downloads', 'pay', 'price', 'cut', 'stay', 'fixed'],
     service: ['orders', 'price', 'cut', 'acquire', 'material', 'hours'],
+    fixed: ['cash'],
     apps: ['each', 'pace', 'grow', 'stay', 'hours', 'fixed'],
     ads: ['visits', 'rpm', 'block', 'traffic'],
   };
@@ -2385,6 +2475,64 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
+// 总览和盈亏平衡两页共用：看第几个月、算不算工资，加一行收入或支出，改名字。都返回新的决策，不改传进来的。
+(function (root) {
+  const { tr } = typeof module !== 'undefined' ? require('./lang.js') : root.Lang;
+  const see = { month: 12, wage: true }; // 只是看法，不存
+  const newId = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const none = (v) => ({ v, from: 'none', note: '' });
+  const each = (n) => ({ low: n, mid: n, high: n });
+  const base = (d) => d.options.find((o) => o.base) || d.options[0];
+  const costs = (d) => base(d).items.filter((i) => i.id !== 'token' && i.kind === 'rent'); // 每月固定要付的
+
+  // 每月就是这么多钱的收入，不分档、不爬坡
+  function addIncome(d, id = newId()) {
+    return { ...d, projects: [...d.projects, { id, name: tr('新的收入'), needs: [], way: 'fixed', start: none(1), ramp: none(0), build: none(0), upkeep: none(0), nums: { cash: each(none(0)) } }] };
+  }
+  const setIncome = (d, id, n) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, nums: { ...p.nums, cash: each(n) } } : p)) });
+  const setProject = (d, id, x) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, ...x } : p)) });
+  const dropProject = (d, id) => ({ ...d, projects: d.projects.filter((p) => p.id !== id) }); // 记在它名下的支出转到共用
+  // 固定支出每个方案都有同样的一份，改一处就一起改。forId 是记在哪个项目名下，不写就是共用
+  function addCost(d, forId, id = newId()) {
+    const item = () => ({ id, name: tr('新的支出'), kind: 'rent', ...(forId ? { for: forId } : {}), monthly: none(0), hourly: none(0), cap: none(null), upkeep: none(0) });
+    return { ...d, options: d.options.map((o) => ({ ...o, items: [...o.items, item()] })) };
+  }
+  const setCost = (d, id, x) => ({ ...d, options: d.options.map((o) => ({ ...o, items: o.items.map((i) => (i.id === id ? { ...i, ...x } : i)) })) });
+  const dropCost = (d, id) => ({ ...d, options: d.options.map((o) => ({ ...o, items: o.items.filter((i) => i.id !== id) })) });
+
+  const api = { see, newId, addIncome, setIncome, setProject, dropProject, addCost, setCost, dropCost, costs };
+  if (typeof module !== 'undefined') return void (module.exports = api);
+
+  // ── 能改名字、能改数、能删的一行 ──
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const button = (text, on, label) => { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = on; if (label) b.setAttribute('aria-label', label); return b; };
+  let fresh = null; // 刚加的那一行：先改名字，按回车接着填数
+  const later = (f, n = 3) => requestAnimationFrame(() => (n ? later(f, n - 1) : f()));
+  function nameBox(id, label, now, on) {
+    const i = el('input', 'rename'), show = now; i.value = show; i.setAttribute('aria-label', label); i.autocomplete = 'off';
+    i.onchange = () => { const v = i.value.trim(); if (v && v !== show) on(v); else i.value = show; };
+    i.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      i.blur(); later(() => { const n = [...document.querySelectorAll(`[data-line="${id}"] .field-num`)].find((x) => x.offsetParent); if (n) { n.focus(); n.select(); } });
+    };
+    if (fresh === id) { fresh = null; requestAnimationFrame(() => { i.focus(); i.select(); }); }
+    return i;
+  }
+  // opt：id、name、kind（收入或支出）、rename、drop、onChange
+  function row(into, opt) {
+    const e = el('div'); into.append(e);
+    const f = root.Field.mount(e, { label: opt.name, unit: tr('日元'), step: opt.step || 500, digits: 0, onChange: opt.onChange });
+    e.classList.add('cost'); e.dataset.line = opt.id; e.querySelector('input').classList.add('field-num');
+    const drop = opt.drop ? button('×', opt.drop, tr('删掉') + opt.name) : el('span');
+    if (opt.rename) e.prepend(nameBox(opt.id, opt.income ? tr('收入名字') : tr('支出名字'), opt.name, opt.rename), drop);
+    else e.prepend(el('span', 'fixedname', opt.name), drop);
+    return f;
+  }
+  const tint = (k) => 'in' + Math.min(5, k + 1); // 前四个收入来源各一个颜色，再多的都是灰
+  root.Lines = { ...api, tint, el, button, nameBox, row, begin: (id) => { fresh = id; } };
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
 // 逐月对账的图：收入一层层叠起来，支出是一条横线，越过去的那个月就开始不亏。
 // Flow.mount(el, onMonth)；Flow.set(ledger, projects)。只画 Income.ledger 给的数，不自己算账。
 (function (root) {
@@ -2426,7 +2574,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     layer.forEach((l, k) => {
       const up = l.map((v, m) => base[m] + v), a = [], b = [];
       for (let m = 0; m < T; m++) { a.push(`${x(m).toFixed(1)} ${y(up[m]).toFixed(1)}`, `${x(m + 1).toFixed(1)} ${y(up[m]).toFixed(1)}`); b.unshift(`${x(m + 1).toFixed(1)} ${y(base[m]).toFixed(1)}`, `${x(m).toFixed(1)} ${y(base[m]).toFixed(1)}`); }
-      s += `<path d="M${a.join('L')}L${b.join('L')}Z" class="area in${k % 4 + 1}"/>`;
+      s += `<path d="M${a.join('L')}L${b.join('L')}Z" class="area ${root.Lines.tint(k)}"/>`;
       const end = T - 1, h = y(base[end]) - y(up[end]); if (h > 19) tags.push(text(W - 10, (y(base[end]) + y(up[end])) / 2 + 5, names[k], 'name', 'end'));
       base = up;
     });
@@ -2448,7 +2596,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 // IncomeView.mount(el, onChange) 建好元素；IncomeView.render(decision) 只更新。
 (function (root) {
   const { tr } = root.Lang;
-  const I = root.Income, F = root.Field;
+  const I = root.Income, F = root.Field, Lines = root.Lines, { see, el, button, newId } = Lines;
   const TIERS = { low: tr('偏低'), mid: tr('常见'), high: tr('偏高') };
   // 尺子跨几个数量级，都用越往右一格越大的
   const RAIL = {
@@ -2464,7 +2612,6 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   };
   const PLAN = [['build', tr('上线前还要花'), tr('小时'), 5], ['start', tr('第几个月上线'), tr('月'), 1, 60], ['ramp', tr('爬到稳定要'), tr('个月'), 1, 60], ['upkeep', tr('上线后维护'), tr('小时/月'), 0.5]];
 
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const add = (p, ...kids) => { p.append(...kids); return p; };
   const say = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const yen = (v) => F.num(v, 0);
@@ -2474,8 +2621,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const times = (n, k) => ({ ...n, v: n.v * k, ...(n.was ? { was: { ...n.was, v: n.was.v * k } } : {}) });
 
   let host, onChange, d = null, made = '', ui = null, busy = false;
-  let month = 12, wage = true;
-  let plan = null, page = null; // 选了哪个方案、右边打开了哪个项目。只是看法，不存
+    let plan = null, page = null; // 选了哪个方案、右边打开了哪个项目。只是看法，不存
 
   const tier = () => (TIERS[d.tier] ? d.tier : 'low');
   const base = () => d.options.find((o) => o.base);
@@ -2483,9 +2629,6 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const fixed = () => base().items.filter((i) => i.id !== 'token' && i.kind === 'rent'); // 每月固定费
   const token = () => base().items.find((i) => i.id === 'token');
   const mine = () => d.owned.filter((x) => base().keeps.includes(x.id));
-  // 固定费每个方案都有同样的一份，改一处就一起改
-  const eachItem = (id, f) => ({ ...d, options: d.options.map((o) => ({ ...o, items: o.items.flatMap((i) => (i.id === id ? f(i) : [i])) })) });
-  const newId = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const NEW = {
     day: [tr('按天收'), { orders: 5, price: 20000, cut: 0, acquire: 0, material: 0, hours: 8 }],
     service: [tr('按单卖'), { orders: 5, price: 5000, cut: 0, acquire: 0, material: 0, hours: 2 }],
@@ -2494,24 +2637,12 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     ads: [tr('广告'), { visits: 10000, rpm: 200, block: 35, traffic: 0 }],
   };
   const none = (v) => ({ v, from: 'none', note: '' });
-  let focus = null; // 新加的那一项，画出来以后让人直接改名字
   function addProject(way) {
-    const [name, n] = NEW[way], id = newId(); page = focus = id;
+    const [name, n] = NEW[way], id = newId(); page = id; Lines.begin(id);
     const nums = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, { low: none(v), mid: none(v), high: none(v) }]));
     send({ ...d, projects: [...d.projects, { id, name: tr('新项目：') + name, needs: [], way: way === 'day' ? 'service' : way, ...(way === 'day' ? { unit: 'day' } : {}), start: none(1), ramp: none(0), build: none(0), upkeep: none(0), nums }] }, true);
   }
-  function addCost() {
-    const id = focus = newId(), item = () => ({ id, name: tr('新的固定费'), kind: 'rent', monthly: none(0), hourly: none(0), cap: none(null), upkeep: none(0) });
-    send({ ...d, options: d.options.map((o) => ({ ...o, items: [...o.items, item()] })) }, true);
-  }
-  function nameBox(id, label, now, on) {
-    const i = el('input', 'rename'); i.value = now; i.setAttribute('aria-label', label); i.autocomplete = 'off';
-    i.onchange = () => { const v = i.value.trim(); if (v && v !== now) on(v); else i.value = now; };
-    i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
-    if (focus === id) { focus = null; requestAnimationFrame(() => { i.focus(); i.select(); }); }
-    return i;
-  }
-  const button = (text, on, label) => { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = on; if (label) b.setAttribute('aria-label', label); return b; };
+  const addLine = (f, forId) => { const id = newId(); Lines.begin(id); send(forId === undefined ? f(d, id) : f(d, forId, id), true); };
   function send(next, done) { busy = !done; onChange(next, { done }); }
 
   // ── 建一次 ──
@@ -2532,22 +2663,23 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const left = el('div', 'left'), right = el('div', 'right');
     ui.head = el('h1');
     ui.in = answer('', 'in'); ui.out = answer(tr('每月支出'), 'out'); ui.gap = answer('', 'gap');
-    ui.wage = picker(tr('要不要算自己的工资'), [['yes', tr('算工资')], ['no', tr('不算')]], (k) => { wage = k === 'yes'; paint(); });
+    ui.wage = picker(tr('要不要算自己的工资'), [['yes', tr('算工资')], ['no', tr('不算')]], (k) => { see.wage = k === 'yes'; paint(); });
     ui.out.box.append(ui.wage.box);
     ui.tier = picker(tr('收入按哪一档'), Object.entries(TIERS), (k) => send({ ...d, tier: k }, true));
-    const flow = el('div'); root.Flow.mount(flow, (m) => { if (m !== month) { month = m; paint(); } });
-    ui.list = el('div', 'list'); left.style.setProperty('--n', d.projects.length);
-    d.projects.forEach((p, k) => ui.list.append(line(p, k)));
-    const more = add(el('div', 'more'), el('span', '', tr('加收入')), ...Object.keys(NEW).map((k) => button(NEW[k][0], () => addProject(k), tr('加收入：') + NEW[k][0])));
+    const flow = el('div'); root.Flow.mount(flow, (m) => { if (m !== see.month) { see.month = m; paint(); } });
+    const moving = d.projects.filter((p) => p.way !== 'fixed'); // 每月固定的收入没有尺子，只在右边
+    ui.list = el('div', 'list'); left.style.setProperty('--n', moving.length);
+    for (const p of moving) ui.list.append(line(p, d.projects.indexOf(p)));
+    const more = add(el('div', 'more'), el('span', '', tr('按数量算')), ...Object.keys(NEW).map((k) => button(NEW[k][0], () => addProject(k), tr('加收入：') + NEW[k][0])));
     add(left, ui.head, add(el('div', 'answers'), ui.in.box, el('i', 'sign', '−'), ui.out.box, el('i', 'sign', '='), ui.gap.box), flow,
       add(el('div', 'line head'), el('h2', '', tr('收入')), ui.tier.box), ui.list, more);
-    right.append(costs(), ...d.projects.map(details));
+    right.append(costs(), ...moving.map((p) => details(p, d.projects.indexOf(p))));
     host.replaceChildren(left, right);
   }
 
   const kindOf = (p) => (p.unit === 'day' ? 'day' : p.way);
   function line(p, k) {
-    const U = I.kind(p), R = RAIL[kindOf(p)], box = el('div', `line in${k % 4 + 1}`), r = { box };
+    const U = I.kind(p), R = RAIL[kindOf(p)], box = el('div', 'line ' + Lines.tint(k)), r = { box };
     r.name = el('button', 'name', p.name); r.name.type = 'button';
     r.name.onclick = () => { page = page === p.id ? null : p.id; paint(); };
     r.sum = el('div', 'sum'); r.none = el('button', 'q', '?'); r.none.type = 'button';
@@ -2565,21 +2697,33 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   function costs() {
     const box = ui.costs = el('section');
-    box.append(add(el('div', 'top'), add(el('h2', '', tr('支出')), ui.total = el('span', 'total')), button(tr('加一项'), addCost, tr('加一项支出'))));
-    ui.labor = row(box, { label: tr('自己的工资'), unit: tr('日元'), step: 10000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], times(n, 1 / I.WORK)), done) });
-    ui.token = token() && row(box, { label: tr('token'), unit: tr('日元'), step: 500, digits: 0, onChange: (n, { done }) => send(I.setToken(d, n), done) });
-    for (const x of fixed()) {
-      const f = ui.fix[x.id] = row(box, { label: x.name, unit: tr('日元'), step: 500, digits: 0, onChange: (n, { done }) => send(eachItem(x.id, (i) => [{ ...i, monthly: n }]), done) });
-      f.el.classList.add('cost');
-      f.el.prepend(nameBox(x.id, tr('固定费名字'), x.name, (name) => send(eachItem(x.id, (i) => [{ ...i, name }]), true)), button('×', () => send(eachItem(x.id, () => []), true), tr('删掉') + x.name));
+    const top = (name, text, on) => { const v = el('span', 'total'); box.append(add(el('div', 'top'), add(el('h2', '', name), v), button('＋ ' + text, on, text))); return v; };
+    ui.incomeSum = top(tr('收入'), tr('加收入'), () => addLine(Lines.addIncome)); ui.incomeSum.classList.add('income');
+    ui.sums = {};
+    d.projects.forEach((p, k) => {
+      if (p.way === 'fixed') {
+        ui.fix[p.id] = Lines.row(box, { id: p.id, income: true, name: p.name, rename: (name) => send(Lines.setProject(d, p.id, { name }), true), drop: () => send(Lines.dropProject(d, p.id), true), onChange: (n, { done }) => send(Lines.setIncome(d, p.id, n), done) });
+        return;
+      }
+      const e = el('button', 'sumrow ' + Lines.tint(k)); e.type = 'button'; e.onclick = () => { page = p.id; paint(); };
+      box.append(add(e, el('span', 'dotname', p.name), ui.sums[p.id] = el('b'), el('span', 'unit', tr('日元'))));
+    });
+    box.append(el('div', 'space'));
+    ui.total = top(tr('支出'), tr('加支出'), () => addLine(Lines.addCost, null));
+    ui.labor = Lines.row(box, { id: 'wage', name: tr('自己的工资'), step: 10000, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], times(n, 1 / I.WORK)), done) });
+    ui.token = token() && Lines.row(box, { id: 'token', name: tr('token'), onChange: (n, { done }) => send(I.setToken(d, n), done) });
+    for (const x of fixed()) ui.fix[x.id] = Lines.row(box, { id: x.id, name: x.name, rename: (name) => send(Lines.setCost(d, x.id, { name }), true), drop: () => send(Lines.dropCost(d, x.id), true), onChange: (monthly, { done }) => send(Lines.setCost(d, x.id, { monthly }), done) });
+    if (mine().length) {
+      const e = ui.powerRow = el('button', 'sumrow power'), more = el('div', 'inner'); e.type = 'button';
+      const open = (on) => { powerOpen = on; more.hidden = !on; e.setAttribute('aria-expanded', on); }; e.onclick = () => open(more.hidden);
+      box.append(add(e, el('span', '', tr('电费')), ui.sums.power = el('b'), el('span', 'unit', tr('日元'))), more); open(powerOpen);
+      for (const x of mine()) {
+        const k = d.owned.indexOf(x);
+        ui.own[x.id] = row(more, { label: x.name, unit: tr('瓦'), step: 1, max: 2000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['owned', k, 'watt'], n), done) });
+      }
+      ui.kwh = row(more, { label: tr('电价'), unit: tr('日元/度'), step: 1, max: 200, onChange: (n, { done }) => send(F.put(d, ['shared', 'kwh'], n), done) });
     }
-    for (const x of mine()) {
-      const k = d.owned.indexOf(x);
-      ui.own[x.id] = row(box, { label: x.name, unit: tr('瓦'), step: 1, max: 2000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['owned', k, 'watt'], n), done) });
-    }
-    const shared = (key, label, unit, step, max) => row(box, { label, unit, step, max, onChange: (n, { done }) => send(F.put(d, ['shared', key], n), done) });
-    ui.kwh = shared('kwh', tr('电价'), tr('日元/度'), 1, 200);
-    ui.free = shared('free', tr('每个项目能给'), tr('小时/月'), 1, 730);
+    box.append(add(el('div', 'grand'), el('h2', '', tr('总计')), ui.grand = el('b'), el('span', 'unit', tr('日元'))));
 
     if (!token() || d.options.length < 2) return box; // 没有别的方案可比，就没有这一块
     const snow = el('div', 'snow'); snow.append(el('h2', '', tr('再投算力')));
@@ -2597,7 +2741,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     return add(box, add(snow, list, ui.ball));
   }
   // 省下的拿去造工具还是留着：看数据；一点没省时看刚才按了哪个
-  let turn = true;
+  let turn = true, powerOpen = false;
   function reuse() {
     const b = I.breakeven(d, option().id);
     return b.again > 0 ? true : b.kept > 0 ? false : turn;
@@ -2605,8 +2749,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   function details(p, k) {
     const box = el('section', 'details'), r = ui.rows[p.id], back = el('button', 'btn', tr('回到支出'));
-    r.title = nameBox(p.id, tr('项目名字'), p.name, (v) => send(F.put(d, ['projects', k, 'name'], v), true));
-    const drop = button(tr('删除'), () => { page = null; send({ ...d, projects: d.projects.filter((x) => x.id !== p.id) }, true); }, tr('删掉') + p.name);
+    r.title = Lines.nameBox(p.id, tr('收入名字'), p.name, (v) => send(F.put(d, ['projects', k, 'name'], v), true));
+    const drop = button(tr('删除'), () => { page = null; send(Lines.dropProject(d, p.id), true); }, tr('删掉') + p.name);
     back.type = 'button'; back.onclick = () => { page = null; paint(); r.name.focus(); };
     r.page = box; r.tierName = el('span', 'say'); r.fields = [];
     box.append(add(el('div', 'top'), r.title, drop, back), add(el('div', 'tiername'), r.tierName));
@@ -2615,6 +2759,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       row(box, { label, unit, step, max: max || Infinity, onChange: (n, { done }) => send(F.put(d, ['projects', k, 'nums', key, tier()], n), done) })]);
     for (const [key, label, unit, step, max] of PLAN) r.fields.push([() => d.projects[k][key],
       row(box, { label, unit, step, max: max || Infinity, min: key === 'start' ? 1 : 0, onChange: (n, { done }) => send(F.put(d, ['projects', k, key], n), done) })]);
+    if (p.way === 'service') r.fields.push([() => d.shared.free, row(box, { label: tr('每个项目能给'), unit: tr('小时/月'), step: 1, max: 730, onChange: (n, { done }) => send(F.put(d, ['shared', 'free'], n), done) })]);
     return box;
   }
 
@@ -2623,19 +2768,20 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const drawn = new WeakMap();
   function setRail(r, x) { const key = JSON.stringify(x); if (drawn.get(r) !== key) { drawn.set(r, key); r.set(x); } }
   function paint() {
-    const t = tier(), g = I.ledger(d, { wage, month }), at = g.month - 1, now = g.total[at], gap = now - g.spend.total;
-    month = g.month;
+    const t = tier(), g = I.ledger(d, see), at = g.month - 1, now = g.total[at], gap = now - g.spend.total;
+    see.month = g.month;
     say(ui.head, g.from == null ? tr`${g.T} 个月内还是亏的` : g.from === 1 ? tr('从第一个月起就不亏') : tr`第 ${g.from} 个月起不亏`);
     say(ui.in.name, tr`第 ${g.month} 个月的收入`); big(ui.in, now); say(ui.in.more, tr`要干 ${yen(g.hours)} 小时`);
-    big(ui.out, g.spend.total); ui.wage.set(wage ? 'yes' : 'no'); say(ui.total, yen(g.spend.total));
+    big(ui.out, g.spend.total); ui.wage.set(see.wage ? 'yes' : 'no'); say(ui.total, yen(g.spend.total));
     say(ui.gap.name, gap < -0.5 ? tr('还差') : tr('多出')); big(ui.gap, Math.abs(gap)); ui.gap.box.classList.toggle('ok', gap >= -0.5);
     say(ui.gap.more, g.lack > 0.5 ? (g.from == null ? tr`${g.T} 个月一共要垫 ${F.wan(g.lack)}` : tr`不亏之前一共要垫 ${F.wan(g.lack)}`) : '');
     root.Flow.set(g, d.projects); ui.tier.set(d.tier);
 
     d.projects.forEach((p, k) => {
+      if (p.way === 'fixed') return ui.fix[p.id].set(p.nums.cash[t]);
       const r = ui.rows[p.id], U = I.kind(p), R = RAIL[kindOf(p)], n = I.pick(p.nums[U.key], t), top = I.cap(d, p, t), cash = g.rows[k].cash[at], hours = g.rows[k].hours[at];
       r.name.setAttribute('aria-expanded', page === p.id);
-      r.sum.replaceChildren(el('b', '', yen(cash)), tr(' 日元'));
+      say(ui.sums[p.id], yen(cash)); r.sum.replaceChildren(el('b', '', yen(cash)), tr(' 日元'));
       say(r.why, tr`${U.what}没有依据`); r.none.setAttribute('aria-label', r.why.textContent);
       r.none.hidden = n.from !== 'none'; if (r.none.hidden) { r.why.hidden = true; r.none.setAttribute('aria-expanded', 'false'); }
       const segs = [{ from: 0, text: '', slot: null }];
@@ -2650,12 +2796,13 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     });
 
     const o = option(), b = I.breakeven(d, o.id);
-    ui.costs.hidden = d.projects.some((p) => p.id === page);
+    ui.costs.hidden = d.projects.some((p) => p.id === page && p.way !== 'fixed');
     if (ui.token) ui.token.set(token().monthly);
     for (const x of fixed()) ui.fix[x.id].set(x.monthly);
     ui.labor.set(times(d.shared.w, I.WORK));
     for (const x of mine()) ui.own[x.id].set(x.watt);
-    ui.kwh.set(d.shared.kwh); ui.free.set(d.shared.free);
+    if (ui.kwh) { ui.kwh.set(d.shared.kwh); say(ui.sums.power, yen(b.power)); }
+    say(ui.incomeSum, yen(now)); say(ui.grand, yen(gap)); ui.grand.classList.toggle('ok', gap >= -0.5);
     if (!ui.ball) return;
     const zero = I.breakeven(d);
     for (const q of d.options) {
@@ -2682,7 +2829,106 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   }
   function mount(e, cb) { host = e; onChange = cb; made = ''; d = null; }
 
-  root.IncomeView = { mount, render };
+  // 从总览点过来：直接打开那一项
+  const open = (id) => { page = id; };
+  root.IncomeView = { mount, render, open };
+})(self);
+</script>
+<script>
+// 总览：所有项目放在一张表里，各自每月收多少、花多少、剩多少，最后一行是总计。点开一行就能改、能加。
+// Overview.mount(el, onChange, onOpen) 建好元素；Overview.render(decision) 只更新。算法在 income.js 的 overview。
+(function (root) {
+  const { tr } = root.Lang, I = root.Income, F = root.Field, L = root.Lines, { see, el, button } = L;
+  const add = (p, ...kids) => { p.append(...kids); return p; };
+  const say = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const yen = (v) => F.num(v, 0);
+  const tier = (d) => (d.tier === 'off' ? 'low' : d.tier);
+  const web = (u) => (/^https?:\/\//.test(u || '') ? u : '');
+  const SHARED = '共用'; // 行的编号，中文不会和项目编号重复
+  let host, onChange, onOpen, d = null, made = '', ui = null;
+  const open = new Set();
+  const send = (next, done = true) => onChange(next, { done });
+  const fresh = (f) => { const id = L.newId(); L.begin(id); send(f(id)); return id; };
+
+  function group(id, name, k, p) {
+    const box = el('div', 'group' + (k == null ? ' shared' : ' ' + L.tint(k))), head = el('div', 'item'), r = { box, fields: [] };
+    r.name = el('button', 'name', name); r.name.type = 'button'; r.body = el('div', 'body');
+    const show = () => { r.body.hidden = !open.has(id); r.name.setAttribute('aria-expanded', open.has(id)); };
+    r.name.onclick = () => { open.has(id) ? open.delete(id) : open.add(id); show(); };
+    const link = el('a', 'web', '↗'); link.hidden = !web(p && p.url);
+    if (!link.hidden) { link.href = web(p.url); link.target = '_blank'; link.rel = 'noopener'; link.setAttribute('aria-label', tr('打开网页：') + name); }
+    r.income = el('b'); r.spend = el('b'); r.net = el('b'); r.hours = el('span', 'hours');
+    add(head, add(el('div', 'who'), r.name, link), r.income, r.spend, r.net, r.hours);
+    add(box, head, r.body); show();
+    return r;
+  }
+  function costs(r, items) {
+    for (const i of items) r.fields.push([(x) => L.costs(x).find((c) => c.id === i.id).monthly, L.row(r.body, { id: i.id, name: i.name, rename: (name) => send(L.setCost(d, i.id, { name })), drop: () => send(L.dropCost(d, i.id)), onChange: (monthly, { done }) => send(L.setCost(d, i.id, { monthly }), done) })]);
+  }
+  function project(p, k) {
+    const r = ui.groups[p.id] = group(p.id, p.name, k, p), rename = (name) => send(L.setProject(d, p.id, { name })), drop = () => send(L.dropProject(d, p.id));
+    r.body.append(el('h3', '', tr('收入')));
+    if (p.way === 'fixed') r.fields.push([(x) => I.pick(x.projects[k].nums.cash, tier(x)), L.row(r.body, { id: p.id, income: true, name: p.name, rename, drop, onChange: (n, { done }) => send(L.setIncome(d, p.id, n), done) })]);
+    else r.body.append(add(el('div', 'edit'), L.nameBox(p.id, tr('收入名字'), p.name, rename), button(tr('去改怎么算'), () => onOpen(p.id)), button('×', drop, tr('删掉') + p.name)));
+    r.body.append(add(el('div', 'top'), el('h3', '', tr('支出')), button('＋ ' + tr('加支出'), () => fresh((id) => L.addCost(d, p.id, id)), tr('加支出：') + p.name)));
+    costs(r, L.costs(d).filter((i) => i.for === p.id));
+    const url = el('input', 'rename url'); url.value = p.url || ''; url.placeholder = 'https://'; url.setAttribute('aria-label', tr('网址')); url.inputMode = 'url';
+    url.onchange = () => send(L.setProject(d, p.id, { url: url.value.trim() })); url.onkeydown = (e) => { if (e.key === 'Enter') url.blur(); };
+    r.body.append(add(el('label', 'site'), el('span', '', tr('网址')), url));
+    return r.box;
+  }
+  function shared() {
+    const r = ui.shared = group(SHARED, tr('共用'), null), ids = new Set(d.projects.map((p) => p.id)), base = d.options.find((o) => o.base);
+    r.body.append(add(el('div', 'top'), el('h3', '', tr('支出')), button('＋ ' + tr('加支出'), () => fresh((id) => L.addCost(d, null, id)), tr('加支出：') + tr('共用'))));
+    const scale = (n, m) => ({ ...n, v: n.v * m, ...(n.was ? { was: { ...n.was, v: n.was.v * m } } : {}) });
+    r.fields.push([(x) => scale(x.shared.w, I.WORK), L.row(r.body, { id: 'wage', name: tr('自己的工资'), step: 10000, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], scale(n, 1 / I.WORK)), done) })]);
+    if (base.items.some((i) => i.id === 'token')) r.fields.push([(x) => x.options.find((o) => o.base).items.find((i) => i.id === 'token').monthly, L.row(r.body, { id: 'token', name: 'token', onChange: (n, { done }) => send(I.setToken(d, n), done) })]);
+    costs(r, L.costs(d).filter((i) => !ids.has(i.for)));
+    r.power = el('b'); if (base.keeps.length) r.body.append(add(el('div', 'edit power'), el('span', '', tr('电费')), r.power, el('span', 'unit', tr('日元'))));
+    return r.box;
+  }
+  function build() {
+    ui = { groups: {}, title: el('h1') };
+    ui.wage = el('div', 'pick'); ui.wage.setAttribute('role', 'group'); ui.wage.setAttribute('aria-label', tr('要不要算自己的工资'));
+    ui.on = [[true, tr('算工资')], [false, tr('不算')]].map(([v, t]) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { see.wage = v; paint(); }; ui.wage.append(b); return [v, b]; });
+    const rail = el('div'); ui.month = root.Rail.mount(rail, { label: tr('看哪个月'), unit: tr('个月'), step: 1, max: 36, onChange: (v) => { see.month = Math.max(1, v); paint(); } });
+    ui.bars = [el('div', 'stack'), el('div', 'stack')];
+    const bars = add(el('div', 'bars2'), el('span', '', tr('收入')), ui.bars[0], el('span', '', tr('支出')), ui.bars[1]);
+    const table = el('div', 'table'), total = ui.total = { income: el('b'), spend: el('b'), net: el('b'), hours: el('span', 'hours') };
+    add(table, add(el('div', 'item head'), el('span', '', tr('项目')), el('span', '', tr('收入')), el('span', '', tr('支出')), el('span', '', tr('剩下')), el('span', 'hours', tr('时间'))),
+      ...d.projects.map(project), shared(),
+      add(el('div', 'item grand'), el('h2', '', tr('总计')), total.income, total.spend, total.net, total.hours));
+    const more = add(el('div', 'more'), button('＋ ' + tr('加项目'), () => { const id = L.newId(); L.begin(id); open.add(id); send(L.addIncome(d, id)); }, tr('加项目')), button('＋ ' + tr('加支出'), () => { open.add(SHARED); fresh((id) => L.addCost(d, null, id)); }, tr('加支出')));
+    host.replaceChildren(add(el('div', 'over'), add(el('div', 'headline'), ui.title, ui.wage), rail, bars, table, more));
+    rails = '';
+  }
+  let rails = '';
+  function bar(box, parts, top) {
+    box.replaceChildren(...parts.filter((x) => x.v > 0).map((x) => { const e = el('i', x.cls, x.v / top > 0.09 ? x.name : ''); e.style.width = (x.v / top) * 100 + '%'; e.title = `${x.name} ${yen(x.v)}`; return e; }));
+  }
+  function paint() {
+    const g = I.overview(d, see), signed = (e, v) => { say(e, yen(v)); e.classList.toggle('bad', v < -0.5); e.classList.toggle('good', v > 0.5); };
+    see.month = g.month;
+    say(ui.title, g.net < -0.5 ? tr`第 ${g.month} 个月，还差 ${F.wan(-g.net)}日元` : tr`第 ${g.month} 个月，多出 ${F.wan(g.net)}日元`);
+    for (const [v, b] of ui.on) b.setAttribute('aria-pressed', v === see.wage);
+    if (rails !== g.T + '|' + g.month) { rails = g.T + '|' + g.month; ui.month.set({ max: g.T, value: g.month }); }
+    const top = Math.max(g.spend.total, g.groups.reduce((a, x) => a + Math.max(0, x.income), 0)) || 1, cls = L.tint;
+    bar(ui.bars[0], g.groups.map((x, k) => ({ v: x.income, name: d.projects[k].name, cls: cls(k) })), top);
+    bar(ui.bars[1], [...g.groups.map((x, k) => ({ v: x.spend, name: d.projects[k].name, cls: cls(k) })), { v: g.shared.spend, name: tr('共用'), cls: 'shared' }], top);
+    const hour = (v) => tr`${F.num(v, 0)} 小时`;
+    g.groups.forEach((x) => { const r = ui.groups[x.id]; say(r.income, yen(x.income)); say(r.spend, yen(x.spend)); signed(r.net, x.net); say(r.hours, hour(x.hours)); });
+    say(ui.shared.income, ''); say(ui.shared.spend, yen(g.shared.spend)); signed(ui.shared.net, -g.shared.spend); say(ui.shared.power, yen(g.spend.items.find((i) => i.id === 'power')?.v || 0));
+    say(ui.total.income, yen(g.income)); say(ui.total.spend, yen(g.spend.total)); signed(ui.total.net, g.net); say(ui.total.hours, hour(g.hours));
+    for (const r of [...Object.values(ui.groups), ui.shared]) if (!r.body.hidden || !r.set) { r.set = true; for (const [get, f] of r.fields) f.set(get(d)); }
+  }
+  const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way, p.url]), L.costs(x).map((i) => [i.id, i.name, i.for]), x.options.find((o) => o.base).keeps.length]);
+  function render(decision) {
+    d = decision; const s = shape(d);
+    if (s !== made) { made = s; build(); }
+    paint();
+  }
+  function mount(e, cb, go) { host = e; onChange = cb; onOpen = go; made = ''; d = null; }
+  root.Overview = { mount, render };
 })(self);
 </script>
 <script>
@@ -2952,7 +3198,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   if (location.hash === '#bare') return;
   const { tr, lang, local, go } = root.Lang;
   const $ = (id) => document.getElementById(id);
-  const { Store, Model, Income, Compare, IncomeView, Editor, Examples } = root;
+  const { Store, Model, Income, Compare, IncomeView, Overview, Editor, Examples } = root;
   const MAX_UNDO = 100;
 
   Examples.list = local(Examples.list);
@@ -2970,6 +3216,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     frame = 0;
     const d = now();
     if (document.body.dataset.view === 'income') IncomeView.render(d);
+    else if (document.body.dataset.view === 'overview') Overview.render(d);
     else { Compare.render(d, Model.evaluate(d, d.tier === 'off' ? {} : Income.forecast(d))); Editor.render(d); }
   }
   const soon = () => { frame ||= requestAnimationFrame(draw); };
@@ -2989,7 +3236,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function show(view) {
     document.body.dataset.view = view;
     for (const b of $('views').children) { b.setAttribute('aria-selected', b.dataset.view === view); b.tabIndex = b.dataset.view === view ? 0 : -1; }
-    history.replaceState(null, '', view === 'income' ? '#breakeven' : '#compare');
+    history.replaceState(null, '', { income: '#breakeven', compare: '#compare', overview: '#overview' }[view]);
     draw();
   }
 
@@ -3005,7 +3252,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     if (example(at)) return;
     // 公开版第一次打开就直奔盈亏平衡的，给一个小生意的例子
     if (at === 'breakeven' && !old && book.list.length === 1 && now() === Examples.list[0].decision) return void example('photo');
-    show(at === 'breakeven' || (own && at !== 'compare') ? 'income' : 'compare');
+    show(at === 'breakeven' ? 'income' : at === 'overview' || (own && at !== 'compare') ? 'overview' : 'compare');
   }
   function examples() {
     const wrap = document.createElement('div'), b = document.createElement('button'), list = document.createElement('div');
@@ -3032,7 +3279,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     undo.after(box);
   }
 
-  Compare.mount($('compare'), change); Editor.mount($('editor'), change); IncomeView.mount($('income'), change);
+  Compare.mount($('compare'), change); Editor.mount($('editor'), change); IncomeView.mount($('income'), change); Overview.mount($('overview'), change, (id) => { IncomeView.open(id); show('income'); });
   Editor.mountBooks($('books'), (b) => take(b, true));
   examples(); langs();
   undo.onclick = back;
@@ -3040,7 +3287,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   // 正在打字时，撤销留给输入框自己
   addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) { e.preventDefault(); back(); } });
   $('views').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.view); };
-  $('views').onkeydown = (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { const v = document.body.dataset.view === 'income' ? 'compare' : 'income'; show(v); $('views').querySelector(`[data-view=${v}]`).focus(); } };
+  $('views').onkeydown = (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { const all = [...$('views').children].map((b) => b.dataset.view), v = all[(all.indexOf(document.body.dataset.view) + (e.key === 'ArrowLeft' ? all.length - 1 : 1)) % all.length]; show(v); $('views').querySelector(`[data-view=${v}]`).focus(); } };
   save(); route();
 })(self);
 </script>
