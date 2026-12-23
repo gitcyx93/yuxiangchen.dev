@@ -530,10 +530,10 @@ export function layoutLabels(dist, t) {
   // Keep faded/clustering labels positioned too, so their fade-out still follows the map.
   positioned.forEach(it => { it.el.style.translate = `${it.x + (it.nx || 0)}px ${it.y + it.dy + (it.ny || 0)}px`; });
   // The scale bar (ruler.js): in the lower left, measured on the ground under it, stepping between round lengths.
-  // It keeps clear of the controls and of the labels already placed.
+  // It keeps clear of the controls, the open card and the labels already placed.
   layoutRuler(rulerEl, { camera, W, H, t, kmPerUnit: KM_PER_UNIT, edge: EDGE,
     groundY: (x, z) => SURF + heightAt(lonOf(x), latOf(z)),
     words: km => L(D.T.ruler[km] || D.T.ruler[50]),
-    taken: (l, r, top, b) => top < EDGE || b > H - EDGE || ui.some(q => l < q.right + UI_GAP && r > q.left - UI_GAP && top < q.bottom + UI_GAP && b > q.top - UI_GAP)
+    taken: (l, r, top, b) => top < EDGE || b > H - EDGE || (cb ? [...ui, cb] : ui).some(q => l < q.right + UI_GAP && r > q.left - UI_GAP && top < q.bottom + UI_GAP && b > q.top - UI_GAP)
       || placed.some(p => l < p[0] + p[2] && r > p[0] && top < p[1] + p[3] + 9 && b > p[1]) });
 }

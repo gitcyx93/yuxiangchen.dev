@@ -13,7 +13,8 @@ export const RULER = {
   at: [22, 112],   // px: the line's left end, from the left edge and from the bottom (above the transport toggle)
   swap: .24,       // s: one step gives way to the next; tokens.json motion.dur
   free: 12,        // px: when its place is taken it moves up (or down) by this much at a time …
-  tries: 14        // … this many times at most
+  tries: 14,       // … this many times at most …
+  aside: [24, 24]  // … and where the whole height is taken (an open card), it moves right by this much, this many times
 };
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -56,8 +57,8 @@ export function rulerStep(lengths, current, r = RULER) {
 const state = { km: 0, from: 0, since: -1, out: null, textW: 0 };
 const ease = x => x * x * (3 - 2 * x); // close to tokens.json motion.ease (cubic-bezier(.4,0,.6,1))
 export function layoutRuler(el, { camera, W, H, t, kmPerUnit, groundY, words, taken, edge = 6 }) {
-  const top = 24, low = 5, x = RULER.at[0];
-  let y = H - RULER.at[1], at = groundUnder(camera, x, y, W, H, groundY), lengths = at && stepLengths(camera, at, W, H, kmPerUnit);
+  const top = 24, low = 5;
+  let x = RULER.at[0], y = H - RULER.at[1], at = groundUnder(camera, x, y, W, H, groundY), lengths = at && stepLengths(camera, at, W, H, kmPerUnit);
   if (!lengths || !lengths.some(Number.isFinite)) { el.classList.add('gone'); return false; }
   const km = rulerStep(lengths, state.km);
   if (km !== state.km) swap(el, km, t, words);
@@ -68,12 +69,20 @@ export function layoutRuler(el, { camera, W, H, t, kmPerUnit, groundY, words, ta
   // clear of the controls and the labels: up (or down) by the least that frees it, measured again where it ends up
   const box = (yy, w) => { const half = state.textW / 2, mid = x + w / 2; return [Math.min(x, mid - half) - 4, Math.max(x + w, mid + half) + 4, yy - top, yy + low]; };
   let w = width();
-  if (taken(...box(y, w))) for (let i = 1; i <= RULER.tries; i++) {
-    const up = y - i * RULER.free, down = y + i * RULER.free;
-    if (up - top > edge && !taken(...box(up, w))) { y = up; break; }
-    if (down + low < H - edge && !taken(...box(down, w))) { y = down; break; }
+  const settle = () => {
+    if (!taken(...box(y, w))) return true;
+    for (let i = 1; i <= RULER.tries; i++) {
+      const up = y - i * RULER.free, down = y + i * RULER.free;
+      if (up - top > edge && !taken(...box(up, w))) { y = up; return true; }
+      if (down + low < H - edge && !taken(...box(down, w))) { y = down; return true; }
+    }
+    return false;
+  };
+  if (!settle()) {
+    for (let i = 1; i <= RULER.aside[1]; i++) { x = RULER.at[0] + i * RULER.aside[0]; if (!taken(...box(y, w))) break; }
+    if (taken(...box(y, w))) { el.classList.add('gone'); return false; }
   }
-  if (y !== H - RULER.at[1]) {
+  if (y !== H - RULER.at[1] || x !== RULER.at[0]) {
     at = groundUnder(camera, x, y, W, H, groundY); const again = at && stepLengths(camera, at, W, H, kmPerUnit);
     if (again && Number.isFinite(again[RULER.steps.indexOf(km)])) { lengths = again; w = width(); }
   }

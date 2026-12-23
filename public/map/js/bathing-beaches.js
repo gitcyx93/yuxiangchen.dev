@@ -31,7 +31,7 @@ export const BATHING_KIT = {
     huts: [
       { a: -.26, e: .35, turn: .04, w: .17, d: .1, h: .064, roof: 'hip', tin: 0x46688a, wall: 0xd9ccb2, cloth: 0x3f6fa0 },
       { a: .02, e: .36, turn: -.14, w: .12, d: .085, h: .058, roof: 'lean', tin: 0xb0915c, wall: 0x9a7650, cloth: 0xe6c25a, reed: true }],
-    shower: { a: -.13, e: .34 }, walk: { a: -.08 } },
+    shower: { a: .17, e: .34 }, walk: { a: -.08 } },
   'kashiwazaki-chuo': { sand: .3, soft: .3, middle: -.2, gap: .13, parasols: [0xd4654a, 0xe8dcc0, 0x5c94a4],
     huts: [], tower: { a: -.36, e: .19 }, shower: { a: -.5, e: .26 } },
   kujiranami: { sand: .32, cover: [138.5105, 37.3556], gap: .1, parasols: [0xb8483c, 0xe8dcc0, 0x3f7a8c],
