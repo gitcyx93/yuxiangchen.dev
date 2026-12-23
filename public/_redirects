@@ -2,3 +2,7 @@
 /niigata-map/* /map/:splat 301
 /breakeven /decide/#breakeven 302
 /breakeven/ /decide/#breakeven 302
+/ja/decide /decide/?lang=ja 302
+/ja/decide/ /decide/?lang=ja 302
+/ja/breakeven /decide/?lang=ja#breakeven 302
+/ja/breakeven/ /decide/?lang=ja#breakeven 302
