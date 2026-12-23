@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>肖像后期</title>
-<meta name="description" content="把一张肖像拆成三层，每一层接受多少，自己定。">
+<meta name="description" content="把一张肖像拆成三层，每一层接受多少，自己定。拍和修要花多少钱、多少时间，也算给你看。">
 <link rel="canonical" href="https://yuxiangchen.dev/portrait-retouch/">
+<link rel="alternate" hreflang="zh-CN" href="https://yuxiangchen.dev/portrait-retouch/">
+<link rel="alternate" hreflang="ja" href="https://yuxiangchen.dev/ja/portrait-retouch/">
 <meta name="robots" content="noindex">
 <style>html, body { margin: 0; } [hidden] { display: none !important; }</style>
 </head>
@@ -34,18 +36,15 @@ img, canvas { display: block; max-width: 100%; }
 .label { font: 400 var(--t-label)/1.4 var(--mono); letter-spacing: 0.08em; color: var(--mute); }
 a { color: var(--ink); text-underline-offset: 0.3em; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; height: var(--bar-h); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .bar-in { height: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-left: var(--gl); padding-right: var(--gr); }
 .bar-in .label:first-child { color: var(--ink); }
 .bar-line { height: 1px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); }
-
 .stage { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--bar-h)); height: calc(100vh - var(--bar-h)); overflow: hidden; }
 .spacers { margin-top: calc(-1 * (100vh - var(--bar-h))); pointer-events: none; }
 .sp { height: 120vh; }
 .scene { position: absolute; inset: 0; container-type: size; transform: translateX(var(--px, 0vw)); transition: transform var(--dur-move) var(--ease); }
-
 /* 字 */
 .step { position: absolute; inset: 0; display: grid; padding: 0 var(--gr) 0 var(--gl); opacity: var(--o, 0); pointer-events: none; }
 .step.on button, .step.on input, .step.on a, .step.on label { pointer-events: auto; }
@@ -67,7 +66,6 @@ button:active { transform: scale(0.97); }
 button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .note, .foot { margin-top: 1.25rem; }
 .note + .note { margin-top: 0.4rem; }
-
 /* 照片和拆出来的三层 */
 .rig-zone { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .rig { --fw: min(29cqw, 30cqh); --spread: 0; --sc: 1; --dock: 0; position: relative; width: var(--fw); aspect-ratio: 3 / 4; transform: translateY(calc(var(--dock) * 36cqh)) scale(calc(1 - var(--dock) * 0.62)); }
@@ -97,7 +95,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .stage.orig #hold, #hold:active { transform: translateX(-50%) scale(0.97); background: var(--ink); color: var(--bg); }
 .stage.orig .ctl output { opacity: 0.3; }
 .ctl output { transition: opacity var(--dur) var(--ease); }
-
 /* 宽屏：字在一边，照片让到另一边 */
 @media (min-width: 1000px) {
   .step { grid-template-columns: 1fr 1fr; column-gap: 4vw; align-items: center; }
@@ -113,14 +110,57 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   .rows { margin-top: 1rem; gap: 0.35rem 1rem; font-size: 0.9375rem; } .ctl { margin-top: 0.75rem; } .presets { margin-top: 1rem; } .note { margin-top: 0.75rem; }
   .rig { --fw: min(29cqw, 34cqh); } .work { top: 3cqh; height: 68cqh; }
 }
+/* 正文：演示拖完，舞台松开，接着往下读。字用亮一点的暖白，数字用等宽体 */
+.read { position: relative; background: var(--bg); color: color-mix(in srgb, var(--ink) 84%, var(--bg)); padding: 0 var(--gr) 14vh var(--gl); line-height: 1.75; }
+.read section { max-width: 84rem; margin: 0 auto; padding-top: clamp(4.5rem, 14vh, 9rem); }
+.read h2 { font: 600 clamp(1.75rem, min(3.4vw, 6.4vh), 5rem)/1.2 var(--sans); color: var(--ink); letter-spacing: -0.01em; text-wrap: balance; }
+.read h3 { font: 600 1.15em/1.4 var(--sans); color: var(--ink); margin: 0 0 0.9rem; }
+.read p { max-width: 34em; text-wrap: pretty; } .read p + p { margin-top: 1.1em; }
+.read :lang(ja) p, .read:lang(ja) p { line-height: 1.85; }
+.read b { font-weight: 600; color: var(--ink); }
+.read sup { font: 400 0.68em/0 var(--mono); margin-inline-start: 0.15em; } .read sup a { text-decoration: none; color: var(--mute); padding: 0.6em 0.25em; } .read sup a:hover { color: var(--ink); }
+.read .num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.read .body { margin-top: 1.5rem; }
+/* 账单：左边是原来，右边是这个做法 */
+.bill { width: 100%; border-collapse: collapse; margin-top: 3rem; text-align: start; line-height: 1.45; }
+.bill th, .bill td { text-align: start; vertical-align: baseline; font-weight: 400; padding: 0.95rem 1.5rem 0.95rem 0; border-top: 1px solid var(--line); }
+.bill thead td { border: 0; } .bill thead th { border: 0; color: var(--ink); font-weight: 600; } .bill thead th:nth-child(2) { color: var(--mute); }
+.bill tbody th { width: 16%; color: var(--mute); } .bill td:nth-child(2) { width: 44%; color: var(--mute); } .bill td:last-child { color: var(--ink); padding-right: 0; }
+.bill td:nth-child(2) .num { color: inherit; } .bill .num { font-size: 1.15em; }
+/* 拖着算：实心是钱，浅的一段是时间折成的钱 */
+.calc .ctl { max-width: none; margin: 0; }
+.dials { display: grid; gap: 1.5rem 4vw; margin-top: 2rem; }
+.dials .ctl output { font-size: clamp(1.75rem, min(3vw, 5vh), 4rem); }
+.bars { margin-top: 2.5rem; display: grid; gap: 1.6rem; }
+.bars .who { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; color: var(--ink); }
+.bars .who .num { font-size: 1.35em; }
+.bars .bar-row { display: flex; height: 1.5rem; margin: 0.45rem 0 0.4rem; background: #24211D; border-radius: 4px; overflow: hidden; }
+.bars i { display: block; height: 100%; min-width: 2px; } .bars .m { background: var(--ink); } .bars .t { background: #8A8375; border-left: 1px solid var(--bg); }
+.bars .part { color: var(--mute); font-size: 0.875em; line-height: 1.5; }
+.swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; margin-inline-end: 0.4em; vertical-align: -0.05em; } .swatch.m { background: var(--ink); } .swatch.t { background: #8A8375; margin-inline-start: 0.6em; }
+.verdict { margin-top: 2.25rem; font-size: 1.2em; color: var(--ink); min-height: 3.5em; }
+.two { display: grid; gap: 3.5rem 5vw; margin-top: 2.5rem; } .two p + h3 { margin-top: 0; }
+.two div > p + p { margin-top: 1.1em; }
+.src { font-size: 0.875em; line-height: 1.6; color: var(--mute); } .src h2 { font-size: 1.15em; }
+.src ol { margin: 1.25rem 0; padding-inline-start: 1.6em; max-width: 62em; } .src li { margin-top: 0.6em; } .src li:target { color: var(--ink); } .src a { overflow-wrap: anywhere; } .src p { max-width: 62em; }
+.ends { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; margin-top: 4rem; }
+.ends a { display: inline-block; padding-block: 0.7em; }
+.bar-in > a { padding: 0.6rem 0; color: var(--ink); font-family: var(--sans); letter-spacing: 0; white-space: nowrap; } #where { margin-inline-start: auto; white-space: nowrap; }
+@media (min-width: 1000px) {
+  .dials { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr 1fr; }
+  .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 5vw; align-items: start; } .lead .body { margin-top: 0.4rem; }
+}
+@media (max-width: 699px) {
+  .bill thead { display: none; } .bill tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 1.25rem; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+  .bill th, .bill td { border: 0; padding: 0; } .bill tbody th { grid-column: 1 / -1; width: auto; color: var(--ink); font-weight: 600; } .bill td:nth-child(2) { width: auto; }
+  .bill td::before { content: attr(data-h); display: block; font-size: 0.8em; color: var(--mute); }
+}
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; } }
 </style>
-
-<nav class="bar" aria-label="页内位置">
-  <div class="bar-in"><span class="label">肖像后期</span><span class="label" id="where">Yahiko · 634 m</span></div>
+<nav class="bar" aria-label="页内位置和语言">
+  <div class="bar-in"><span class="label">肖像后期</span><span class="label" id="where">Yahiko · 634 m</span><a class="label" href="/ja/portrait-retouch/" lang="ja" hreflang="ja">日本語</a></div>
   <div class="bar-line" id="barLine"></div>
 </nav>
-
 <main>
   <div class="stage" id="stage">
     <div class="scene" id="scene">
@@ -138,7 +178,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         </div>
       </div>
     </div>
-
     <section class="step" data-mode="whole" data-side="l" data-name="Yahiko · 634 m"><div class="copy">
       <p class="label">AI × Deterministic</p>
       <h1>AI 编程给确定性。<br>缺少的，生图补上。</h1>
@@ -148,31 +187,26 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         <span class="label us">AI 编程</span><p class="us">给确定性。缺少的东西，生图补上。</p>
       </div>
     </div></section>
-
     <section class="step" data-mode="split" data-side="c" data-name="01 · 拆开"><div class="copy">
       <p class="label">01</p>
       <h2>先拆开。</h2>
       <p class="label foot">Low + Mid + High = Image · 误差 <span id="recon">…</span></p>
     </div></section>
-
     <section class="step" data-mode="mix" data-band="0" data-side="l" data-zoom="1,50,50" data-name="02 · 低频"><div class="copy">
       <p class="label">02 · Low</p>
       <h2>颜色与光影</h2>
       <label class="ctl" for="mLow"><span class="label">接受多少</span><output id="mLowOut" for="mLow">30%</output><input type="range" id="mLow" min="0" max="100" value="30"></label>
     </div></section>
-
     <section class="step" data-mode="mix" data-band="1" data-side="l" data-zoom="1.7,34,36" data-name="03 · 中频"><div class="copy">
       <p class="label">03 · Mid</p>
       <h2>结构</h2>
       <label class="ctl" for="mMid"><span class="label">接受多少</span><output id="mMidOut" for="mMid">50%</output><input type="range" id="mMid" min="0" max="100" value="50"></label>
     </div></section>
-
     <section class="step" data-mode="mix" data-band="2" data-side="l" data-zoom="3.2,30,58" data-name="04 · 高频"><div class="copy">
       <p class="label">04 · High</p>
       <h2>纹理</h2>
       <label class="ctl" for="mHigh"><span class="label">接受多少</span><output id="mHighOut" for="mHigh">72%</output><input type="range" id="mHigh" min="0" max="100" value="72"></label>
     </div></section>
-
     <section class="step" data-mode="mix" data-band="-1" data-side="l" data-zoom="1,50,50" data-name="05 · 你来定"><div class="copy">
       <p class="label" id="readout"></p>
       <h2>接受多少，你来定。</h2>
@@ -182,13 +216,85 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         <button type="button" data-preset="48,67,90">浓</button>
       </div>
       <p class="label note">按住照片，看原图。</p>
-      <p class="label note">演示用的替身供体：照片自身的频带。</p>
-      <p class="note"><a href="/photo-editing/">上一篇：第一个修图的人</a></p>
     </div></section>
   </div>
   <div class="spacers" id="spacers"></div>
 </main>
-
+<article class="read" id="read">
+  <section data-name="要花多少">
+    <div class="lead">
+      <h2>原来要花多少</h2>
+      <div class="body">
+        <p>想要一张这样的照片，原来有两条路：请人拍，或者自己置办一套。</p>
+        <p>在日本请摄影师出门拍一个人，行情是 <span class="num">14,800–18,500</span> 日元<sup><a href="#s1">1</a></sup>，包括事前沟通、拍摄，还有 50 张左右或更多的照片。自己置办，一台机身、一支镜头、一盏灯加起来是 <span class="num">509,080</span> 日元，灯架和柔光箱还没算进去。</p>
+        <p>最容易漏算的是修图的时间。专拍职业头像的摄影师 Rafal Wegiel 说，他过去修一张要 30 到 60 分钟<sup><a href="#s6">6</a></sup>。这还是熟手的速度。</p>
+      </div>
+    </div>
+    <table class="bill">
+      <thead><tr><td></td><th scope="col">自己置办</th><th scope="col">手机加这个做法</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">相机</th><td data-h="自己置办">索尼 α7 IV 机身 <span class="num">361,900</span> 日元<sup><a href="#s2">2</a></sup></td><td data-h="这个做法">手机，已经有的</td></tr>
+        <tr><th scope="row">镜头</th><td data-h="自己置办">85mm F1.8 <span class="num">70,400</span> 日元<sup><a href="#s3">3</a></sup></td><td data-h="这个做法">手机自带的</td></tr>
+        <tr><th scope="row">灯光</th><td data-h="自己置办">外拍灯 AD200ProII <span class="num">76,780</span> 日元<sup><a href="#s4">4</a></sup></td><td data-h="这个做法">现场的光</td></tr>
+        <tr><th scope="row">软件</th><td data-h="自己置办">Photoshop 和 Lightroom 每月 <span class="num">2,380</span> 日元<sup><a href="#s5">5</a></sup></td><td data-h="这个做法">能生图的 AI 每月 <span class="num">3,000</span> 日元<sup><a href="#s7">7</a></sup></td></tr>
+        <tr><th scope="row">拍</th><td data-h="自己置办">布光加拍摄，约 1 小时（估）</td><td data-h="这个做法">一段 17 帧的手机视频，半秒多</td></tr>
+        <tr><th scope="row">修</th><td data-h="自己置办">每张 30–60 分钟<sup><a href="#s6">6</a></sup></td><td data-h="这个做法">拖三根滑条，几分钟（估）</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="calc" data-name="差多少">
+    <h2>把时间也算成钱</h2>
+    <div class="dials">
+      <label class="ctl" for="cN"><span class="label">每月拍一次，一共拍</span><output id="cNOut" for="cN"></output><input type="range" id="cN" min="1" max="60" value="1"></label>
+      <label class="ctl" for="cW"><span class="label">你的一小时值</span><output id="cWOut" for="cW"></output><input type="range" id="cW" min="0" max="6000" step="100" value="1200"></label>
+    </div>
+    <div class="bars" id="bars" aria-live="polite"></div>
+    <p class="label note"><i class="swatch m"></i>花掉的钱<i class="swatch t"></i>花掉的时间，折成钱</p>
+    <p class="verdict" id="verdict"></p>
+  </section>
+  <section data-name="省掉什么">
+    <h2>省得掉的，省不掉的</h2>
+    <div class="two">
+      <div>
+        <h3>省得掉</h3>
+        <p><b>器材。</b>背景虚化、脸上的明暗，拍完再调。不用为了一张照片先买镜头和灯。</p>
+        <p><b>修图的手艺。</b>分层、对齐、不碰到不该动的地方，这些交给程序。你只决定每一层接受多少。</p>
+        <p><b>坐在电脑前的时间。</b>原来一张要修半小时到一小时，换成拖三根滑条。</p>
+      </div>
+      <div>
+        <h3>省不掉</h3>
+        <p><b>按快门的人。</b>要有人走到那里，等到那个表情。</p>
+        <p><b>判断。</b>AI 补上的皮肤和布料是它推测的，相机没有拍到。补多少还像本人，只有看照片的人知道。</p>
+        <p><b>有些照片还是要请摄影师。</b>婚礼没有第二次机会；要布光、要带着人摆动作的拍摄，也得有人在现场。</p>
+      </div>
+    </div>
+  </section>
+  <section class="lead" data-name="做到哪了">
+    <h2>现在做到哪一步</h2>
+    <div class="body">
+      <p>你在上面拖的三层是当场算的：浏览器把照片拆开，再按你给的比例合回去。演示里没有接 AI。那张「原图」已经是修好的成片，加进去的是它自己的纹理。</p>
+      <p>这个方法真正用起来，加进去的是 AI 照着同一张照片画的版本。程序把两张对齐，给每一层的改动设上限，只在选定的范围里合成。</p>
+      <p>第一次做，从试各种办法到选定，用了六天。现在的程序是照着这一张写的，换一张还要重新调。上面写的「几分钟」和算账用的 10 分钟，是把它做成谁都能用的工具以后，修一张要花的时间。</p>
+    </div>
+  </section>
+  <section class="src" data-name="出处">
+    <h2>价格和时间的出处</h2>
+    <ol>
+      <li id="s1"><a href="https://meetsmore.com/services/portrait-photographers"><span lang="ja">ミツモア「プロフィール写真撮影の料金相場」</span></a>，2026 年 12 月 20 日更新，按最近两年的报价算出。去摄影棚拍是 14,800–23,000 日元。</li>
+      <li id="s2"><a href="https://www.sony.jp/ichigan/products/ILCE-7M4/">索尼日本 α7 IV</a>，机身，含税，2026 年 12 月。</li>
+      <li id="s3"><a href="https://www.sony.jp/ichigan/products/SEL85F18/">索尼日本 FE 85mm F1.8</a>，含税，2026 年 12 月。</li>
+      <li id="s4"><a href="https://dc.watch.impress.co.jp/docs/news/1661124.html"><span lang="ja">デジカメ Watch</span></a>，2025 年 2 月上市时的价格。</li>
+      <li id="s5"><a href="https://design-offset.com/adobe-photography-plan-where-to-buy/"><span lang="ja">デザインオフセット</span></a> 整理的 Adobe <span lang="ja">フォトプラン</span>（1TB），含税，2026 年。</li>
+      <li id="s6"><a href="https://retouch4.me/blog/one-hour-per-headshot-not-anymore">Retouch4me, One Hour Per Headshot? Not Anymore.</a>，2026 年 3 月。这家公司卖自动修图软件。</li>
+      <li id="s7"><a href="https://ai.zenken.co.jp/post/chatgpt-plan-comparison/"><span lang="ja">ゼンケンAI</span></a> 整理的 ChatGPT Plus 月费，2026 年 10 月。</li>
+    </ol>
+    <p>算的时候，请人拍取 14,800 和 18,500 的中间，每次花 2 小时：拍 1 小时，联系和来回 1 小时。自己置办每次 1 小时 45 分：拍 1 小时，修 45 分钟。手机加这个做法每次 10 分钟。除了修图的时间，这几个小时数都是估的。学布光和修图的时间没有算。1,200 日元接近 2026 年度日本<a href="https://www.mhlw.go.jp/stf/newpage_75950.html">最低工资的全国平均 1,177 日元</a>。</p>
+    <div class="ends">
+      <button type="button" id="again">回到开头，再拖一次</button>
+      <a href="/photo-editing/">上一篇：第一个修图的人</a>
+    </div>
+  </section>
+</article>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -196,7 +302,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   const span = (p, a, b) => clamp((p - a) / (b - a));
   const smooth = (t) => t * t * (3 - 2 * t);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   function blur(src, w, h, sigma) {
     const r = Math.ceil(sigma * 3), k = new Float32Array(2 * r + 1);
     let sum = 0;
@@ -223,7 +328,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     }
     ctx.putImageData(img, 0, 0);
   }
-
   /* 融合：O = I + Σ w·clamp(D − I)。分割线左边保持原图 */
   let fx = null, orig = false;
   const knobs = ['mLow', 'mMid', 'mHigh'], presets = [...document.querySelectorAll('[data-preset]')];
@@ -263,7 +367,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   $('hold').addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); see(true); } });
   $('hold').addEventListener('keyup', () => see(false)); $('hold').addEventListener('blur', () => see(false));
   knobs.forEach((id) => $(id).addEventListener('input', () => { orig = false; }));
-
   function decompose() {
     const w = 543, h = 724, ctx = $('cLow').getContext('2d', { willReadFrequently: true });
     ctx.drawImage($('whole'), 0, 0, w, h);
@@ -295,7 +398,6 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   };
   addEventListener('pagereveal', (e) => { const vt = e.viewTransition; if (vt) vt.finished.then(start, start); else start(); }, { once: true });
   setTimeout(start, 1500);   // 不支持 pagereveal 的浏览器
-
   /* 舞台状态由当前这一段决定。每一段在页面上只是一截空白，字都在舞台里 */
   const rig = $('rig'), layers = [...rig.querySelectorAll('.layer')], steps = [...document.querySelectorAll('.step')];
   const spacers = steps.map((s) => { const d = document.createElement('div'); d.className = 'sp'; d.dataset.mode = s.dataset.mode; $('spacers').append(d); return d; });
@@ -325,7 +427,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     scene.style.setProperty('--px', side === 'l' ? '23vw' : side === 'r' ? '-23vw' : '0vw');
     if (first) { scene.dataset.placed = '1'; scene.getBoundingClientRect(); requestAnimationFrame(() => { scene.style.transition = ''; }); }
   }
-
+  const sections = [...document.querySelectorAll('.read [data-name]')];
   let queued = false;
   function tick() {
     queued = false;
@@ -341,11 +443,41 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     steps.forEach((s, i) => s.classList.toggle('on', i === cur));
     const r = spacers[cur].getBoundingClientRect();
     setStage(steps[cur], still ? 1 : clamp((vh * 0.5 - r.top) / (r.height * 0.75)));
+    for (const s of sections) if (s.getBoundingClientRect().top < vh * 0.5) $('where').textContent = s.dataset.name;
   }
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
   addEventListener('scroll', ask, { passive: true });
   addEventListener('resize', ask);
   tick();
+  /* 把时间也算成钱：三种办法，钱加时间。hire 是一次的价；gear 是先付一笔，再按月付软件；phone 只有月费 */
+  const WAYS = [
+    { name: '请摄影师来拍', once: 0, each: 16650, h: 2 },
+    { name: '自己置办器材', once: 361900 + 70400 + 76780, each: 2380, h: 1.75 },
+    { name: '手机加这个做法', once: 0, each: 3000, h: 1 / 6 },
+  ];
+  const yen = (v) => Math.round(v).toLocaleString('en-US') + ' 日元';
+  const hours = (h) => h < 1 ? Math.round(h * 60) + ' 分钟' : (Math.round(h * 10) / 10).toLocaleString('en-US') + ' 小时';
+  $('bars').innerHTML = WAYS.map((w) => `<div><div class="who"><span>${w.name}</span><span class="num"></span></div><div class="bar-row"><i class="m"></i><i class="t"></i></div><div class="part"></div></div>`).join('');
+  const rows = [...$('bars').children];
+  function count() {
+    const n = +$('cN').value, wage = +$('cW').value;
+    $('cNOut').textContent = n + ' 次'; $('cWOut').textContent = yen(wage);
+    const sums = WAYS.map((w) => ({ m: w.once + w.each * n, t: w.h * n * wage, h: w.h * n }));
+    const max = Math.max(...sums.map((s) => s.m + s.t));
+    rows.forEach((row, i) => {
+      const { m, t, h } = sums[i];
+      row.querySelector('.num').textContent = yen(m + t);
+      row.querySelector('.m').style.width = m / max * 100 + '%'; row.querySelector('.t').style.width = t / max * 100 + '%'; row.querySelector('.t').hidden = !t;
+      row.querySelector('.part').textContent = `付出 ${yen(m)}，花 ${hours(h)}`;
+    });
+    const [hire, gear] = WAYS, even = Math.ceil(gear.once / (hire.each - gear.each + (hire.h - gear.h) * wage));
+    $('verdict').textContent = n < even
+      ? `要拍到第 ${even} 次，自己置办才比每次请人划算。`
+      : `第 ${even} 次起，自己置办比每次请人划算。手机加这个做法，到现在一共花了 ${yen(sums[2].m)}。`;
+  }
+  for (const id of ['cN', 'cW']) $(id).addEventListener('input', count);
+  count();
+  $('again').addEventListener('click', () => scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }));
 })();
 </script>
 </body>

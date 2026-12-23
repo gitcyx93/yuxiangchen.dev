@@ -34,6 +34,7 @@ export type About = {
 
 const PHOTO = '/portrait-retouch/portrait.webp';
 const RETOUCH = '/portrait-retouch/';
+const RETOUCH_JA = '/ja/portrait-retouch/';
 const MAIL = { label: 'chen@yuxiangchen.dev', href: 'mailto:chen@yuxiangchen.dev' };
 const GITHUB = { label: 'GitHub', href: 'https://github.com/gitcyx93' };
 const ARCHIVE = 'https://github.com/gitcyx93/niigata-data-archive';
@@ -124,7 +125,7 @@ export const ABOUT: Record<Lang, About> = {
     name: 'Chen Yuxiang',
     nameLocal: '陳宇翔',
     lede: ['中国出身、新潟在住。', 'MBA 在学中。', '元フォトグラファー。', 'いまは iOS と Mac のアプリを作っています。'],
-    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH, hrefLang: 'zh-CN', caption: 'この写真の仕上げ方（簡体字中国語）' },
+    photo: { src: PHOTO, alt: '弥彦山の山頂標識の前に立つ陳宇翔', href: RETOUCH_JA, hrefLang: 'ja', caption: 'この写真の仕上げ方' },
     labels: { work: 'いま作っているもの', contact: '連絡先', langs: '言語' },
     work: [
       { name: 'iOS / Mac アプリ', desc: '' },
@@ -141,7 +142,7 @@ export const ABOUT: Record<Lang, About> = {
       { name: '新潟立体マップ', desc: '県まるごと、歩いて入れる地図に。', links: [{ label: '開く（一部は中国語）', href: `${MAP}#ja`, hrefLang: 'ja' }], meta: '制作中' },
       { name: '新潟を訪れる外国人客', desc: 'どこから来て、どこへ行き、どの季節に来るのか。観光庁のデータで描きました。', links: [{ label: '開く（簡体字中国語）', href: INBOUND, hrefLang: 'zh-CN' }], meta: '下書き' },
       { name: '写真編集の小史', desc: '今日からさかのぼって、人が写真をどう直してきたかを見ます。', links: [{ label: '開く（簡体字中国語）', href: PHOTO_EDITING, hrefLang: 'zh-CN' }], meta: '下書き' },
-      { name: 'ポートレートの仕上げ', desc: '一枚の肖像を三層に分け、各層をどこまで受け入れるかは自分で決めます。', links: [{ label: '開く（簡体字中国語）', href: RETOUCH, hrefLang: 'zh-CN' }], meta: '下書き' },
+      { name: 'ポートレートの仕上げ', desc: '一枚の肖像を三層に分け、各層をどこまで受け入れるかは自分で決めます。', links: [{ label: '開く', href: RETOUCH_JA, hrefLang: 'ja' }], meta: '下書き' },
       { name: '新潟データアーカイブ', desc: '公開データで描いた、初期の新潟のグラフ。', links: [{ label: 'GitHub', href: ARCHIVE }], meta: 'アーカイブ' },
     ],
     contact: [MAIL, GITHUB],
