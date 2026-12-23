@@ -275,7 +275,19 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .use { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 #income .effect { margin-top: 8px; font-weight: 600; min-height: 22px; }
 #income .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-#income .top h2 { margin: 0; } #income .top h2 span { margin-left: 8px; font-weight: 400; }
+#income .top h2 { margin: 0; }
+#income .top { gap: 8px; } #income .top .btn { padding: 2px 10px; font-size: 14px; }
+#income .tiername { margin-bottom: 4px; }
+#income .rename { width: 100%; padding: 1px 5px; border: 1px solid transparent; border-radius: 5px; background: none; text-overflow: ellipsis; }
+#income .rename:hover, #income .rename:focus { background: var(--key); border-color: var(--key-edge); }
+#income .top .rename { flex: 1; font-weight: 600; }
+#income .cost { grid-template-columns: minmax(0, 1fr) auto auto 98px 68px; }
+#income .cost > label { display: none; } #income .cost .rename { margin-left: -6px; text-align: start; font-weight: 400; box-shadow: none; cursor: text; }
+#income .cost .rename:not(:hover, :focus) { background: none; border-color: transparent; }
+#income .cost > .btn { padding: 0 6px; border-color: transparent; background: none; box-shadow: none; color: var(--mute); }
+#income .cost > .btn:hover { background: var(--well); color: var(--ink); }
+#income .more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+#income .more .btn { padding: 2px 12px; }
 @media (min-height: 791px) { #income .line:not(.head) { padding-block: 11px 9px; } }
 
 /* 窄屏：一列，每个项目上下排 */
@@ -339,6 +351,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #books .go:hover { text-decoration: underline; text-underline-offset: 3px; }
 #books .go[aria-current=true] { font-weight: 600; }
 #books .card .btn { padding: 1px 10px; font-size: 14px; }
+#books .card h2 { margin: 6px 0 0; font-size: 13px; color: var(--mute); }
+#books .card h2 ~ h2 { margin-top: 14px; }
 #books .card > .btn { margin-top: 10px; }
 #books .status { margin-inline-start: 6px; font-size: 14px; color: var(--mute); }
 #books .status.bad { color: var(--ink); font-weight: 600; }
@@ -352,14 +366,14 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 <header>
   <div id="books"></div>
   <div id="views" class="pick" role="tablist">
-    <button role="tab" data-view="compare" aria-selected="true" aria-controls="compare">比较</button>
-    <button role="tab" data-view="income" aria-selected="false" aria-controls="income">收入</button>
+    <button role="tab" data-view="compare" aria-selected="true" aria-controls="compare">方案比较</button>
+    <button role="tab" data-view="income" aria-selected="false" aria-controls="income">盈亏平衡</button>
   </div>
   <button id="undo" class="btn" disabled>撤销</button>
 </header>
 <main>
-  <section id="compare" role="tabpanel" aria-label="比较"></section>
-  <section id="income" role="tabpanel" aria-label="收入"></section>
+  <section id="compare" role="tabpanel" aria-label="方案比较"></section>
+  <section id="income" role="tabpanel" aria-label="盈亏平衡"></section>
   <aside id="editor" aria-label="编辑"></aside>
 </main>
 <script>
@@ -698,8 +712,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
-// 公开版的示例：虚构的一人工作室。tools/build-single.mjs 拼公开版时用它顶替 sample.js。
-// 不能出现真实的个人数字和项目；app/checks/whole.cjs 会查。价格来源和 sample.js 相同。
+// 现成的例子，数都是虚构的或有公开出处的，不能出现真实的个人数字和项目；app/checks/whole.cjs 会查。
+// 公开版不带 sample.js，第一次打开就用这里的第一个。每个例子写明先看哪一页：compare 方案比较，income 盈亏平衡。
 (function (root) {
   const num = (from) => (v, note) => ({ v, from, note });
   const found = num('found'), guess = num('guess'), none = num('none');
@@ -733,8 +747,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   const cut = found(22, 'ココナラ 含税手续费（官方公告，2021-04 起，coconala.com/news/532）。ランサーズ 从 2026-12 起是 19.8%。');
   const noFans = '没有粉丝的个人能有多少，没查到。', orders = '新手每月接到几单没查到。';
-  const decision = {
-    v: 1, id: 'sample', name: '例子：买哪台电脑',
+  const computer = {
+    v: 1, id: 'computer', name: '买哪台电脑',
     T: guess(36, '用三年再卖掉。'),
     shared: {
       w: guess(2500, '每月 400,000 日元除以 160 小时。' + eg),
@@ -788,8 +802,89 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     ],
     tier: 'mid',
   };
-  const api = { decision };
-  if (typeof module !== 'undefined') module.exports = api; else root.Sample = api;
+  // ── 下面几个只有一两个方案，共用的写法 ──
+  const shared = (w, free, note = eg) => ({ w: guess(w, note), kwh: computer.shared.kwh, rate: computer.shared.rate, free: guess(free, '每月能花在一个项目上的小时数。') });
+  const laptop = { id: 'laptop', name: '笔记本电脑', sell: guess(80000, eg), keep: guess(75, '每过一年，转手价剩下前一年的几成。'), watt: guess(40, '插个功率计就能换成真数。'), upkeep: guess(0, '现状，不多出来。') };
+  const fee = (id, name, n) => ({ id, name, kind: 'rent', monthly: n, hourly: guess(0, '按月付，不按小时。'), cap: guess(null, '没有封顶。'), upkeep: guess(0, '不用维护。') });
+  const zero = guess(0, '没有。');
+
+  const camera = {
+    v: 1, id: 'camera', name: '相机，买还是租', T: guess(48, '用四年再卖掉。'), shared: shared(2000, 40),
+    tasks: [{ id: 'shoot', name: '用相机拍摄', hours: guess(4, '一年拍 6 次，每次 8 小时，平均到每月。手机能应付的不算。'), must: true }],
+    owned: [],
+    options: [
+      { id: 'stay', slot: 0, name: '每次去租', base: true, keeps: [], by: { shoot: 'rental' }, saves: {}, items: [{
+        id: 'rental', name: '租相机和镜头', kind: 'rent', monthly: zero,
+        hourly: found(3950, '同一套，三泊四日起，每次 31,600 日元（Rentio，2026-12），按一次拍 8 小时摊。'), cap: guess(null, '没有封顶。'),
+        upkeep: guess(0.5, '下单、收货、寄回，每次 1 小时，一年 6 次。') }] },
+      { id: 'buy', slot: 1, name: '买新的', base: false, keeps: [], by: { shoot: 'body' }, saves: {}, items: [{
+        id: 'body', name: 'α7 IV 和 24-70mm', kind: 'buy',
+        price: found(649000, '机身 361,900（ソニーストア）加 FE 24-70mm F2.8 GM II 287,100（ケーズデンキ），2026-12。'),
+        extra: guess(30000, '存储卡、备用电池、包，当作卖不掉。'),
+        keep: guess(82, '参照：2021 年底发售的 α7 IV 机身，现在回收价约 119,000 到 156,000 日元（PRICE BASE、ネットオフ，2026）。'),
+        watt: zero, upkeep: zero }, fee('care', '保养和保险', guess(1000, '清洁、修理、保险平均到每月。'))] },
+    ],
+    projects: [], tier: 'mid',
+  };
+
+  const usd = '，按 1 美元 158 日元加一成消费税折算。';
+  const aiSave = (v) => ({ work: guess(v, '减去检查和返工以后，净省下来的。记一周就能换成真数。') });
+  const subs = {
+    v: 1, id: 'ai', name: 'AI 订阅，订不订', T: guess(12, '先看一年。'), shared: shared(2000, 40),
+    tasks: [{ id: 'work', name: '能交给 AI 帮忙的活', hours: guess(40, eg), must: true }],
+    owned: [laptop],
+    options: [
+      { id: 'stay', slot: 0, name: '不订', base: true, items: [], keeps: ['laptop'], by: { work: 'laptop' }, saves: {} },
+      { id: 'pro', slot: 1, name: '每月 20 美元', base: false, keeps: ['laptop'], by: { work: 'pro' }, saves: aiSave(0.12),
+        items: [fee('pro', 'Claude Pro 或 ChatGPT Plus', found(3480, '每月 20 美元' + usd))] },
+      { id: 'max', slot: 2, name: '每月 100 美元', base: false, keeps: ['laptop'], by: { work: 'max' }, saves: aiSave(0.2),
+        items: [fee('max', 'Claude Max', found(17380, '每月 100 美元，用量是 Pro 的 5 倍（claude.com，2026-10）' + usd))] },
+    ],
+    projects: [], tier: 'mid',
+  };
+
+  // 只看盈亏平衡的：一个「现在这样」就够
+  const solo = (id, name, w, free, items, tasks, projects, note) => ({
+    v: 1, id, name, T: guess(36, '看三年。'), shared: shared(w, free, note), owned: [laptop], projects, tier: 'mid',
+    tasks: tasks.map(([t, n, h]) => ({ id: t, name: n, hours: guess(h, eg), must: true })),
+    options: [{ id: 'stay', slot: 0, name: '现在这样', base: true, items, keeps: ['laptop'], by: Object.fromEntries(tasks.map(([t]) => [t, 'laptop'])), saves: {} }],
+  });
+  const service = (id, name, need, plan, n) => ({ id, name, needs: [need], way: 'service',
+    start: guess(plan[0], eg), ramp: guess(plan[1], '慢慢攒评价和回头客。'), build: guess(plan[2], eg), upkeep: guess(plan[3], '回复询问、上新、记账。'), nums: n });
+  const eg3 = (a, b, c, note = eg) => three(guess, a, b, c, note);
+
+  const shoot = solo('photo', '摄影接单', 1875, 120, [
+    fee('soft', '修图软件', found(2380, 'Photoshop 和 Lightroom 的 フォトプラン，含税（デザインオフセット 整理，2026）。')),
+    fee('gear', '器材折旧', guess(8500, '机身、85mm 镜头、一盏灯共 509,080 日元（ソニー、デジカメ Watch），按用五年摊。')),
+    fee('misc', '保险和杂费', guess(5000, eg)),
+  ], [['edit', '修图和沟通', 60]], [
+    service('portrait', '上门拍人像', 'edit', [1, 3, 20, 4], {
+      orders: eg3(2, 6, 15), price: tiers(found(14800, '上门拍人像的行情下限（ミツモア，2026-12）。'), guess(16650, '14,800 和 18,500 的中间（ミツモア，2026-12）。'), found(18500, '上门拍人像的行情上限（ミツモア，2026-12）。')),
+      cut: tiers(cut, cut, guess(0, '自己的客人，不经过平台。')), acquire: same(zero), material: eg3(1000, 1000, 1000, '来回交通。'), hours: eg3(4, 3, 2.5, '拍 1 小时，路上和修图 2 小时。') }),
+    service('event', '活动跟拍', 'edit', [2, 3, 10, 2], {
+      orders: eg3(0.5, 1, 3), price: eg3(30000, 40000, 60000), cut: same(guess(0, '熟人介绍，不经过平台。')), acquire: same(zero), material: eg3(2000, 2000, 2000, '来回交通。'), hours: eg3(12, 10, 8, '拍半天，挑片修图半天。') }),
+  ], '每月 300,000 日元除以 160 小时。' + eg);
+
+  const baseCut = same(found(6.6, 'BASE スタンダードプラン：支付 3.6% 加服务费 3%，另外每单 40 日元算在材料里（atsoho，2026-07）。'));
+  const shop = solo('shop', '网店卖手作', 1500, 80, [fee('pack', '包装和杂费', guess(3000, eg)), fee('site', '开店月费', found(0, 'BASE スタンダードプラン 没有月费（atsoho，2026-07）。'))], [['ship', '看店和发货', 30]], [
+    service('small', '手作饰品', 'ship', [1, 4, 30, 6], {
+      orders: eg3(8, 25, 70), price: eg3(2500, 3000, 3500), cut: baseCut, acquire: same(zero),
+      material: eg3(1080, 1080, 1080, '材料 800（估），加クリックポスト邮费 240（日本郵便，2026-10 起）和支付的 40。'), hours: eg3(1.2, 0.8, 0.5, '做、拍照、打包。') }),
+    service('order', '定做', 'ship', [2, 4, 10, 2], {
+      orders: eg3(1, 3, 8), price: eg3(10000, 12000, 15000), cut: baseCut, acquire: same(zero),
+      material: eg3(3280, 3280, 3280, '材料 3,000（估），加邮费 240 和支付的 40。'), hours: eg3(6, 5, 4, '含沟通。') }),
+  ], '每月 240,000 日元除以 160 小时。' + eg);
+
+  const free = (p) => ({ ...p, needs: ['dev'] });
+  const maker = solo('maker', '一个人做 App', 2500, 80, [{ ...token(), monthly: found(17380, 'Claude Max 每月 100 美元（claude.com，2026-10）' + usd) }], [['dev', '开发', 100]],
+    [free(computer.projects[0]), free(computer.projects[2])], '每月 400,000 日元除以 160 小时。' + eg);
+
+  const list = [
+    { view: 'compare', decision: computer }, { view: 'compare', decision: camera }, { view: 'compare', decision: subs },
+    { view: 'income', decision: shoot }, { view: 'income', decision: shop }, { view: 'income', decision: maker },
+  ];
+  const api = { list };
+  if (typeof module !== 'undefined') module.exports = api; else { root.Examples = api; root.Sample ||= { decision: computer }; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
@@ -1091,11 +1186,13 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const now = tokenCost(base), token = tokenCost(o), again = now * pct(o.reuse);
     const own = sum(d.owned.filter((x) => o.keeps.includes(x.id)).map((x) => power(d, o, x)));
     const old = sum(d.owned.filter((x) => base.keeps.includes(x.id)).map((x) => power(d, base, x)));
-    const add = sum(o.items.filter((i) => i.id !== 'token').map((i) => device(d, o, i)));
-    const cash = token + own + add, labor = val(d.shared.w) * WORK;
+    // 现状里也有的月费（房租、软件）是固定费，和选哪个方案无关
+    const same = new Set(base.items.map((i) => i.id)), cost = (f) => sum(o.items.filter((i) => i.id !== 'token' && f(i)).map((i) => device(d, o, i)));
+    const fixed = cost((i) => same.has(i.id)), add = cost((i) => !same.has(i.id));
+    const cash = token + own + fixed + add, labor = val(d.shared.w) * WORK;
     const kept = now - token;
     return {
-      token, power: own, device: add, labor, cash, all: cash + labor,
+      token, power: own, fixed, device: add, labor, cash, all: cash + labor,
       saved: now > 0 ? (kept + again) / now : 0, // 工具替掉的 token，占现在的几成
       kept, again,
       output: again < now ? now / (now - again) : Infinity, // 同样的 token 能做几倍的事
@@ -1261,6 +1358,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     d.id = uid(); d.name = freeName(book, `${d.name} 副本`);
     return { ...book, list: book.list.toSpliced(at + 1, 0, d), current: d.id };
   }
+  // 放一份现成的进来；已经有同编号的就只是切过去，不盖掉改过的
+  const adopt = (book, d) => (get(book, d.id) ? select(book, d.id) : { ...book, list: [...book.list, clone(d)], current: d.id });
   const rename = (book, id, name) => (name.trim() ? put(book, { ...get(book, id), name: name.trim() }) : book);
   // 删掉最后一个时补一个空的，页面总有东西可编辑
   function remove(book, id = book.current) {
@@ -1336,7 +1435,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     } catch { return fail('空间满了，或浏览器不允许。请导出。'); }
   }
 
-  const Store = { KEY, MAX_OPTIONS, uid, token, check, get, put, select, create, copy, rename, remove, unexported, load, save, export: exportBook, import: importBook };
+  const Store = { KEY, MAX_OPTIONS, uid, token, check, get, put, select, create, copy, adopt, rename, remove, unexported, load, save, export: exportBook, import: importBook };
   if (typeof module !== 'undefined') module.exports = Store; else root.Store = Store;
 })(typeof self !== 'undefined' ? self : this);
 </script>
@@ -1367,6 +1466,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   let dec = null, res = null, needs = {}, book = 'cash', view = null, hover = null, busy = false, anim = 0;
 
   const T = () => dec.T.v;
+  const hasToken = () => dec.options.some((o) => o.items.some((i) => i.id === 'token'));
   const opt = (id) => dec.options.find((o) => o.id === id);
   const slot = (id) => 's' + (opt(id) || { slot: 0 }).slot;
   const base = () => dec.options.find((o) => o.base);
@@ -1417,7 +1517,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     for (const [k, t] of ths) { const c = el('th', 'c-' + k, t); c.scope = 'col'; h.append(c); ui.th[k] = c; }
     ui.body = ui.table.createTBody();
     tipOn(ui.th.pb, () => ['回本', '不靠卖掉设备，累计净收益回到零要多久。']);
-    tipOn(ui.th.token, () => ['每月替掉多少 token 才够本', `用满 ${T()} 个月再卖掉，正好不亏。不算项目收入，也不算已经省下的时间。`]);
+    tipOn(ui.th.token, () => [hasToken() ? '每月替掉多少 token 才够本' : '每月要多进多少钱才够本', `用满 ${T()} 个月再卖掉，正好不亏。不算项目收入，也不算已经省下的时间。`]);
     tipOn(ui.th.hours, () => ['每月省几小时才够本', '和左边一列各自单独够本，做到一个就行。']);
     tipOn(ui.th.inc, () => ['其中收入', '净收益里来自收入预计的部分。']);
 
@@ -1497,7 +1597,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const vals = ranked.map((id) => by[id][book].net), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), span = hi - lo || 1;
     const showInc = dec.tier !== 'off' && res.options.some((o) => Math.abs(income(o, 'cash')) > 0.5 || Math.abs(income(o, 'time')) > 0.5);
     ui.table.classList.toggle('no-inc', !showInc); ui.table.classList.toggle('no-hours', book === 'cash');
-    put(ui.th.net, `用 ${T()} 个月`);
+    put(ui.th.net, `用 ${T()} 个月`); put(ui.th.token, hasToken() ? '够本：每月替掉 token' : '够本：每月多进');
 
     for (const id in ui.rows) if (!by[id]) { ui.rows[id].tr.remove(); delete ui.rows[id]; }
     ids.forEach((id, i) => {
@@ -1546,7 +1646,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const none = want == null;
     g.now.hidden = g.m.hidden = none || want === 0;
     g.v.parentNode.title = none || want === 0 ? '' : `现在填的是每月 ${short(now)}`;
-    put(g.v, none ? '' : want === 0 ? '不用省' : text(want));
+    put(g.v, none ? '' : want === 0 ? (hasToken() ? '不用省' : '已经够本') : text(want));
     if (none || want === 0) return;
     put(g.now, `现在 ${now < 0 ? '−' : ''}${short(Math.abs(now))}`);
     g.m.firstChild.style.width = Math.max(0, Math.min(1, now / want)) * 100 + '%';
@@ -1706,7 +1806,36 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const tier = () => (TIERS[d.tier] ? d.tier : 'low');
   const base = () => d.options.find((o) => o.base);
   const option = () => d.options.find((o) => o.id === plan) || base();
+  const fixed = () => base().items.filter((i) => i.id !== 'token' && i.kind === 'rent'); // 每月固定费
+  const token = () => base().items.find((i) => i.id === 'token');
   const mine = () => d.owned.filter((x) => base().keeps.includes(x.id));
+  // 固定费每个方案都有同样的一份，改一处就一起改
+  const eachItem = (id, f) => ({ ...d, options: d.options.map((o) => ({ ...o, items: o.items.flatMap((i) => (i.id === id ? f(i) : [i])) })) });
+  const newId = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const NEW = {
+    service: ['按单卖', { orders: 5, price: 5000, cut: 0, acquire: 0, material: 0, hours: 2 }],
+    app: ['订阅', { downloads: 100, pay: 3, price: 500, cut: 15, stay: 80, fixed: 0 }],
+    ads: ['广告', { visits: 10000, rpm: 200, block: 35, traffic: 0 }],
+  };
+  const none = (v) => ({ v, from: 'none', note: '' });
+  let focus = null; // 新加的那一项，画出来以后让人直接改名字
+  function addProject(way) {
+    const [name, n] = NEW[way], id = newId(); page = focus = id;
+    const nums = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, { low: none(v), mid: none(v), high: none(v) }]));
+    send({ ...d, projects: [...d.projects, { id, name: '新项目：' + name, needs: [], way, start: none(1), ramp: none(0), build: none(0), upkeep: none(0), nums }] }, true);
+  }
+  function addCost() {
+    const id = focus = newId(), item = () => ({ id, name: '新的固定费', kind: 'rent', monthly: none(0), hourly: none(0), cap: none(null), upkeep: none(0) });
+    send({ ...d, options: d.options.map((o) => ({ ...o, items: [...o.items, item()] })) }, true);
+  }
+  function nameBox(id, label, now, on) {
+    const i = el('input', 'rename'); i.value = now; i.setAttribute('aria-label', label); i.autocomplete = 'off';
+    i.onchange = () => { const v = i.value.trim(); if (v && v !== now) on(v); else i.value = now; };
+    i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
+    if (focus === id) { focus = null; requestAnimationFrame(() => { i.focus(); i.select(); }); }
+    return i;
+  }
+  const button = (text, on, label) => { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = on; if (label) b.setAttribute('aria-label', label); return b; };
   function send(next, done) { busy = !done; onChange(next, { done }); }
 
   // ── 建一次 ──
@@ -1723,7 +1852,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const row = (into, opt) => { const e = el('div'); into.append(e); return F.mount(e, opt); };
 
   function build() {
-    ui = { rows: {}, own: {}, plans: {} };
+    ui = { rows: {}, own: {}, fix: {}, plans: {} };
     const left = el('div', 'left'), right = el('div', 'right');
     ui.cash = answer('只算现金'); ui.all = answer('加上人力');
     ui.tier = picker('收入按哪一档', Object.entries(TIERS), (k) => send({ ...d, tier: k }, true));
@@ -1731,7 +1860,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const head = add(el('div', 'line head'), el('h2', '', '收入预计'), add(el('div'), ui.tier.box, el('span', 'say', '到刻线就补上缺口，斜线是做不完的')), add(el('div'), el('h2', '', '每小时赚'), ui.wage));
     ui.list = el('div', 'list');
     d.projects.forEach((p, k) => ui.list.append(line(p, k)));
-    add(left, el('h1', '', '每月至少赚多少才不亏？'), add(el('div', 'answers'), ui.cash.box, ui.all.box), head, ui.list);
+    const more = add(el('div', 'more'), el('span', '', '加项目'), ...Object.keys(NEW).map((k) => button(NEW[k][0], () => addProject(k), '加项目：' + NEW[k][0])));
+    add(left, el('h1', '', '每月至少赚多少才不亏？'), add(el('div', 'answers'), ui.cash.box, ui.all.box), head, ui.list, more);
     right.append(costs(), ...d.projects.map(details));
     host.replaceChildren(left, right);
   }
@@ -1757,9 +1887,14 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   function costs() {
     const box = ui.costs = el('section');
-    box.append(el('h2', '', '每月成本'));
-    ui.token = row(box, { label: 'token', unit: '日元', step: 500, digits: 0, onChange: (n, { done }) => send(I.setToken(d, n), done) });
+    box.append(add(el('div', 'top'), el('h2', '', '每月成本'), button('加一项', addCost, '加一项每月成本')));
+    ui.token = token() && row(box, { label: 'token', unit: '日元', step: 500, digits: 0, onChange: (n, { done }) => send(I.setToken(d, n), done) });
     ui.labor = row(box, { label: '自己的人力', unit: '日元', step: 10000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], times(n, 1 / I.WORK)), done) });
+    for (const x of fixed()) {
+      const f = ui.fix[x.id] = row(box, { label: x.name, unit: '日元', step: 500, digits: 0, onChange: (n, { done }) => send(eachItem(x.id, (i) => [{ ...i, monthly: n }]), done) });
+      f.el.classList.add('cost');
+      f.el.prepend(nameBox(x.id, '固定费名字', x.name, (name) => send(eachItem(x.id, (i) => [{ ...i, name }]), true)), button('×', () => send(eachItem(x.id, () => []), true), '删掉' + x.name));
+    }
     for (const x of mine()) {
       const k = d.owned.indexOf(x);
       ui.own[x.id] = row(box, { label: x.name, unit: '瓦', step: 1, max: 2000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['owned', k, 'watt'], n), done) });
@@ -1768,6 +1903,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     ui.kwh = shared('kwh', '电价', '日元/度', 1, 200);
     ui.free = shared('free', '每个项目能给', '小时/月', 1, 730);
 
+    if (!token() || d.options.length < 2) return box; // 没有别的方案可比，就没有这一块
     const snow = el('div', 'snow'); snow.append(el('h2', '', '再投算力'));
     const list = el('div', 'plans');
     for (const o of d.options) {
@@ -1791,9 +1927,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   function details(p, k) {
     const box = el('section', 'details'), r = ui.rows[p.id], back = el('button', 'btn', '回到成本');
+    r.title = nameBox(p.id, '项目名字', p.name, (v) => send(F.put(d, ['projects', k, 'name'], v), true));
+    const drop = button('删除', () => { page = null; send({ ...d, projects: d.projects.filter((x) => x.id !== p.id) }, true); }, '删掉' + p.name);
     back.type = 'button'; back.onclick = () => { page = null; paint(); r.name.focus(); };
     r.page = box; r.tierName = el('span', 'say'); r.fields = [];
-    box.append(add(el('div', 'top'), add(el('h2', '', p.name), r.tierName), back));
+    box.append(add(el('div', 'top'), r.title, drop, back), add(el('div', 'tiername'), r.tierName));
     for (const [key, label, unit, step, max] of NUMS[p.way]) r.fields.push([() => I.pick(d.projects[k].nums[key], tier()),
       row(box, { label, unit, step, max: max || Infinity, onChange: (n, { done }) => send(F.put(d, ['projects', k, 'nums', key, tier()], n), done) })]);
     for (const [key, label, unit, step, max] of PLAN) r.fields.push([() => d.projects[k][key],
@@ -1808,7 +1946,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function paint() {
     const o = option(), b = I.breakeven(d, o.id), t = tier(), w = I.val(d.shared.w);
     const cash = I.cover(d, b.cash, t), all = I.cover(d, b.all, t);
-    const parts = [`token ${yen(b.token)}`, `电费 ${yen(b.power)}`]; if (b.device) parts.push(`${o.name} ${yen(b.device)}`);
+    const parts = []; if (token()) parts.push(`token ${yen(b.token)}`); if (b.fixed) parts.push(`固定费 ${yen(b.fixed)}`); if (mine().length) parts.push(`电费 ${yen(b.power)}`); if (b.device) parts.push(`${o.name} ${yen(b.device)}`);
     fill(ui.cash, b.cash, cash, parts.join(' ＋ ')); fill(ui.all, b.all, all, `现金 ${yen(b.cash)} ＋ 人力 ${yen(b.labor)}`);
     ui.tier.set(d.tier); say(ui.wage, `竖线是时薪 ${yen(w)}`);
 
@@ -1847,9 +1985,12 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     if (!busy) d.projects.map((p) => p.id).sort((m, n) => rate[n] - rate[m]).forEach((id, k) => { ui.rows[id].box.style.order = k; }); // 拖的时候不换位置
 
     ui.costs.hidden = d.projects.some((p) => p.id === page);
-    ui.token.set(base().items.find((i) => i.id === 'token').monthly); ui.labor.set(times(d.shared.w, I.WORK));
+    if (ui.token) ui.token.set(token().monthly);
+    for (const x of fixed()) ui.fix[x.id].set(x.monthly);
+    ui.labor.set(times(d.shared.w, I.WORK));
     for (const x of mine()) ui.own[x.id].set(x.watt);
     ui.kwh.set(d.shared.kwh); ui.free.set(d.shared.free);
+    if (!ui.ball) return;
     const zero = I.breakeven(d);
     for (const q of d.options) {
       const c = I.breakeven(d, q.id), more = c.cash + c.kept - zero.cash;
@@ -1870,7 +2011,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     u.gap.replaceChildren(`项目预计 ${yen(c.total)}，`, c.gap > 0 ? '还差 ' : '多出 ', el('b', '', yen(Math.abs(target - c.total))));
   }
 
-  const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way]), x.owned.map((o) => [o.id, o.name]), x.options.map((o) => [o.id, o.name, o.slot, o.base, o.keeps])]);
+  const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way]), x.owned.map((o) => [o.id, o.name]), x.options.map((o) => [o.id, o.name, o.slot, o.base, o.keeps]), fixed().map((i) => [i.id, i.name])]);
   function render(decision) {
     d = decision;
     const s = shape(d);
@@ -2147,10 +2288,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 (function (root) {
   if (location.hash === '#bare') return;
   const $ = (id) => document.getElementById(id);
-  const { Store, Model, Income, Compare, IncomeView, Editor } = root;
+  const { Store, Model, Income, Compare, IncomeView, Editor, Examples } = root;
   const MAX_UNDO = 100;
 
-  let book = Store.load() || { v: 1, current: root.Sample.decision.id, list: [root.Sample.decision], savedAt: null, exportedAt: null };
+  const old = Store.load(), first = root.Sample.decision;
+  let book = old || { v: 1, current: first.id, list: [first], savedAt: null, exportedAt: null };
   let kept = book, saved, frame = 0;   // kept 是上次松手时的样子
   const past = [], undo = $('undo');
   const now = () => Store.get(book);
@@ -2178,17 +2320,53 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function show(view) {
     document.body.dataset.view = view;
     for (const b of $('views').children) { b.setAttribute('aria-selected', b.dataset.view === view); b.tabIndex = b.dataset.view === view ? 0 : -1; }
+    history.replaceState(null, '', view === 'income' ? '#breakeven' : '#compare');
     draw();
+  }
+
+  // 现成的例子。网址后面写 #例子的编号 就直接打开那个；#breakeven 直接到盈亏平衡
+  function example(id) {
+    const x = Examples.list.find((e) => e.decision.id === id); if (!x) return false;
+    const next = Store.adopt(book, x.decision);
+    if (next.list !== book.list || next.current !== book.current) take(next, true);
+    show(x.view); return true;
+  }
+  function route() {
+    const at = location.hash.slice(1);
+    if (example(at)) return;
+    // 公开版第一次打开就直奔盈亏平衡的，给一个小生意的例子
+    if (at === 'breakeven' && !old && book.list.length === 1 && now() === Examples.list[0].decision) return void example('photo');
+    show(at === 'breakeven' ? 'income' : 'compare');
+  }
+  function examples() {
+    const wrap = document.createElement('div'), b = document.createElement('button'), list = document.createElement('div');
+    wrap.className = 'drop'; b.type = 'button'; b.className = 'btn now'; b.textContent = '例子'; b.setAttribute('aria-expanded', 'false');
+    list.className = 'card'; list.hidden = true;
+    const shut = (focus) => { list.hidden = true; b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); };
+    for (const [view, title] of [['compare', '哪个划算'], ['income', '卖多少才不亏']]) {
+      const h = document.createElement('h2'); h.textContent = title; list.append(h);
+      for (const x of Examples.list.filter((e) => e.view === view)) {
+        const row = document.createElement('div'), go = document.createElement('button');
+        row.className = 'line'; go.type = 'button'; go.className = 'go'; go.textContent = x.decision.name; go.onclick = () => { shut(true); example(x.decision.id); };
+        row.append(go); list.append(row);
+      }
+    }
+    b.onclick = () => { const open = list.hidden; if (!open) return shut(); list.hidden = false; b.setAttribute('aria-expanded', 'true'); };
+    addEventListener('pointerdown', (e) => { if (!list.hidden && !wrap.contains(e.target)) shut(); }, true);
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) shut(true); });
+    wrap.append(b, list); $('books').firstElementChild.after(wrap);
   }
 
   Compare.mount($('compare'), change); Editor.mount($('editor'), change); IncomeView.mount($('income'), change);
   Editor.mountBooks($('books'), (b) => take(b, true));
+  examples();
   undo.onclick = back;
+  addEventListener('hashchange', route);
   // 正在打字时，撤销留给输入框自己
   addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) { e.preventDefault(); back(); } });
   $('views').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.view); };
   $('views').onkeydown = (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { const v = document.body.dataset.view === 'income' ? 'compare' : 'income'; show(v); $('views').querySelector(`[data-view=${v}]`).focus(); } };
-  save(); show('compare');
+  save(); route();
 })(self);
 </script>
 </body>

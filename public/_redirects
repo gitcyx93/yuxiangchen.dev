@@ -1,2 +1,4 @@
 /niigata-map /map/ 301
 /niigata-map/* /map/:splat 301
+/breakeven /decide/#breakeven 302
+/breakeven/ /decide/#breakeven 302
