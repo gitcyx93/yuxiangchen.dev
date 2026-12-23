@@ -6,26 +6,35 @@
 <title>怎么买</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-/* 颜色 → 含义：带色相的颜色只代表方案。0 是维持现状，用墨色；1–5 跟着 option.slot 走，不跟名次走。
+/* 颜色 → 含义。一个颜色只表达一件事，两页通用。
+   --o1…--o5  五个方案，跟着 option.slot 走，不跟名次走。深，画成线和细条
+   --o0       维持现状：暖灰，是比较的底，不抢方案
+   --in1…--in4 四个收入来源，从下往上叠。浅，铺成面，上面能写墨色字
+   --in5       第五个以后的收入来源，都是灰，靠名字认
+   --spend    支出：支出线、支出数、还差多少
+   --ok       不亏：从哪个月起、多出多少、做到多少就不亏、已经够本
+   --ink      标题、数字，和尺上你现在填的那个位置；--mute 说明、单位、出处
    两本账不用颜色区分，用位置和文字。
 
-   五个方案颜色的检查结果（dataviz 的 validate_palette.js，--mode light --surface "#F8F4EB" --pairs all，两两都比）：
-   [PASS] Lightness band all 5 inside L 0.43–0.78
-   [PASS] Chroma floor all 5 >= 0.1
-   [PASS] CVD separation worst all-pairs #B44F99↔#0281C9 ΔE 9.6 (protan) · tritan 4.2
-   [PASS] Normal-vision floor worst all-pairs #55408F↔#0281C9 ΔE 18.4 (normal)
-   [PASS] Contrast vs surface all 5 >= 3:1
-   蓝黄色觉异常（tritan）的差距小，所以颜色旁边一定要有方案名。 */
+   检查结果（dataviz 的 validate_palette.js，--mode light --surface "#F8F4EB" --pairs all，下面 11 个颜色两两都比）：
+   [PASS] Lightness band all 11 inside L 0.43–0.78
+   [PASS] Chroma floor all 11 >= 0.1
+   [PASS] CVD separation worst #83CB88↔#F0A33D ΔE 8.1 (deutan) · tritan 4.2
+   [PASS] Normal-vision floor worst #389F6C↔#83CB88 ΔE 15.0
+   [WARN] Contrast vs surface --in1 1.91、--in2 2.02、--in3 2.34、--in4 1.76；其余 7 个 >= 3:1
+   收入的四个浅色对底色不到 3:1，所以一定要写上名字，相邻两块之间留 2px、支出线两边各留 1px 多底色。
+   蓝黄色觉异常（tritan）的差距小，所以颜色旁边一定要有名字。
+   --o0 是中性灰，不参加上面的比较，对底色 3.4:1。文字对底色和凹槽：--mute 5.3 和 4.8，--ok 5.9 和 5.3，--spend 6.3 和 5.7。 */
 :root {
   color-scheme: light;
-  --bg: #F8F4EB; --ink: #26241F; --mute: #6F6A5F; --line: #E4DED1;
+  --bg: #F8F4EB; --ink: #26241F; --mute: #6A6559; --line: #E4DED1;
   --well: #EFE9DB; --well-edge: #D8D0BE; --key: #FDFBF6; --key-edge: #CDC3AD;
-  --o1: #0281C9; --o2: #D06605; --o3: #389F6C; --o4: #B44F99; --o5: #55408F;
-  --in1: #2F7F6B; --in2: #C27C12; --in3: #7B5EA7; --in4: #A8577E; --in5: #85806F; --spend: #B8391F; --ok: #1F7A4D;
+  --o0: #8B8474; --o1: #0281C9; --o2: #D06605; --o3: #389F6C; --o4: #B44F99; --o5: #55408F;
+  --in1: #F0A33D; --in2: #70B4F0; --in3: #DB88B1; --in4: #83CB88; --in5: #ADA694; --spend: #AF2114; --ok: #0E6C48;
   --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 :root:lang(ja) { --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
-.s0 { --c: var(--ink); } .s1 { --c: var(--o1); } .s2 { --c: var(--o2); }
+.s0 { --c: var(--o0); } .s1 { --c: var(--o1); } .s2 { --c: var(--o2); }
 .s3 { --c: var(--o3); } .s4 { --c: var(--o4); } .s5 { --c: var(--o5); }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -96,6 +105,9 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   position: absolute; inset-block: 0; padding: 0 7px; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--c) 20%, var(--bg)); box-shadow: inset 0 -4px var(--c);
 }
+/* 有两排时，没按下的那本账退后 */
+.rail .lane.dim > b { color: var(--mute); font-weight: 400; }
+.rail .lane.dim span:not(.nobody) { color: var(--mute); background: color-mix(in srgb, var(--c) 9%, var(--bg)); box-shadow: inset 0 -2px var(--c); }
 .rail .lane span.nobody { background: var(--well); color: var(--mute); line-height: 24px; box-shadow: none; }
 .rail .lane span.tight { padding: 0; font-size: 0; }
 .rail .needle { position: absolute; z-index: 1; bottom: 30px; width: 2px; background: var(--ink); transform: translateX(-1px); pointer-events: none; }
@@ -110,11 +122,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 .field .unit { font-size: 13px; color: var(--mute); white-space: nowrap; }
 .field .from { padding: 2px 4px; border: 0; border-radius: 4px; background: none; font-size: 13px; color: var(--mute); cursor: pointer; white-space: nowrap; }
 .field .from:hover { background: var(--well); }
-.field .from:is(.found, .mine) { color: var(--ink); }
 .q, .field .from.none { width: 20px; height: 20px; padding: 0; border: 1px solid var(--key-edge); border-radius: 50%; background: none; font-size: 13px; line-height: 18px; text-align: center; color: var(--mute); cursor: pointer; justify-self: end; }
 .q:hover, .q[aria-expanded=true] { background: var(--well); color: var(--ink); }
 .field input {
-  width: 100%; height: 27px; padding: 0 8px; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums;
+  width: 100%; height: 27px; padding: 0 8px; text-align: end; font-weight: 500; font-variant-numeric: tabular-nums;
   background: var(--key); border: 1px solid var(--key-edge); border-radius: 6px; box-shadow: 0 1px 1px rgb(38 36 31 / .1);
   cursor: ew-resize; touch-action: pan-y;
 }
@@ -147,7 +158,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 }
 </style>
 <style>
-/* 比较画面。颜色只代表方案（base.css 的 .s0–.s5）；两本账靠位置和文字分。 */
+/* 比较画面。颜色只代表方案（base.css 的 .s0–.s5）；两本账靠位置和文字分。
+   按下的那本账和第一名：字大、墨色、铺一层它自己的浅色；其余退后。 */
 #compare { container-type: inline-size; display: flex; flex-direction: column; gap: 9px; }
 
 /* 两本账各自的第一名。按下哪本，下面就按哪本排 */
@@ -156,9 +168,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #compare .cmp-book { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: baseline; padding: 6px 14px 7px; text-align: start; border-radius: 8px; font-weight: 400; }
 #compare .cmp-what { font-size: 13px; }
 #compare .cmp-why { grid-area: 1 / 2; font-size: 13px; text-align: end; white-space: nowrap; }
-#compare .cmp-book b { grid-area: 2 / 1 / auto / -1; display: flex; align-items: baseline; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap; }
+#compare .cmp-book b { grid-area: 2 / 1 / auto / -1; display: flex; align-items: baseline; font-size: 26px; line-height: 30px; font-weight: 600; white-space: nowrap; }
 #compare .cmp-book .key::before { width: 20px; height: 6px; border-radius: 3px; vertical-align: 5px; margin-inline-end: 10px; }
 #compare .cmp-book .key { overflow: hidden; text-overflow: ellipsis; }
+#compare .cmp-book[aria-pressed=false] b { font-size: 20px; line-height: 30px; font-weight: 500; }
 #compare .cmp-net { flex: none; margin-inline-start: auto; padding-inline-start: 12px; font-variant-numeric: tabular-nums; }
 #compare .cmp-tier { display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; color: var(--mute); }
 
@@ -166,18 +179,22 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #compare .cmp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #compare .cmp-table :is(th, td) { height: 27px; padding: 0 0 0 18px; border-top: 1px solid var(--line); text-align: end; font-weight: 400; white-space: nowrap; }
 #compare .cmp-table thead th { height: 23px; padding-block-end: 3px; border: 0; font-size: 13px; color: var(--mute); }
-#compare .cmp-table .c-name { padding-inline-start: 0; text-align: start; }
-#compare tbody :is(.c-name, .c-net) { font-weight: 600; }
+#compare .cmp-table .c-name { padding-inline-start: 8px; text-align: start; }
+#compare tbody :is(.c-name, .c-net) { font-weight: 500; }
+#compare .cmp-table.no-hours .c-token, #compare .cmp-table .c-hours { padding-inline-end: 8px; }
+#compare tbody tr.first { background: color-mix(in srgb, var(--c) 10%, var(--bg)); }
+#compare tr.first :is(.c-name, .c-net) { font-size: 17px; line-height: 20px; font-weight: 600; }
 #compare .c-bar { width: 26%; }
 #compare .c-bar div { position: relative; height: 24px; }
 #compare .c-bar i { position: absolute; inset-block: 6px; border-radius: 3px; background: var(--c); }
-#compare .c-bar u { position: absolute; inset-block: 0; width: 1px; background: var(--ink); }
+#compare .c-bar u { position: absolute; inset-block: 0; width: 2px; margin-inline-start: -1px; background: var(--o0); }
 #compare .no-inc .c-inc, #compare .no-hours .c-hours { display: none; }
 #compare td small { margin-inline-end: 10px; font-size: 13px; color: var(--mute); }
-#compare td b { font-weight: 600; }
-#compare .cmp-gate { display: inline-block; width: 44px; height: 6px; margin-inline-start: 9px; vertical-align: 1px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); overflow: hidden; }
+#compare td b { font-weight: 500; }
+#compare td b.good { color: var(--ok); }
+#compare .cmp-gate { display: inline-block; width: 44px; height: 6px; margin-inline-start: 9px; vertical-align: 1px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--o0); overflow: hidden; }
 #compare .cmp-gate i { display: block; height: 100%; background: var(--mute); }
-#compare .cmp-gate.ok i { background: var(--ink); }
+#compare .cmp-gate.ok i { background: var(--ok); }
 #compare tr.out :is(th, td) { color: var(--mute); }
 #compare tr:is(.out, .base) .c-bar i, #compare tr.out .c-bar u { display: none; }
 
@@ -186,6 +203,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #compare .cmp-chart { position: relative; min-height: 330px; }
 #compare .cmp-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; font: 13px var(--sans); }
 #compare .cmp-chart text { fill: var(--mute); font-variant-numeric: tabular-nums; }
+#compare .cmp-chart .name { font-weight: 500; }
 #compare .cmp-chart .strong { fill: var(--ink); font-weight: 600; }
 #compare .cmp-chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 #compare .cmp-chart g.out { opacity: .45; stroke-dasharray: 5 5; }
@@ -199,10 +217,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
 @container (max-width: 900px) {
   .cmp-table :is(th, td) { padding-inline-start: 12px !important; }
-  .cmp-table .c-name { padding-inline-start: 0 !important; }
+  .cmp-table .c-name { padding-inline-start: 8px !important; }
   .cmp-table td small { display: none; }
   .cmp-table .c-bar { width: 18%; }
-  .cmp-book b { font-size: 21px !important; }
+  .cmp-book b { font-size: 22px !important; line-height: 26px !important; }
+  .cmp-book[aria-pressed=false] b { font-size: 18px !important; }
 }
 /* 矮屏 */
 @media (max-height: 790px) {
@@ -225,6 +244,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 @media (max-width: 600px) {
   #compare .cmp-books { grid-template-columns: minmax(0, 1fr); }
   #compare .cmp-table :is(.c-bar, .c-token, .c-hours, .c-inc) { display: none; }
+  #compare .cmp-table .c-pb { padding-inline-end: 8px; }
 }
 </style>
 <style>
@@ -233,7 +253,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .say { font-size: 13px; color: var(--mute); }
 #income b { font-weight: 600; color: var(--ink); }
 
-/* 四个收入来源各一个颜色，图、名字、尺子都用它；支出和缺口一个颜色 */
+/* 四个收入来源各一个浅色，图、名字、尺子都用它，小块描一道深边才看得清；支出和缺口一个颜色，不亏一个颜色 */
 #income .in1 { --c: var(--in1); } #income .in2 { --c: var(--in2); } #income .in3 { --c: var(--in3); } #income .in4 { --c: var(--in4); } #income .in5 { --c: var(--in5); }
 #income .answers { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 0 26px; margin-top: 8px; align-items: start; }
 #income .answer { position: relative; }
@@ -252,19 +272,19 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .flow svg { display: block; width: 100%; height: calc(100% - 36px); cursor: ew-resize; touch-action: pan-y; }
 #income .flow .rail { margin-left: 58px; } #income .flow .rail .bars { display: none; } #income .flow .rail .needle { display: none; } #income .flow .rail .axis { height: 36px; } #income .flow .rail .knob { top: 18px; }
 .flow .grid { stroke: var(--line); } .flow .zero { stroke: var(--key-edge); }
-.flow .area { stroke: var(--bg); stroke-width: 1; }
+.flow .area { stroke: var(--bg); stroke-width: 2; } .flow .halo { stroke: var(--bg); stroke-width: 5; }
 .flow .in1 { fill: var(--in1); } .flow .in2 { fill: var(--in2); } .flow .in3 { fill: var(--in3); } .flow .in4 { fill: var(--in4); } .flow .in5 { fill: var(--in5); }
 .flow line.spend { stroke: var(--spend); stroke-width: 2.5; } .flow line.now { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .flow .cross { fill: var(--bg); stroke: var(--ok); stroke-width: 3; }
 .flow text { font-size: 13px; fill: var(--mute); font-variant-numeric: tabular-nums; }
-.flow text.spend { fill: var(--spend); font-weight: 600; stroke: var(--bg); stroke-width: 4; paint-order: stroke; } .flow text.cross { fill: var(--ok); stroke: var(--bg); stroke-width: 4; paint-order: stroke; font-weight: 600; font-size: 15px; }
-.flow text.name { fill: #fff; font-weight: 600; }
+.flow text.spend { fill: var(--spend); font-weight: 600; } .flow text.cross { fill: var(--ok); stroke: none; font-weight: 600; font-size: 15px; } .flow .plate { fill: var(--bg); }
+.flow text.name { fill: var(--ink); font-weight: 600; }
 
 /* 一个收入来源一行：名字和那个月的钱、尺子、单价和时间 */
 #income .line { display: grid; grid-template-columns: 158px minmax(0, 1fr) 132px; gap: 22px; align-items: center; border-top: 1px solid var(--line); padding: 3px 0 0; }
 #income .head { grid-template-columns: 158px auto; justify-content: start; border: 0; padding: 0 0 6px; margin-top: 8px; }
 #income .name { display: block; max-width: 100%; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; font-weight: 600; text-align: start; cursor: pointer; }
-#income .name::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+#income .name::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, var(--ink)); }
 #income .name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); }
 #income .name:hover, #income .name[aria-expanded=true] { background: var(--well); }
 #income .who { line-height: 1.45; font-variant-numeric: tabular-nums; }
@@ -274,8 +294,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .line .rail .lane { height: 16px; }
 #income .line .rail .lane span { line-height: 16px; border-radius: 6px; box-shadow: inset 0 1px 2px rgb(38 36 31 / .12); }
 #income .line .rail .lane span + span { background: repeating-linear-gradient(-45deg, var(--well) 0 5px, var(--bg) 5px 9px); }
-#income .line .rail .needle { background: var(--c); width: 4px; transform: translateX(-2px); }
-#income .line .rail .marks { color: var(--spend); } #income .line .rail .marks i { background: var(--spend); }
+#income .line .rail .needle { width: 6px; background: var(--c); border: solid var(--ink); border-width: 0 1px; transform: translateX(-3px); }
+#income .line .rail .marks b { color: var(--ok); font-weight: 600; } #income .line .rail .marks i { background: var(--ok); }
 
 /* 右边：成本和算力，或者一个项目的数 */
 #income .right h2 { margin-bottom: 6px; }
@@ -345,8 +365,9 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 /* 决策列表 */
 #books { display: flex; align-items: center; gap: 8px; }
 #books .drop { position: relative; }
-#books .now { display: flex; align-items: center; gap: 10px; max-width: 360px; padding: 6px 14px; font-weight: 600; }
-#books .now::after { content: ""; width: 7px; height: 7px; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+#books .now { display: flex; align-items: center; gap: 10px; max-width: 360px; padding: 6px 14px; }
+#books .drop:first-child .now { font-weight: 600; }
+#books .now::after { content: ""; width: 7px; height: 7px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 #books .card { position: absolute; top: calc(100% + 6px); left: 0; width: 400px; max-width: none; max-height: 60vh; overflow: auto; font-size: 15px; }
 #books .line { display: flex; align-items: center; gap: 6px; min-height: 40px; border-bottom: 1px solid var(--line); color: var(--ink); }
 #books .go { flex: 1; padding: 4px 0; border: 0; background: none; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -374,8 +395,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 .over .rail .bars, .over .rail .needle { display: none; } .over .rail .axis { height: 36px; } .over .rail .knob { top: 18px; }
 .over .bars2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; margin: 14px 0 22px; }
 .over .stack { display: flex; gap: 2px; height: 30px; }
-.over .stack i { overflow: hidden; min-width: 2px; padding: 0 8px; box-sizing: border-box; border-radius: 4px; background: var(--c); color: #fff; font: 600 13px/30px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
-.over .stack i:empty { padding: 0; } .over .stack i.shared { color: var(--ink); }
+.over .stack i { overflow: hidden; min-width: 2px; padding: 0 8px; box-sizing: border-box; border-radius: 4px; background: var(--c); color: var(--ink); font: 600 13px/30px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+.over .stack i:empty { padding: 0; }
 .over .item { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 124px) 92px; align-items: center; column-gap: 12px; min-height: 44px; text-align: end; font-variant-numeric: tabular-nums; }
 .over .item > :first-child { text-align: start; }
 .over .item.head { min-height: 32px; color: var(--mute); font-size: 14px; }
@@ -384,7 +405,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 .over .bad { color: var(--spend); } .over .good { color: var(--ok); }
 .over .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .over .name { min-width: 0; margin-left: -6px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; font-weight: 600; text-align: start; cursor: pointer; }
-.over .name::before, .sumrow .dotname::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+.over .name::before, .sumrow .dotname::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, var(--ink)); }
 .over .name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 9px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); }
 .over .name[aria-expanded=true]::after { transform: translateY(-3px) rotate(45deg); }
 .over .name:hover { background: var(--well); }
@@ -416,7 +437,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .inner { padding-left: 0; }
 #income .right .space { height: 14px; }
 #income .total.income { color: var(--ink); }
-#income .grand { min-height: 42px; border-top: 2px solid var(--ink); color: var(--spend); font-size: 18px; } #income .grand h2 { margin: 0; color: var(--ink); font-size: 18px; } #income .grand b.ok { color: var(--ok); }
+#income .grand { min-height: 42px; border-top: 2px solid var(--ink);  font-size: 18px; } #income .grand h2 { margin: 0; color: var(--ink); font-size: 18px; } #income .grand b { color: var(--spend); } #income .grand b.ok { color: var(--ok); }
 
 @media (max-width: 600px) {
   #overview { padding: 12px 14px 40px; }
@@ -1214,7 +1235,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 //   log      跨度很大时用（例如访问数从 0 到 100 万）：越往右一格越大，按两位有效数字取整
 //   onChange (数, { done })：拖和按住方向键时 done 是 false，松手是 true
 // r.set({ value, max, lanes, marks })：只写要变的
-//   lanes    [{ name, segs: [{ from, text, slot }] }]，每段到下一段的 from 为止；slot 是方案的颜色号，没有可选方案时是 null
+//   lanes    [{ name, dim, segs: [{ from, text, slot }] }]，dim 是退到后面的一排；每段到下一段的 from 为止；slot 是方案的颜色号，没有可选方案时是 null
 //   marks    [{ at, text }]；at 不在尺上（超过 max、null、Infinity）就不画
 (function (root) {
   const { tr } = typeof module !== 'undefined' ? require('./lang.js') : root.Lang;
@@ -1256,7 +1277,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
       bars.replaceChildren(...(s.lanes.length ? s.lanes.map(lane) : [el('div', 'well')]));
       function lane(l) {
-        const row = el('div', 'lane');
+        const row = el('div', l.dim ? 'lane dim' : 'lane');
         if (l.name) row.append(el('b', '', l.name));
         l.segs.forEach((g, i) => {
           const a = x(g.from), b = l.segs[i + 1] ? x(l.segs[i + 1].from) : W;
@@ -2266,7 +2287,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function renderHead() {
     for (const k in BOOK) {
       const u = ui.book[k], id = res.rank[k][0], on = k === book;
-      u.b.setAttribute('aria-pressed', on);
+      u.b.setAttribute('aria-pressed', on); u.b.className = 'cmp-book ' + (id ? slot(id) : '');
       u.net.hidden = !id; u.name.className = id ? 'key ' + slot(id) : '';
       put(u.name, id ? opt(id).name : tr('都做不了'));
       if (id) {
@@ -2303,7 +2324,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     ids.forEach((id, i) => {
       const r = row(id), o = opt(id), x = by[id], v = x[book], out = !ranked.includes(id);
       if (ui.body.children[i] !== r.tr) ui.body.insertBefore(r.tr, ui.body.children[i] || null);
-      r.tr.className = [slot(id), out ? 'out' : '', o.base ? 'base' : ''].join(' ').trim();
+      r.tr.className = [slot(id), out ? 'out' : '', o.base ? 'base' : '', !i && !out ? 'first' : ''].filter(Boolean).join(' ');
       put(r.name, o.name);
       const a = ((Math.min(0, v.net) - lo) / span) * 100, b = ((Math.max(0, v.net) - lo) / span) * 100;
       r.fill.style.left = a + '%'; r.fill.style.width = b - a + '%'; r.zero.style.left = (-lo / span) * 100 + '%';
@@ -2338,7 +2359,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       }
       if (ui.usage.children[i] !== u.box) ui.usage.insertBefore(u.box, ui.usage.children[i] || null);
       put(u.name, t.name);
-      feed(u, t.hours.v, t.name, Object.keys(BOOK).map((k) => ({ name: BOOK[k], segs: segs(res.flips[t.id][k]) })));
+      feed(u, t.hours.v, t.name, Object.keys(BOOK).map((k) => ({ name: BOOK[k], dim: k !== book, segs: segs(res.flips[t.id][k]) })));
     });
   }
   // 一个门槛：要多少，现在填了多少，量条到头就是够了
@@ -2347,6 +2368,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     g.now.hidden = g.m.hidden = none || want === 0;
     g.v.parentNode.title = none || want === 0 ? '' : tr`现在填的是每月 ${short(now)}`;
     put(g.v, none ? '' : want === 0 ? (hasToken() ? tr('不用省') : tr('已经够本')) : text(want));
+    g.v.classList.toggle('good', !none && (want === 0 || now >= want));
     if (none || want === 0) return;
     put(g.now, tr`现在 ${now < 0 ? '−' : ''}${short(Math.abs(now))}`);
     g.m.firstChild.style.width = Math.max(0, Math.min(1, now / want)) * 100 + '%';
@@ -2410,14 +2432,15 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     for (const v of ticks(...view, Math.max(2, Math.min(5, (g.y1 - g.t) / 44)))) {
       if (v) { s += line(g.l, y(v), g.x1, y(v), 'var(--line)'); if (Math.abs(y(v) - y(0)) > 17) s += text(g.l - 10, y(v) + 4.5, wan(v, true), '', 'end'); }
     }
-    s += line(g.l, y(0), g.x1, y(0), 'var(--ink)', 1.25) + text(g.l - 10, y(0) + 4.5, fit(base().name, g.l - 12), 'strong', 'end');
+    const top = res.rank[book][0], first = (o) => o.id === top; // 第一名的线粗一点，名字用墨色
+    s += line(g.l, y(0), g.x1, y(0), 'var(--o0)', first(base()) ? 3 : 1.5) + text(g.l - 10, y(0) + 4.5, fit(base().name, g.l - 12), first(base()) ? 'strong' : 'name', 'end');
     s += line(x(T()), g.t, x(T()), g.y1, 'var(--key-edge)', 1.5);
 
     const ls = lines(), ends = [];
     ls.forEach((l, i) => {
       const c = 'var(--c)', pts = l.v.line.map((v, m) => `${x(m).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
       const e = l.v.line[l.v.line.length - 1], jump = l.v.net - e, xe = x(t), xn = xe + 10 + i * 8;
-      s += `<g class="s${l.o.slot}${l.out ? ' out' : ''}" data-id="${esc(l.o.id)}"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+      s += `<g class="s${l.o.slot}${l.out ? ' out' : ''}" data-id="${esc(l.o.id)}"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${first(l.o) ? 3.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
       if (Math.abs(y(l.v.net) - y(e)) > 3) {
         s += `<path d="M${xe} ${y(e)}H${xn}V${y(l.v.net)}" fill="none" stroke="${c}" stroke-width="1.5" opacity=".55"/>`;
         s += `<circle class="sold" cx="${xn}" cy="${y(l.v.net)}" r="4.5" fill="var(--bg)" stroke="${c}" stroke-width="2.25"/>`;
@@ -2438,7 +2461,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const px = x(T()) + g.fan + 8;
     for (const e of ends) {
       s += `<g class="s${e.l.o.slot}"><rect x="${px - 4}" y="${e.at - 2}" width="14" height="4" rx="2" fill="var(--c)"/></g>`;
-      s += text(px + 16, e.at + 4.5, fit(e.l.o.name, g.tag + 1), e.l.out ? 'halo' : 'strong halo');
+      s += text(px + 16, e.at + 4.5, fit(e.l.o.name, g.tag + 1), first(e.l.o) ? 'strong halo' : 'name halo');
     }
     if (hover != null && !busy) s += line(x(hover), g.t, x(hover), g.y1, 'var(--ink)');
     ui.svg.innerHTML = s;
@@ -2567,6 +2590,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const x = (m) => L + (m / T) * (W - L), y = (v) => B - (v / top) * (B - TOP);
     const line = (a, b, c, e, cls) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" class="${cls}"/>`;
     const text = (a, b, s, cls, at = 'start') => `<text x="${a}" y="${b}" class="${cls}" text-anchor="${at}">${esc(s)}</text>`;
+    // 会压到色块上的字，底下垫一小块纸色
+    const plate = (a, b, s, cls, at, size) => { const w = [...String(s)].reduce((n, c) => n + (c > '\u2fff' ? 1 : c === ' ' ? 0.3 : 0.62), 0) * size + 8; return `<rect x="${at === 'end' ? a - w + 4 : a - 4}" y="${b - size - 1}" width="${w}" height="${size + 6}" rx="4" class="plate"/>` + text(a, b, s, cls, at); };
     let s = '', base = Array(T).fill(0); const g = step(top, Math.max(2, Math.min(5, (B - TOP) / 40)));
     for (let v = g; v < top; v += g) { s += line(L, y(v), W, y(v), 'grid'); if (Math.abs(y(v) - y(spend.total)) > 15) s += text(L - 8, y(v) + 4, F.wan(v), 'tick', 'end'); }
     // 每月一格的台阶，看得出是逐月的账
@@ -2579,11 +2604,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       base = up;
     });
     s += line(x(month - 1) + (x(1) - x(0)) / 2, TOP - 8, x(month - 1) + (x(1) - x(0)) / 2, B, 'now');
-    s += line(L, y(spend.total), W, y(spend.total), 'spend') + text(L - 8, y(spend.total) + 4, F.wan(spend.total), 'tick spend', 'end') + '';
-    const left = !from || x(from - 1) > L + 90; s += text(left ? L + 8 : W - 8, y(spend.total) - 8, tr('支出'), 'tag spend', left ? 'start' : 'end');
+    s += line(L, y(spend.total), W, y(spend.total), 'halo') + line(L, y(spend.total), W, y(spend.total), 'spend') + text(L - 8, y(spend.total) + 4, F.wan(spend.total), 'tick spend', 'end') + '';
+    const left = !from || x(from - 1) > L + 90; s += plate(left ? L + 8 : W - 8, y(spend.total) - 9, tr('支出'), 'tag spend', left ? 'start' : 'end', 13);
     if (from) {
       const px = x(from - 1), right = px > L + 110; // 左边总是空的，右边会压到叠起来的收入
-      s += `<circle cx="${px}" cy="${y(spend.total)}" r="6" class="cross"/>` + (from > 1 ? text(px + (right ? -10 : 10), y(spend.total) - 10, tr`第 ${from} 个月`, 'tag cross', right ? 'end' : 'start') : '');
+      s += `<circle cx="${px}" cy="${y(spend.total)}" r="6" class="cross"/>` + (from > 1 ? plate(px + (right ? -12 : 12), y(spend.total) - 10, tr`第 ${from} 个月`, 'tag cross', right ? 'end' : 'start', 15) : '');
     }
     ui.svg.innerHTML = s + line(L, B, W, B, 'zero') + tags.join('');
   }
