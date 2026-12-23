@@ -21,6 +21,7 @@
   --bg: #F8F4EB; --ink: #26241F; --mute: #6F6A5F; --line: #E4DED1;
   --well: #EFE9DB; --well-edge: #D8D0BE; --key: #FDFBF6; --key-edge: #CDC3AD;
   --o1: #0281C9; --o2: #D06605; --o3: #389F6C; --o4: #B44F99; --o5: #55408F;
+  --in1: #2F7F6B; --in2: #C27C12; --in3: #7B5EA7; --in4: #A8577E; --spend: #B8391F; --ok: #1F7A4D;
   --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 :root:lang(ja) { --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
@@ -232,40 +233,49 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .say { font-size: 13px; color: var(--mute); }
 #income b { font-weight: 600; color: var(--ink); }
 
-#income .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 10px; }
-#income .big { font-size: clamp(38px, 3.9vw, 60px); font-weight: 600; line-height: 1.12; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 四个收入来源各一个颜色，图、名字、尺子都用它；支出和缺口一个颜色 */
+#income .in1 { --c: var(--in1); } #income .in2 { --c: var(--in2); } #income .in3 { --c: var(--in3); } #income .in4 { --c: var(--in4); }
+#income .answers { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 0 26px; margin-top: 8px; align-items: start; }
+#income .answer { position: relative; }
+#income .answer h2 { font-weight: 500; }
+#income .answer.out h2 { padding-right: 165px; }
+#income .answer.out .pick { position: absolute; top: -3px; right: 0; font-size: 13px; } #income .answer.out .pick button { padding: 1px 8px; }
+#income .big { font-size: clamp(32px, 3vw, 46px); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #income .big span { font-size: .5em; font-weight: 500; letter-spacing: 0; }
-#income :is(.parts, .gap) { color: var(--mute); font-variant-numeric: tabular-nums; }
-#income .bar { height: 12px; margin: 6px 0 4px; background: var(--well); border-radius: 6px; box-shadow: inset 0 1px 2px rgb(38 36 31 / .12); overflow: hidden; }
-#income .bar i { display: block; height: 100%; background: var(--ink); }
+#income .sign { margin-top: 24px; font: 500 30px/46px var(--sans); color: var(--mute); }
+#income :is(.out, .gap) .big, #income .total { color: var(--spend); } #income .gap.ok .big { color: var(--ok); }
+#income .total { margin-left: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* 一个项目一行：名字和进账、尺子、每小时赚多少 */
-#income .line { display: grid; grid-template-columns: 158px minmax(0, 1fr) 236px; gap: 24px; align-items: center; border-top: 1px solid var(--line); padding: 5px 0 3px; }
-#income .head { border: 0; padding: 0 0 6px; margin-top: 16px; align-items: end; }
-#income .head > div:nth-child(2) { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; }
-#income .head > div:last-child { display: flex; justify-content: space-between; align-items: baseline; }
-#income .wagetext { font-size: 13px; color: var(--mute); }
-#income .list { display: flex; flex-direction: column; }
+/* 逐月对账的图 */
+/* 高度按有几个收入算，正好占满一屏。不用 flex 撑，那样拖一下要整栏重排，慢一倍 */
+#income .flow { height: clamp(140px, calc(100vh - 342px - var(--n, 3) * 84px), 460px); margin-top: 8px; }
+#income .flow svg { display: block; width: 100%; height: calc(100% - 36px); cursor: ew-resize; touch-action: pan-y; }
+#income .flow .rail { margin-left: 58px; } #income .flow .rail .bars { display: none; } #income .flow .rail .needle { display: none; } #income .flow .rail .axis { height: 36px; } #income .flow .rail .knob { top: 18px; }
+.flow .grid { stroke: var(--line); } .flow .zero { stroke: var(--key-edge); }
+.flow .area { stroke: var(--bg); stroke-width: 1; }
+.flow .in1 { fill: var(--in1); } .flow .in2 { fill: var(--in2); } .flow .in3 { fill: var(--in3); } .flow .in4 { fill: var(--in4); }
+.flow line.spend { stroke: var(--spend); stroke-width: 2.5; } .flow line.now { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.flow .cross { fill: var(--bg); stroke: var(--ok); stroke-width: 3; }
+.flow text { font-size: 13px; fill: var(--mute); font-variant-numeric: tabular-nums; }
+.flow text.spend { fill: var(--spend); font-weight: 600; stroke: var(--bg); stroke-width: 4; paint-order: stroke; } .flow text.cross { fill: var(--ok); stroke: var(--bg); stroke-width: 4; paint-order: stroke; font-weight: 600; font-size: 15px; }
+.flow text.name { fill: #fff; font-weight: 600; }
+
+/* 一个收入来源一行：名字和那个月的钱、尺子、单价和时间 */
+#income .line { display: grid; grid-template-columns: 158px minmax(0, 1fr) 132px; gap: 22px; align-items: center; border-top: 1px solid var(--line); padding: 3px 0 0; }
+#income .head { grid-template-columns: 158px auto; justify-content: start; border: 0; padding: 0 0 6px; margin-top: 8px; }
 #income .name { display: block; max-width: 100%; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; font-weight: 600; text-align: start; cursor: pointer; }
-#income .name:hover { background: var(--well); }
-#income .name[aria-expanded=true] { background: var(--ink); color: var(--bg); }
-#income .who { line-height: 1.4; font-variant-numeric: tabular-nums; }
-#income .sum { font-size: 14px; color: var(--mute); }
+#income .name::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+#income .name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid var(--mute); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); }
+#income .name:hover, #income .name[aria-expanded=true] { background: var(--well); }
+#income .who { line-height: 1.45; font-variant-numeric: tabular-nums; }
+#income .sum { color: var(--mute); }
 #income .sumline { display: flex; align-items: center; gap: 8px; }
-#income .line .rail .lane { height: 18px; }
-#income .line .rail .lane span { line-height: 18px; border-radius: 6px; box-shadow: inset 0 1px 2px rgb(38 36 31 / .12); }
+#income .side { font-variant-numeric: tabular-nums; }
+#income .line .rail .lane { height: 16px; }
+#income .line .rail .lane span { line-height: 16px; border-radius: 6px; box-shadow: inset 0 1px 2px rgb(38 36 31 / .12); }
 #income .line .rail .lane span + span { background: repeating-linear-gradient(-45deg, var(--well) 0 5px, var(--bg) 5px 9px); }
-#income .hour { font-variant-numeric: tabular-nums; }
-#income .plot { position: relative; height: 20px; }
-#income .plot::before { content: ""; position: absolute; inset: 9.5px 0 auto; border-top: 1px solid var(--key-edge); }
-#income .plot i { position: absolute; }
-#income .plot .wage { left: 62.5%; inset-block: -6px 1px; width: 2px; margin-left: -1px; background: var(--ink); }
-#income .plot .span { top: 8px; height: 4px; background: var(--key-edge); border-radius: 2px; }
-#income .plot .dot { top: 5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--mute); }
-#income .plot .now { z-index: 1; top: 3px; width: 14px; height: 14px; margin-left: -7px; background: var(--ink); border-color: var(--bg); }
-#income .three { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 13px; color: var(--mute); }
-#income .three span:nth-child(2) { text-align: center; } #income .three span:nth-child(3) { text-align: end; }
-#income .three .now { color: var(--ink); font-weight: 600; }
+#income .line .rail .needle { background: var(--c); width: 4px; transform: translateX(-2px); }
+#income .line .rail .marks { color: var(--spend); } #income .line .rail .marks i { background: var(--spend); }
 
 /* 右边：成本和算力，或者一个项目的数 */
 #income .right h2 { margin-bottom: 6px; }
@@ -290,21 +300,18 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #income .cost > .btn:hover { background: var(--well); color: var(--ink); }
 #income .more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
 #income .more .btn { padding: 2px 12px; }
-@media (min-height: 791px) { #income .line:not(.head) { padding-block: 11px 9px; } }
 
 /* 窄屏：一列，每个项目上下排 */
 @media (max-width: 900px) {
   [data-view=income] #income { display: block; }
   #income .right { margin-top: 28px; }
 }
+@media (max-width: 1000px) { #income .flow { height: 260px; } }
 @media (max-width: 600px) {
-  #income .answers { gap: 14px; }
-  #income .big { font-size: 34px; }
-  #income :is(.parts, .gap) { font-size: 13px; }
-  #income .line { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 14px; }
-  #income .head { padding-block: 0 4px; }
-  #income .head > div:last-child { display: none; }
-  #income .head > div:nth-child(2) { flex-wrap: wrap; }
+  #income .answers { grid-template-columns: auto 1fr; gap: 12px 12px; } #income .answer { grid-column: 2; } #income .sign { grid-column: 1; margin-top: 18px; width: 20px; }
+  #income .answer.in { grid-column: 1 / -1; padding-left: 32px; }
+  #income .line { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 12px; }
+  #income .side { display: flex; gap: 14px; }
 }
 </style>
 <style>
@@ -382,6 +389,50 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 // 日文。左边是中文原文，右边是日文；{0} 是程序填的数。ui 是界面，data 是例子的名字和出处。
 (function (root) {
   const ui = {
+    "日元/个": "円/本",
+    "看哪个月": "表示する月",
+    "支出": "支出",
+    "第 {0} 个月": "{0}か月目",
+    "一天收多少": "1日の料金",
+    "一天几小时": "1日の時間",
+    "每天获客费": "1日の集客費",
+    "每天材料和交通": "1日の材料費・交通費",
+    "每月做出": "毎月つくる数",
+    "个": "個",
+    "每月加快": "毎月のペースアップ",
+    "收入下个月还剩": "翌月に残る収入",
+    "每月花的时间": "毎月かける時間",
+    "按天收": "日額",
+    "每月出新品": "毎月の新作",
+    "每月支出": "毎月の支出",
+    "要不要算自己的工资": "自分の給料を含めるか",
+    "算工资": "給料込み",
+    "不算": "含めない",
+    "加收入": "収入を追加",
+    "加收入：": "収入を追加：",
+    "收入": "収入",
+    "加一项支出": "支出を1件追加",
+    "自己的工资": "自分の給料",
+    "回到支出": "支出に戻る",
+    "从第一个月起就不亏": "1か月目から黒字",
+    "还差": "不足",
+    "多出": "余り",
+    "{0} 个月内还是亏的": "{0}か月たっても赤字",
+    "第 {0} 个月起不亏": "{0}か月目から黒字",
+    "第 {0} 个月的收入": "{0}か月目の収入",
+    "要干 {0} 小时": "作業 {0}時間",
+    "{0} 个月一共要垫 {1}": "{0}か月の持ち出し {1}円",
+    "不亏之前一共要垫 {0}": "黒字までの持ち出し {0}円",
+    "不亏 {0}": "黒字 {0}",
+    "每月做出 {0} 个": "毎月 {0}本",
+    "每月只做得完 {0} {1}": "できるのは月 {0}{1}まで",
+    "{0} 小时": "{0}時間",
+    "每小时 {0}": "時給 {0}",
+    "每个 App": "アプリ1本",
+    "每个 App 每月到手": "1本あたりの月収",
+    "天": "日",
+    "每天": "1日",
+    "天数": "日数",
     "token": "トークン",
     "token {0}": "トークン {0}",
     "只算现金": "現金だけ",
@@ -576,7 +627,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "竖线是时薪 {0}": "縦線は時給 {0}",
     "每月只做得完 {0} 单": "月{0}件が限界",
     "每多一{0}就多亏": "1{0}増えるごとに赤字増",
-    "每千次到手 {0}": "1000回の手取り {0}",
+    "每千次到手 {0}": "千回の手取り {0}",
     "{0}到手 {1}": "{0}の手取り {1}",
     "{0} 日元": "{0}円",
     "{0}没有依据": "{0}の根拠なし",
@@ -679,6 +730,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "编辑": "編集"
   };
   const data = {
+    "订阅类 App 上线一年后每月 16 美元，后 25%（RevenueCat 2026）。": "サブスク型アプリの公開1年後の月収は16ドル、下位25%（RevenueCat 2026）。",
+    "订阅类 App 上线一年后每月 72 美元，中位（RevenueCat 2026）。": "サブスク型アプリの公開1年後の月収は72ドル、中央値（RevenueCat 2026）。",
+    "订阅类 App 上线一年后每月 429 美元，前 25%（RevenueCat 2026）。": "サブスク型アプリの公開1年後の月収は429ドル、上位25%（RevenueCat 2026）。",
+    "卖 App": "アプリ販売",
     "买哪台电脑": "どのPCを買うか",
     "用三年再卖掉。": "3年使って売却。",
     "每月 400,000 日元除以 160 小时。例子里的数，换成你自己的。": "月400,000円÷160時間。例の数字。自分の数字に置き換える。",
@@ -725,7 +780,6 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "月费制，不按小时收。": "月額制。時間課金ではない。",
     "月费制，没有封顶一说。": "月額制のため、上限という概念はない。",
     "云上也要管系统，自建的维护时间只算多出来的部分。": "クラウドでもOS管理は必要なので、自前の保守時間は増える分だけ。",
-    "卖 App": "App販売",
     "新 App 慢慢被搜到。": "新しいAppは少しずつ検索で見つかる。",
     "改内容、回复、跟系统更新。": "内容の修正、返信、OS更新への対応。",
     "没有粉丝的个人能有多少，没查到。": "フォロワーのいない個人がどれだけ得られるかは不明。",
@@ -1366,10 +1420,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     fee('misc', '保险和杂费', guess(5000, eg)),
   ], [['edit', '修图和沟通', 60]], [
     service('portrait', '上门拍人像', 'edit', [1, 3, 20, 4], {
-      orders: eg3(2, 6, 15), price: tiers(found(14800, '上门拍人像的行情下限（ミツモア，2026-12）。'), guess(16650, '14,800 和 18,500 的中间（ミツモア，2026-12）。'), found(18500, '上门拍人像的行情上限（ミツモア，2026-12）。')),
+      orders: eg3(6, 16, 24), price: tiers(found(14800, '上门拍人像的行情下限（ミツモア，2026-12）。'), guess(16650, '14,800 和 18,500 的中间（ミツモア，2026-12）。'), found(18500, '上门拍人像的行情上限（ミツモア，2026-12）。')),
       cut: tiers(cut, cut, guess(0, '自己的客人，不经过平台。')), acquire: same(zero), material: eg3(1000, 1000, 1000, '来回交通。'), hours: eg3(4, 3, 2.5, '拍 1 小时，路上和修图 2 小时。') }),
     service('event', '活动跟拍', 'edit', [2, 3, 10, 2], {
-      orders: eg3(0.5, 1, 3), price: eg3(30000, 40000, 60000), cut: same(guess(0, '熟人介绍，不经过平台。')), acquire: same(zero), material: eg3(2000, 2000, 2000, '来回交通。'), hours: eg3(12, 10, 8, '拍半天，挑片修图半天。') }),
+      orders: eg3(1, 4, 6), price: eg3(30000, 40000, 60000), cut: same(guess(0, '熟人介绍，不经过平台。')), acquire: same(zero), material: eg3(2000, 2000, 2000, '来回交通。'), hours: eg3(12, 10, 8, '拍半天，挑片修图半天。') }),
   ], '每月 300,000 日元除以 160 小时。' + eg);
 
   const baseCut = same(found(6.6, 'BASE スタンダードプラン：支付 3.6% 加服务费 3%，另外每单 40 日元算在材料里（atsoho，2026-07）。'));
@@ -1384,7 +1438,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   const free = (p) => ({ ...p, needs: ['dev'] });
   const maker = solo('maker', '一个人做 App', 2500, 80, [{ ...token(), monthly: found(17380, 'Claude Max 每月 100 美元（claude.com，2026-10）' + usd) }], [['dev', '开发', 100]],
-    [free(computer.projects[0]), free(computer.projects[2])], '每月 400,000 日元除以 160 小时。' + eg);
+    [{ id: 'apps', name: '卖 App', needs: ['dev'], way: 'apps', start: guess(3, eg), ramp: guess(0, eg), build: guess(60, eg), upkeep: guess(4, eg),
+      nums: {
+        each: tiers(...[[2550, 16, '后 25%'], [11500, 72, '中位'], [68500, 429, '前 25%']].map(([v, usd, at]) => found(v, `订阅类 App 上线一年后每月 ${usd} 美元，${at}（RevenueCat 2026）。`))),
+        pace: eg3(0.5, 1, 1), grow: eg3(0, 2, 3), stay: eg3(94, 97, 98), hours: eg3(60, 60, 60), fixed: same(found(1067, 'Apple 开发者年费 12,800 日元除以 12（2026-12，整理文）。')),
+      } }, free(computer.projects[2])], '每月 400,000 日元除以 160 小时。' + eg);
 
   const list = [
     { view: 'compare', decision: computer }, { view: 'compare', decision: camera }, { view: 'compare', decision: subs },
@@ -1600,9 +1658,12 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const UNIT = {
     app: { key: 'downloads', unit: tr('次下载'), per: tr('每次下载'), what: tr('下载数') },
     service: { key: 'orders', unit: tr('单'), per: tr('每单'), what: tr('单数') },
+    apps: { key: 'each', unit: tr('日元/个'), per: tr('每个 App'), what: tr('每个 App 每月到手') }, // 每月都做出新的，越做越多
+    day: { key: 'orders', unit: tr('天'), per: tr('每天'), what: tr('天数') }, // 按天算的接单
     ads: { key: 'visits', unit: tr('次访问'), per: tr('每次访问'), what: tr('访问数') },
   };
 
+  const kind = (p) => UNIT[p.unit === 'day' ? 'day' : p.way];
   const val = (n) => (n && typeof n === 'object' ? n.v : n) || 0;
   const pick = (n, tier) => (n && n[tier] !== undefined ? n[tier] : n); // 三档里取一档；没分档的原样用
   const pct = (n) => val(n) / 100;
@@ -1619,6 +1680,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       const cash = val(n('price')) * (1 - pct(n('cut'))) - val(n('acquire')) - val(n('material'));
       return { first: cash, stay: 0, cash, hours: val(n('hours')), fixed: 0 };
     }
+    if (p.way === 'apps') return { first: 1, stay: Math.min(pct(n('stay')), 1), cash: 1, hours: 0, fixed: val(n('fixed')) };
     const cash = (val(n('rpm')) * (1 - pct(n('block'))) - val(n('traffic'))) / 1000;
     return { first: cash, stay: 0, cash, hours: 0, fixed: 0 };
   }
@@ -1634,6 +1696,16 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function months(d, p, tier = d.tier, n = count(p, tier)) {
     const start = Math.max(1, val(p.start)), ramp = val(p.ramp) + 1, before = Math.max(1, start - 1);
     const u = unit(p, tier), top = cap(d, p, tier), cash = [], hours = [];
+    if (p.way === 'apps') { // 手上还在赚钱的 App：每月掉一点，再加上个月做出来的
+      const pace = val(pick(p.nums.pace, tier)), grow = 1 + pct(pick(p.nums.grow, tier)), work = val(pick(p.nums.hours, tier));
+      let stock = 0;
+      for (let m = 1; m <= SPAN; m++) {
+        if (m > start) stock = stock * u.stay + pace * grow ** (m - 1 - start);
+        cash.push(m < start ? 0 : stock * n - u.fixed);
+        hours.push((m <= before ? val(p.build) / before : 0) + (m < start ? 0 : work + val(p.upkeep)));
+      }
+      return { cash, hours };
+    }
     let subs = 0; // 还在付钱的人，折成「第一个月到手」的倍数
     for (let m = 1; m <= SPAN; m++) {
       const made = m < start ? 0 : Math.min(n * Math.min(1, (m - start + 1) / ramp), top);
@@ -1738,7 +1810,33 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     };
   }
 
-  const api = { WORK, DAY, UNIT, forecast, thresholds, months, steady, perHour, unit, cap, count, breakeven, setToken, snowball, cover, val, pick };
+  // ── 收入和支出合在一起 ──
+  // 每月付出去的一条条列出来；wage 为真时，自己的工资也是一项支出
+  function spending(d, wage = true) {
+    const b = breakeven(d), o = baseOf(d), out = [];
+    if (wage) out.push({ id: 'wage', v: b.labor });
+    if (o.items.some((i) => i.id === 'token')) out.push({ id: 'token', v: b.token });
+    for (const i of o.items) if (i.id !== 'token') out.push({ id: i.id, name: i.name, v: device(d, o, i) });
+    if (o.keeps.length) out.push({ id: 'power', v: b.power });
+    return { items: out, total: sum(out.map((x) => x.v)) };
+  }
+  // 逐月对账。month 是要看的那个月；from 是从哪个月起一直不亏，到最后一个月还亏就是 null
+  function ledger(d, { wage = true, month = 12 } = {}) {
+    const tier = d.tier === 'off' ? 'low' : d.tier, T = val(d.T), at = Math.min(T, Math.max(1, month)) - 1;
+    const spend = spending(d, wage), rows = d.projects.map((p) => ({ id: p.id, ...months(d, p, tier) }));
+    const total = Array.from({ length: T }, (_, m) => sum(rows.map((r) => r.cash[m])));
+    let from = T + 1;
+    while (from > 1 && total[from - 2] >= spend.total - 1e-6) from--;
+    const lack = sum(total.map((v) => Math.max(0, spend.total - v)));
+    // 别的都不变，单靠这一个补平那个月，要到多少。上限以内是直线；做不到是 Infinity
+    const fill = d.projects.map((p, k) => {
+      const top = cap(d, p, tier), probe = Math.min(1, top || 1), zero = months(d, p, tier, 0).cash[at], slope = (months(d, p, tier, probe).cash[at] - zero) / probe;
+      return slope > 1e-12 ? Math.max(0, (spend.total - (total[at] - rows[k].cash[at]) - zero) / slope) : Infinity;
+    });
+    return { T, month: at + 1, spend, rows, total, from: from > T ? null : from, lack, fill, hours: sum(rows.map((r) => r.hours[at])) };
+  }
+
+  const api = { ledger, spending, kind, WORK, DAY, UNIT, forecast, thresholds, months, steady, perHour, unit, cap, count, breakeven, setToken, snowball, cover, val, pick };
   if (typeof module !== 'undefined') module.exports = api; else root.Income = api;
 })(typeof self !== 'undefined' ? self : this);
 </script>
@@ -1785,6 +1883,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const WAYS = {
     app: ['downloads', 'pay', 'price', 'cut', 'stay', 'fixed'],
     service: ['orders', 'price', 'cut', 'acquire', 'material', 'hours'],
+    apps: ['each', 'pace', 'grow', 'stay', 'hours', 'fixed'],
     ads: ['visits', 'rpm', 'block', 'traffic'],
   };
   // 每个方案都有一份、编辑时不能删的 token 钱；没有就是 undefined
@@ -2286,7 +2385,66 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 })(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
-// 收入页：每月至少赚多少才不亏，几个项目各要做到多少，还差多少。算法都在 income.js。
+// 逐月对账的图：收入一层层叠起来，支出是一条横线，越过去的那个月就开始不亏。
+// Flow.mount(el, onMonth)；Flow.set(ledger, projects)。只画 Income.ledger 给的数，不自己算账。
+(function (root) {
+  const { tr } = root.Lang, F = root.Field;
+  const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = 58, TOP = 26;
+  let ui = null, data = null, names = [], seen = '', rail = '';
+
+  function mount(host, onMonth) {
+    ui = { host, svg: document.createElementNS('http://www.w3.org/2000/svg', 'svg'), rail: el('div') };
+    ui.svg.setAttribute('aria-hidden', 'true'); host.classList.add('flow'); host.replaceChildren(ui.svg, ui.rail);
+    ui.month = root.Rail.mount(ui.rail, { label: tr('看哪个月'), unit: tr('个月'), step: 1, max: 36, onChange: (v) => onMonth(Math.max(1, v)) });
+    ui.W = ui.svg.clientWidth; ui.H = ui.svg.clientHeight;
+    // 图上也能直接点、直接拖
+    const go = (e) => { const r = ui.svg.getBoundingClientRect(); onMonth(Math.min(data.T, Math.max(1, Math.round((e.clientX - r.left - L) / (r.width - L) * data.T)))); };
+    ui.svg.addEventListener('pointerdown', (e) => { if (e.button) return; ui.svg.setPointerCapture(e.pointerId); go(e); });
+    ui.svg.addEventListener('pointermove', (e) => { if (ui.svg.hasPointerCapture(e.pointerId)) go(e); });
+    new ResizeObserver(() => { ui.W = ui.svg.clientWidth; ui.H = ui.svg.clientHeight; seen = ''; if (data) paint(); }).observe(ui.svg);
+    seen = rail = '';
+  }
+  function step(hi, n) { const raw = hi / n, mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag; }
+
+  function paint() {
+    const { W, H } = ui; if (!W || !H) return;
+    const { T, rows, total, spend, from, month } = data, B = H - 4;
+    const key = JSON.stringify([W, H, T, month, from, spend.total, names, rows.map((r) => r.cash.slice(0, T))]);
+    if (key === seen) return; seen = key;
+    // 收入为负的月份（只付了固定费）当 0 画，数在旁边写着
+    const layer = rows.map((r) => r.cash.slice(0, T).map((v) => Math.max(0, v)));
+    const top = Math.max(spend.total, ...Array.from({ length: T }, (_, m) => layer.reduce((a, l) => a + l[m], 0))) * 1.12 || 1;
+    const x = (m) => L + (m / T) * (W - L), y = (v) => B - (v / top) * (B - TOP);
+    const line = (a, b, c, e, cls) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" class="${cls}"/>`;
+    const text = (a, b, s, cls, at = 'start') => `<text x="${a}" y="${b}" class="${cls}" text-anchor="${at}">${esc(s)}</text>`;
+    let s = '', base = Array(T).fill(0); const g = step(top, Math.max(2, Math.min(5, (B - TOP) / 40)));
+    for (let v = g; v < top; v += g) { s += line(L, y(v), W, y(v), 'grid'); if (Math.abs(y(v) - y(spend.total)) > 15) s += text(L - 8, y(v) + 4, F.wan(v), 'tick', 'end'); }
+    // 每月一格的台阶，看得出是逐月的账
+    const tags = [];
+    layer.forEach((l, k) => {
+      const up = l.map((v, m) => base[m] + v), a = [], b = [];
+      for (let m = 0; m < T; m++) { a.push(`${x(m).toFixed(1)} ${y(up[m]).toFixed(1)}`, `${x(m + 1).toFixed(1)} ${y(up[m]).toFixed(1)}`); b.unshift(`${x(m + 1).toFixed(1)} ${y(base[m]).toFixed(1)}`, `${x(m).toFixed(1)} ${y(base[m]).toFixed(1)}`); }
+      s += `<path d="M${a.join('L')}L${b.join('L')}Z" class="area in${k % 4 + 1}"/>`;
+      const end = T - 1, h = y(base[end]) - y(up[end]); if (h > 19) tags.push(text(W - 10, (y(base[end]) + y(up[end])) / 2 + 5, names[k], 'name', 'end'));
+      base = up;
+    });
+    s += line(x(month - 1) + (x(1) - x(0)) / 2, TOP - 8, x(month - 1) + (x(1) - x(0)) / 2, B, 'now');
+    s += line(L, y(spend.total), W, y(spend.total), 'spend') + text(L - 8, y(spend.total) + 4, F.wan(spend.total), 'tick spend', 'end') + '';
+    const left = !from || x(from - 1) > L + 90; s += text(left ? L + 8 : W - 8, y(spend.total) - 8, tr('支出'), 'tag spend', left ? 'start' : 'end');
+    if (from) {
+      const px = x(from - 1), right = px > L + 110; // 左边总是空的，右边会压到叠起来的收入
+      s += `<circle cx="${px}" cy="${y(spend.total)}" r="6" class="cross"/>` + (from > 1 ? text(px + (right ? -10 : 10), y(spend.total) - 10, tr`第 ${from} 个月`, 'tag cross', right ? 'end' : 'start') : '');
+    }
+    ui.svg.innerHTML = s + line(L, B, W, B, 'zero') + tags.join('');
+  }
+  function set(ledger, projects) { data = ledger; names = projects.map((p) => p.name); if (rail !== ledger.T + '|' + ledger.month) { rail = ledger.T + '|' + ledger.month; ui.month.set({ max: ledger.T, value: ledger.month }); } paint(); }
+  root.Flow = { mount, set };
+})(self);
+</script>
+<script>
+// 盈亏平衡页：收入和支出合成一张账，看从哪个月起不亏，每个项目各要做到多少。算法都在 income.js。
 // IncomeView.mount(el, onChange) 建好元素；IncomeView.render(decision) 只更新。
 (function (root) {
   const { tr } = root.Lang;
@@ -2295,10 +2453,13 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   // 尺子跨几个数量级，都用越往右一格越大的
   const RAIL = {
     app: { max: 50000, step: 5, digits: 0 }, service: { max: 300, step: 0.1, digits: 1 }, ads: { max: 1e7, step: 100, digits: 0 },
+    apps: { max: 200000, step: 100, digits: 0 }, day: { max: 31, step: 1, digits: 0, log: false },
   };
   const NUMS = {
     app: [['price', tr('每次付费'), tr('日元'), 10], ['pay', tr('下载后付费的'), '%', 0.1, 100], ['stay', tr('下个月还在付的'), '%', 1, 100], ['cut', tr('商店抽成'), '%', 1, 100], ['fixed', tr('每月固定费'), tr('日元'), 100]],
     service: [['price', tr('每单标价'), tr('日元'), 500], ['cut', tr('平台抽成'), '%', 0.1, 100], ['acquire', tr('每单获客费'), tr('日元'), 500], ['material', tr('每单材料'), tr('日元'), 100], ['hours', tr('每单花的时间'), tr('小时'), 0.5]],
+    day: [['price', tr('一天收多少'), tr('日元'), 1000], ['hours', tr('一天几小时'), tr('小时'), 0.5], ['cut', tr('平台抽成'), '%', 0.1, 100], ['acquire', tr('每天获客费'), tr('日元'), 500], ['material', tr('每天材料和交通'), tr('日元'), 500]],
+    apps: [['pace', tr('每月做出'), tr('个'), 0.5], ['grow', tr('每月加快'), '%', 0.5, 100], ['stay', tr('收入下个月还剩'), '%', 1, 100], ['hours', tr('每月花的时间'), tr('小时/月'), 5], ['fixed', tr('每月固定费'), tr('日元'), 100]],
     ads: [['rpm', tr('每千次广告收入'), tr('日元'), 10], ['block', tr('装了广告拦截的'), '%', 1, 100], ['traffic', tr('每千次流量费'), tr('日元'), 10]],
   };
   const PLAN = [['build', tr('上线前还要花'), tr('小时'), 5], ['start', tr('第几个月上线'), tr('月'), 1, 60], ['ramp', tr('爬到稳定要'), tr('个月'), 1, 60], ['upkeep', tr('上线后维护'), tr('小时/月'), 0.5]];
@@ -2313,6 +2474,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const times = (n, k) => ({ ...n, v: n.v * k, ...(n.was ? { was: { ...n.was, v: n.was.v * k } } : {}) });
 
   let host, onChange, d = null, made = '', ui = null, busy = false;
+  let month = 12, wage = true;
   let plan = null, page = null; // 选了哪个方案、右边打开了哪个项目。只是看法，不存
 
   const tier = () => (TIERS[d.tier] ? d.tier : 'low');
@@ -2325,8 +2487,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const eachItem = (id, f) => ({ ...d, options: d.options.map((o) => ({ ...o, items: o.items.flatMap((i) => (i.id === id ? f(i) : [i])) })) });
   const newId = () => 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const NEW = {
+    day: [tr('按天收'), { orders: 5, price: 20000, cut: 0, acquire: 0, material: 0, hours: 8 }],
     service: [tr('按单卖'), { orders: 5, price: 5000, cut: 0, acquire: 0, material: 0, hours: 2 }],
     app: [tr('订阅'), { downloads: 100, pay: 3, price: 500, cut: 15, stay: 80, fixed: 0 }],
+    apps: [tr('每月出新品'), { each: 3000, pace: 1, grow: 0, stay: 97, hours: 40, fixed: 0 }],
     ads: [tr('广告'), { visits: 10000, rpm: 200, block: 35, traffic: 0 }],
   };
   const none = (v) => ({ v, from: 'none', note: '' });
@@ -2334,7 +2498,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function addProject(way) {
     const [name, n] = NEW[way], id = newId(); page = focus = id;
     const nums = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, { low: none(v), mid: none(v), high: none(v) }]));
-    send({ ...d, projects: [...d.projects, { id, name: tr('新项目：') + name, needs: [], way, start: none(1), ramp: none(0), build: none(0), upkeep: none(0), nums }] }, true);
+    send({ ...d, projects: [...d.projects, { id, name: tr('新项目：') + name, needs: [], way: way === 'day' ? 'service' : way, ...(way === 'day' ? { unit: 'day' } : {}), start: none(1), ramp: none(0), build: none(0), upkeep: none(0), nums }] }, true);
   }
   function addCost() {
     const id = focus = newId(), item = () => ({ id, name: tr('新的固定费'), kind: 'rent', monthly: none(0), hourly: none(0), cap: none(null), upkeep: none(0) });
@@ -2351,9 +2515,9 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function send(next, done) { busy = !done; onChange(next, { done }); }
 
   // ── 建一次 ──
-  function answer(name) {
-    const box = el('div', 'answer'), out = { big: el('div', 'big'), parts: el('div', 'parts'), fill: el('i'), gap: el('div', 'gap') };
-    add(box, el('h2', '', name), out.big, out.parts, add(el('div', 'bar'), out.fill), out.gap);
+  function answer(name, cls) {
+    const box = el('div', 'answer ' + cls), out = { name: el('h2', '', name), big: el('div', 'big'), more: el('div', 'say') };
+    add(box, out.name, out.big, out.more);
     return { box, ...out };
   }
   function picker(label, items, on) {
@@ -2366,23 +2530,27 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   function build() {
     ui = { rows: {}, own: {}, fix: {}, plans: {} };
     const left = el('div', 'left'), right = el('div', 'right');
-    ui.cash = answer(tr('只算现金')); ui.all = answer(tr('加上人力'));
+    ui.head = el('h1');
+    ui.in = answer('', 'in'); ui.out = answer(tr('每月支出'), 'out'); ui.gap = answer('', 'gap');
+    ui.wage = picker(tr('要不要算自己的工资'), [['yes', tr('算工资')], ['no', tr('不算')]], (k) => { wage = k === 'yes'; paint(); });
+    ui.out.box.append(ui.wage.box);
     ui.tier = picker(tr('收入按哪一档'), Object.entries(TIERS), (k) => send({ ...d, tier: k }, true));
-    ui.wage = el('span', 'wagetext');
-    const head = add(el('div', 'line head'), el('h2', '', tr('收入预计')), add(el('div'), ui.tier.box, el('span', 'say', tr('到刻线就补上缺口，斜线是做不完的'))), add(el('div'), el('h2', '', tr('每小时赚')), ui.wage));
-    ui.list = el('div', 'list');
+    const flow = el('div'); root.Flow.mount(flow, (m) => { if (m !== month) { month = m; paint(); } });
+    ui.list = el('div', 'list'); left.style.setProperty('--n', d.projects.length);
     d.projects.forEach((p, k) => ui.list.append(line(p, k)));
-    const more = add(el('div', 'more'), el('span', '', tr('加项目')), ...Object.keys(NEW).map((k) => button(NEW[k][0], () => addProject(k), tr('加项目：') + NEW[k][0])));
-    add(left, el('h1', '', tr('每月至少赚多少才不亏？')), add(el('div', 'answers'), ui.cash.box, ui.all.box), head, ui.list, more);
+    const more = add(el('div', 'more'), el('span', '', tr('加收入')), ...Object.keys(NEW).map((k) => button(NEW[k][0], () => addProject(k), tr('加收入：') + NEW[k][0])));
+    add(left, ui.head, add(el('div', 'answers'), ui.in.box, el('i', 'sign', '−'), ui.out.box, el('i', 'sign', '='), ui.gap.box), flow,
+      add(el('div', 'line head'), el('h2', '', tr('收入')), ui.tier.box), ui.list, more);
     right.append(costs(), ...d.projects.map(details));
     host.replaceChildren(left, right);
   }
 
+  const kindOf = (p) => (p.unit === 'day' ? 'day' : p.way);
   function line(p, k) {
-    const U = I.UNIT[p.way], R = RAIL[p.way], box = el('div', 'line'), r = { box };
+    const U = I.kind(p), R = RAIL[kindOf(p)], box = el('div', `line in${k % 4 + 1}`), r = { box };
     r.name = el('button', 'name', p.name); r.name.type = 'button';
     r.name.onclick = () => { page = page === p.id ? null : p.id; paint(); };
-    r.each = el('div', 'say'); r.sum = el('div', 'sum'); r.none = el('button', 'q', '?'); r.none.type = 'button';
+    r.sum = el('div', 'sum'); r.none = el('button', 'q', '?'); r.none.type = 'button';
     r.none.onclick = () => { const on = r.none.getAttribute('aria-expanded') !== 'true'; r.none.setAttribute('aria-expanded', on); r.why.hidden = !on; };
     r.why = el('div', 'say'); r.why.hidden = true;
     const rail = el('div');
@@ -2390,20 +2558,16 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       label: tr`${p.name}，每月${U.what}`, unit: U.unit, log: true, ...R,
       onChange: (v, { done }) => { const at = ['projects', k, 'nums', U.key, tier()]; send(F.put(d, at, F.edit(I.pick(d.projects[k].nums[U.key], tier()), v)), done); },
     });
-    const plot = el('div', 'plot'), nums = el('div', 'three');
-    r.dots = {}; r.nums = {}; r.span = el('i', 'span');
-    plot.append(el('i', 'wage'), r.span);
-    for (const t in TIERS) { plot.append(r.dots[t] = el('i', 'dot')); nums.append(r.nums[t] = el('span')); }
-    r.limit = el('div', 'say'); r.days = el('div', 'say days');
+    r.each = el('div'); r.rate = el('div'); r.time = el('div');
     ui.rows[p.id] = r;
-    return add(box, add(el('div', 'who'), r.name, r.each, add(el('div', 'sumline'), r.sum, r.none), r.why), rail, add(el('div', 'hour'), plot, nums, r.limit, r.days));
+    return add(box, add(el('div', 'who'), r.name, add(el('div', 'sumline'), r.sum, r.none), r.why), rail, add(el('div', 'say side'), r.each, r.rate, r.time));
   }
 
   function costs() {
     const box = ui.costs = el('section');
-    box.append(add(el('div', 'top'), el('h2', '', tr('每月成本')), button(tr('加一项'), addCost, tr('加一项每月成本'))));
+    box.append(add(el('div', 'top'), add(el('h2', '', tr('支出')), ui.total = el('span', 'total')), button(tr('加一项'), addCost, tr('加一项支出'))));
+    ui.labor = row(box, { label: tr('自己的工资'), unit: tr('日元'), step: 10000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], times(n, 1 / I.WORK)), done) });
     ui.token = token() && row(box, { label: tr('token'), unit: tr('日元'), step: 500, digits: 0, onChange: (n, { done }) => send(I.setToken(d, n), done) });
-    ui.labor = row(box, { label: tr('自己的人力'), unit: tr('日元'), step: 10000, digits: 0, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], times(n, 1 / I.WORK)), done) });
     for (const x of fixed()) {
       const f = ui.fix[x.id] = row(box, { label: x.name, unit: tr('日元'), step: 500, digits: 0, onChange: (n, { done }) => send(eachItem(x.id, (i) => [{ ...i, monthly: n }]), done) });
       f.el.classList.add('cost');
@@ -2440,13 +2604,14 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   }
 
   function details(p, k) {
-    const box = el('section', 'details'), r = ui.rows[p.id], back = el('button', 'btn', tr('回到成本'));
+    const box = el('section', 'details'), r = ui.rows[p.id], back = el('button', 'btn', tr('回到支出'));
     r.title = nameBox(p.id, tr('项目名字'), p.name, (v) => send(F.put(d, ['projects', k, 'name'], v), true));
     const drop = button(tr('删除'), () => { page = null; send({ ...d, projects: d.projects.filter((x) => x.id !== p.id) }, true); }, tr('删掉') + p.name);
     back.type = 'button'; back.onclick = () => { page = null; paint(); r.name.focus(); };
     r.page = box; r.tierName = el('span', 'say'); r.fields = [];
     box.append(add(el('div', 'top'), r.title, drop, back), add(el('div', 'tiername'), r.tierName));
-    for (const [key, label, unit, step, max] of NUMS[p.way]) r.fields.push([() => I.pick(d.projects[k].nums[key], tier()),
+    const U = I.kind(p), R = RAIL[kindOf(p)];
+    for (const [key, label, unit, step, max] of [[U.key, U.what, U.unit, R.step], ...NUMS[kindOf(p)]]) r.fields.push([() => I.pick(d.projects[k].nums[key], tier()),
       row(box, { label, unit, step, max: max || Infinity, onChange: (n, { done }) => send(F.put(d, ['projects', k, 'nums', key, tier()], n), done) })]);
     for (const [key, label, unit, step, max] of PLAN) r.fields.push([() => d.projects[k][key],
       row(box, { label, unit, step, max: max || Infinity, min: key === 'start' ? 1 : 0, onChange: (n, { done }) => send(F.put(d, ['projects', k, key], n), done) })]);
@@ -2458,47 +2623,33 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const drawn = new WeakMap();
   function setRail(r, x) { const key = JSON.stringify(x); if (drawn.get(r) !== key) { drawn.set(r, key); r.set(x); } }
   function paint() {
-    const o = option(), b = I.breakeven(d, o.id), t = tier(), w = I.val(d.shared.w);
-    const cash = I.cover(d, b.cash, t), all = I.cover(d, b.all, t);
-    const parts = []; if (token()) parts.push(tr`token ${yen(b.token)}`); if (b.fixed) parts.push(tr`固定费 ${yen(b.fixed)}`); if (mine().length) parts.push(tr`电费 ${yen(b.power)}`); if (b.device) parts.push(`${o.name} ${yen(b.device)}`);
-    fill(ui.cash, b.cash, cash, parts.join(tr(' ＋ '))); fill(ui.all, b.all, all, tr`现金 ${yen(b.cash)} ＋ 人力 ${yen(b.labor)}`);
-    ui.tier.set(d.tier); say(ui.wage, tr`竖线是时薪 ${yen(w)}`);
+    const t = tier(), g = I.ledger(d, { wage, month }), at = g.month - 1, now = g.total[at], gap = now - g.spend.total;
+    month = g.month;
+    say(ui.head, g.from == null ? tr`${g.T} 个月内还是亏的` : g.from === 1 ? tr('从第一个月起就不亏') : tr`第 ${g.from} 个月起不亏`);
+    say(ui.in.name, tr`第 ${g.month} 个月的收入`); big(ui.in, now); say(ui.in.more, tr`要干 ${yen(g.hours)} 小时`);
+    big(ui.out, g.spend.total); ui.wage.set(wage ? 'yes' : 'no'); say(ui.total, yen(g.spend.total));
+    say(ui.gap.name, gap < -0.5 ? tr('还差') : tr('多出')); big(ui.gap, Math.abs(gap)); ui.gap.box.classList.toggle('ok', gap >= -0.5);
+    say(ui.gap.more, g.lack > 0.5 ? (g.from == null ? tr`${g.T} 个月一共要垫 ${F.wan(g.lack)}` : tr`不亏之前一共要垫 ${F.wan(g.lack)}`) : '');
+    root.Flow.set(g, d.projects); ui.tier.set(d.tier);
 
-    const rate = {};
     d.projects.forEach((p, k) => {
-      const r = ui.rows[p.id], U = I.UNIT[p.way], R = RAIL[p.way], c = cash.projects[k], a = all.projects[k], th = I.thresholds(d, p, t);
-      const n = I.pick(p.nums[U.key], t);
+      const r = ui.rows[p.id], U = I.kind(p), R = RAIL[kindOf(p)], n = I.pick(p.nums[U.key], t), top = I.cap(d, p, t), cash = g.rows[k].cash[at], hours = g.rows[k].hours[at];
       r.name.setAttribute('aria-expanded', page === p.id);
-      say(r.each, c.over ? tr`每月只做得完 ${down(c.cap)} 单` : c.each < 0 ? tr`每多一${p.way === 'service' ? tr('单') : tr('次')}就多亏` : p.way === 'ads' ? tr`每千次到手 ${yen(c.each * 1000)}` : tr`${U.per}到手 ${yen(c.each)}`);
-      r.sum.replaceChildren(tr('每月 '), el('b', '', tr`${F.num(c.cash, 0)} 日元`));
+      r.sum.replaceChildren(el('b', '', yen(cash)), tr(' 日元'));
       say(r.why, tr`${U.what}没有依据`); r.none.setAttribute('aria-label', r.why.textContent);
       r.none.hidden = n.from !== 'none'; if (r.none.hidden) { r.why.hidden = true; r.none.setAttribute('aria-expanded', 'false'); }
       const segs = [{ from: 0, text: '', slot: null }];
-      if (c.cap < R.max) segs.push({ from: c.cap, text: '', slot: null });
-      setRail(r.rail, { value: n.v, lanes: [{ segs }], marks: [[c.fill, tr('现金')], [a.fill, tr('人力')]].filter(([v]) => v > 0).map(([v, s]) => ({ at: v, text: `${s} ${short(v, 1)}` })) });
-
-      const x = (v) => Math.min(1, Math.max(0, v / (w * 1.6 || 1))) * 100 + '%', got = {};
-      for (const z in TIERS) {
-        const v = got[z] = I.perHour(d, p, z).rate ?? 0;
-        r.dots[z].style.left = x(v); r.dots[z].classList.toggle('now', z === t); r.dots[z].title = `${TIERS[z]} ${yen(v)}`;
-        say(r.nums[z], `${TIERS[z]} ${yen(v)}`); r.nums[z].classList.toggle('now', z === t);
-      }
-      const all3 = Object.values(got); r.span.style.left = x(Math.min(...all3)); r.span.style.right = `calc(100% - ${x(Math.max(...all3))})`;
-      rate[p.id] = got[t];
-      say(r.limit, p.way === 'service' ? (th.hours > 0 ? tr`每单 ${F.num(I.unit(p, t).hours, 1)} 小时，${I.unit(p, t).hours > th.hours ? tr('要压到') : tr('最多可到')} ${down(th.hours)}` : tr('每单都亏'))
-        : th.wage == null ? tr('再多也到不了时薪') : tr`到时薪要 ${short(th.wage, 0)}${th.wage >= 1e4 ? '' : ' '}${U.unit}`);
-      r.days.hidden = a.days == null;
-      if (a.days != null) { // 一个人一个月干得了几天
-        const most = c.cap * I.unit(p, t).hours / I.DAY, whole = I.WORK / I.DAY, why = a.days > whole ? tr('天数不够') : a.days > most ? tr('超过能给的') : '';
-        const day = (v) => (v === Infinity ? '—' : short(v, 1));
-        r.days.replaceChildren(tr`现金 ${day(c.days)} 天，人力 ${day(a.days)} 天`, ...(why ? [tr('，'), el('b', '', why)] : []));
-      }
-      say(r.tierName, tr`按${TIERS[t]}`);
-      r.page.hidden = page !== p.id;
+      if (top < R.max) segs.push({ from: top, text: '', slot: null });
+      setRail(r.rail, { value: n.v, lanes: [{ segs }], marks: Number.isFinite(g.fill[k]) && g.fill[k] > 0 ? [{ at: g.fill[k], text: tr`不亏 ${short(g.fill[k], R.digits)}` }] : [] });
+      const u = I.unit(p, t);
+      say(r.each, p.way === 'apps' ? tr`每月做出 ${F.num(I.val(I.pick(p.nums.pace, t)), 1)} 个` : n.v > top + 1e-9 ? tr`每月只做得完 ${down(top)} ${U.unit}` : p.way === 'ads' ? tr`每千次到手 ${yen(u.cash * 1000)}` : tr`${U.per}到手 ${yen(u.cash)}`);
+      say(r.time, tr`${F.num(hours, 0)} 小时`);
+      say(r.rate, hours > 0 ? tr`每小时 ${yen(cash / hours)}` : '');
+      r.page.hidden = page !== p.id; say(r.tierName, tr`按${TIERS[t]}`);
       if (page === p.id) for (const [get, f] of r.fields) f.set(get());
     });
-    if (!busy) d.projects.map((p) => p.id).sort((m, n) => rate[n] - rate[m]).forEach((id, k) => { ui.rows[id].box.style.order = k; }); // 拖的时候不换位置
 
+    const o = option(), b = I.breakeven(d, o.id);
     ui.costs.hidden = d.projects.some((p) => p.id === page);
     if (ui.token) ui.token.set(token().monthly);
     for (const x of fixed()) ui.fix[x.id].set(x.monthly);
@@ -2520,13 +2671,9 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     }
   }
 
-  function fill(u, target, c, parts) {
-    u.big.replaceChildren(F.wan(target).replace(tr(' 万'), ''), el('span', '', tr(' 万日元'))); say(u.parts, parts);
-    u.fill.style.width = Math.min(1, Math.max(0, c.total / target)) * 100 + '%';
-    u.gap.replaceChildren(tr`项目预计 ${yen(c.total)}，`, c.gap > 0 ? tr('还差 ') : tr('多出 '), el('b', '', yen(Math.abs(target - c.total))));
-  }
+  function big(u, v) { u.big.replaceChildren(F.wan(v).replace(tr(' 万'), ''), el('span', '', tr(' 万日元'))); }
 
-  const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way]), x.owned.map((o) => [o.id, o.name]), x.options.map((o) => [o.id, o.name, o.slot, o.base, o.keeps]), fixed().map((i) => [i.id, i.name])]);
+  const shape = (x) => JSON.stringify([x.id, x.projects.map((p) => [p.id, p.name, p.way, p.unit]), x.owned.map((o) => [o.id, o.name]), x.options.map((o) => [o.id, o.name, o.slot, o.base, o.keeps]), fixed().map((i) => [i.id, i.name])]);
   function render(decision) {
     d = decision;
     const s = shape(d);
@@ -2812,7 +2959,9 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
   const old = Store.load(), first = Examples.list[0].decision.id === root.Sample.decision.id ? Examples.list[0].decision : root.Sample.decision = local(root.Sample.decision);
   document.documentElement.lang = lang === 'ja' ? 'ja' : 'zh-CN'; document.title = tr(document.title);
   for (const e of document.querySelectorAll('[data-t]')) { if (e.ariaLabel) e.ariaLabel = tr(e.ariaLabel); else e.textContent = tr(e.textContent); }
+  const own = first !== Examples.list[0].decision; // 自己用的那份
   let book = old || { v: 1, current: first.id, list: [first], savedAt: null, exportedAt: null };
+  if (own && !Store.get(book, first.id)) book = Store.adopt(book, first); // 以前存的还在，换到新的这份
   let kept = book, saved, frame = 0;   // kept 是上次松手时的样子
   const past = [], undo = $('undo');
   const now = () => Store.get(book);
@@ -2856,7 +3005,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     if (example(at)) return;
     // 公开版第一次打开就直奔盈亏平衡的，给一个小生意的例子
     if (at === 'breakeven' && !old && book.list.length === 1 && now() === Examples.list[0].decision) return void example('photo');
-    show(at === 'breakeven' ? 'income' : 'compare');
+    show(at === 'breakeven' || (own && at !== 'compare') ? 'income' : 'compare');
   }
   function examples() {
     const wrap = document.createElement('div'), b = document.createElement('button'), list = document.createElement('div');
