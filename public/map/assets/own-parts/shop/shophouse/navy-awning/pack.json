@@ -1,0 +1,3398 @@
+{
+ "format": "own-part-pack/v1",
+ "family": "shop",
+ "generator": "assets/own/parts/v1/shop/shophouse/make.mjs",
+ "preset": "navy-awning",
+ "params": {
+  "note": "面宽 8.1、浅灰蓝墙、藏青横带＋藏青／米白条纹棚、深灰金属顶（无脊瓦）、白框。颜色出自 DESIGN-machi.md 三。",
+  "width": 8.1,
+  "depth": 10.5,
+  "eaveHeight": 6.9,
+  "rise": 0.15,
+  "glassHeight": 2.4,
+  "bandHeight": 0.9,
+  "pilaster": 0.3,
+  "mullionSpacing": 1.8,
+  "doorWidth": 1.8,
+  "residenceBay": 1.2,
+  "windows": 2,
+  "windowWidth": 2.2,
+  "windowHeight": 1.2,
+  "sillAbove2F": 0.95,
+  "pitch": 0.3,
+  "eaveFront": 0.45,
+  "eaveBack": 0.45,
+  "verge": 0.08,
+  "ridgeCap": false,
+  "hisashi": false,
+  "awning": "stripe",
+  "awningDepth": 1.2,
+  "awningDrop": 0.4,
+  "valance": 0.2,
+  "stripeWidth": 0.3,
+  "partyGap": 0.2,
+  "sink": 0.4,
+  "snowDepth": 0,
+  "variants": 2,
+  "interior": "none",
+  "form": {
+   "sode": true
+  },
+  "colors": {
+   "seat": "#FFFFFF",
+   "pole": "#FFFFFF",
+   "wall": "#C2CCD2",
+   "band": "#2F4F6B",
+   "awning": "#2F4F6B",
+   "awning2": "#EDE6D6",
+   "glass": "#394848",
+   "frame": "#EDEBE6",
+   "door": "#524A41",
+   "metal": "#AAA9A2",
+   "concrete": "#898882",
+   "roof": "#424441",
+   "snow": "#F4F5F6"
+  }
+ },
+ "seed": 1,
+ "season": "all",
+ "materials": [
+  {
+   "id": "wood",
+   "baseColor": [
+    0.12477181851863861,
+    0.06480326503515244,
+    0.03310476616024971
+   ],
+   "doubleSided": false,
+   "roughness": 0.75,
+   "flags": 7,
+   "surface": "wood"
+  },
+  {
+   "id": "wall",
+   "baseColor": [
+    0.5394794940948486,
+    0.6038273572921753,
+    0.6444796919822693
+   ],
+   "doubleSided": false,
+   "roughness": 0.78,
+   "flags": 7,
+   "surface": "concrete"
+  },
+  {
+   "id": "band",
+   "baseColor": [
+    0.028426039963960648,
+    0.07818742096424103,
+    0.14702726900577545
+   ],
+   "doubleSided": false,
+   "roughness": 0.66,
+   "flags": 7,
+   "surface": "metal"
+  },
+  {
+   "id": "awning",
+   "baseColor": [
+    0.028426039963960648,
+    0.07818742096424103,
+    0.14702726900577545
+   ],
+   "doubleSided": false,
+   "roughness": 0.88,
+   "flags": 7
+  },
+  {
+   "id": "awning2",
+   "baseColor": [
+    0.8468732237815857,
+    0.7912979125976562,
+    0.672443151473999
+   ],
+   "doubleSided": false,
+   "roughness": 0.88,
+   "flags": 7
+  },
+  {
+   "id": "frame",
+   "baseColor": [
+    0.8468732237815857,
+    0.8307698965072632,
+    0.7912979125976562
+   ],
+   "doubleSided": false,
+   "roughness": 0.66,
+   "flags": 7,
+   "surface": "metal"
+  },
+  {
+   "id": "door",
+   "baseColor": [
+    0.08437620848417282,
+    0.06847816705703735,
+    0.052860647439956665
+   ],
+   "doubleSided": false,
+   "roughness": 0.66,
+   "flags": 7,
+   "surface": "metal"
+  },
+  {
+   "id": "metal",
+   "baseColor": [
+    0.4019777774810791,
+    0.3967552185058594,
+    0.3613067865371704
+   ],
+   "doubleSided": false,
+   "roughness": 0.66,
+   "flags": 7,
+   "surface": "metal"
+  },
+  {
+   "id": "concrete",
+   "baseColor": [
+    0.25015828013420105,
+    0.2462013214826584,
+    0.22322796285152435
+   ],
+   "doubleSided": false,
+   "roughness": 0.82,
+   "flags": 7,
+   "surface": "concrete"
+  },
+  {
+   "id": "roof",
+   "baseColor": [
+    0.05448027700185776,
+    0.05780543014407158,
+    0.052860647439956665
+   ],
+   "doubleSided": false,
+   "roughness": 0.78,
+   "flags": 7,
+   "surface": "ceramic"
+  },
+  {
+   "id": "pane",
+   "baseColor": [
+    0.012983032502233982,
+    0.023153366521000862,
+    0.03310476616024971
+   ],
+   "roughness": 0.1,
+   "flags": 7,
+   "surface": "window",
+   "doubleSided": false
+  }
+ ],
+ "meshes": [
+  {
+   "id": "v0-awning",
+   "piece": {
+    "byteOffset": 0,
+    "count": 528,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 2112,
+    "count": 1584,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 8448,
+    "count": 1584,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 14784,
+    "count": 1584,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 21120,
+    "count": 792,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.950000047683716,
+     2.0299999713897705,
+     5.25
+    ],
+    "max": [
+     2.4454545974731445,
+     2.6600000858306885,
+     6.460000038146973
+    ]
+   }
+  },
+  {
+   "id": "v0-awning2",
+   "piece": {
+    "byteOffset": 24288,
+    "count": 528,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 26400,
+    "count": 1584,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 32736,
+    "count": 1584,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 39072,
+    "count": 1584,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 45408,
+    "count": 792,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.6454546451568604,
+     2.0299999713897705,
+     5.25
+    ],
+    "max": [
+     2.75,
+     2.6600000858306885,
+     6.460000038146973
+    ]
+   }
+  },
+  {
+   "id": "v0-band",
+   "piece": {
+    "byteOffset": 48576,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 49344,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 51648,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 53952,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 56256,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.050000190734863,
+     2.6500000953674316,
+     5.199999809265137
+    ],
+    "max": [
+     2.8499999046325684,
+     6.53000020980835,
+     5.929999828338623
+    ]
+   }
+  },
+  {
+   "id": "v0-concrete",
+   "piece": {
+    "byteOffset": 57408,
+    "count": 280,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 58528,
+    "count": 840,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 61888,
+    "count": 840,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 65248,
+    "count": 840,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 68608,
+    "count": 420,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.059999942779541,
+     -0.4000000059604645,
+     -5.630000114440918
+    ],
+    "max": [
+     4.059999942779541,
+     0.15000000596046448,
+     5.599999904632568
+    ]
+   }
+  },
+  {
+   "id": "v0-door",
+   "piece": {
+    "byteOffset": 70288,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 70384,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 70672,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 70960,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 71248,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     3.069999933242798,
+     0.18000000715255737,
+     5.25
+    ],
+    "max": [
+     3.8299999237060547,
+     2.0999999046325684,
+     5.289999961853027
+    ]
+   }
+  },
+  {
+   "id": "v0-frame",
+   "piece": {
+    "byteOffset": 71392,
+    "count": 1152,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 76000,
+    "count": 3456,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 89824,
+    "count": 3456,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 103648,
+    "count": 3456,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 117472,
+    "count": 1728,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.145999908447266,
+     0.15000000596046448,
+     -5.711999893188477
+    ],
+    "max": [
+     4.142000198364258,
+     10.095000267028809,
+     5.949999809265137
+    ]
+   }
+  },
+  {
+   "id": "v0-metal",
+   "piece": {
+    "byteOffset": 124384,
+    "count": 600,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 126784,
+    "count": 1800,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 133984,
+    "count": 1800,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 141184,
+    "count": 1800,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 148384,
+    "count": 900,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.139999866485596,
+     -0.05000000074505806,
+     -5.800000190734863
+    ],
+    "max": [
+     4.114999771118164,
+     9.984999656677246,
+     5.800000190734863
+    ]
+   }
+  },
+  {
+   "id": "v0-pane",
+   "piece": {
+    "byteOffset": 151984,
+    "count": 80,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 152304,
+    "count": 240,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 153264,
+    "count": 240,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 154224,
+    "count": 240,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 155184,
+    "count": 160,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 155824,
+    "count": 120,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.75,
+     0.15000000596046448,
+     -5.28000020980835
+    ],
+    "max": [
+     2.873328685760498,
+     5.75,
+     5.093999862670898
+    ]
+   }
+  },
+  {
+   "id": "v0-roof",
+   "piece": {
+    "byteOffset": 156304,
+    "count": 760,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 159344,
+    "count": 2280,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 168464,
+    "count": 2280,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 177584,
+    "count": 2280,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 186704,
+    "count": 1140,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.130000114440918,
+     6.764999866485596,
+     -5.699999809265137
+    ],
+    "max": [
+     4.130000114440918,
+     8.595000267028809,
+     5.699999809265137
+    ]
+   }
+  },
+  {
+   "id": "v0-wall",
+   "piece": {
+    "byteOffset": 191264,
+    "count": 150,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 191864,
+    "count": 450,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 193664,
+    "count": 450,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 195464,
+    "count": 450,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 197264,
+    "count": 222,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.050000190734863,
+     -0.4000000059604645,
+     -5.25
+    ],
+    "max": [
+     4.050000190734863,
+     8.475000381469727,
+     5.25
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-0-frame",
+   "piece": {
+    "byteOffset": 198152,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 198920,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 201224,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 203528,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 205832,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.1869800090789795,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     -0.7869800925254822,
+     5.809999942779541,
+     5.420000076293945
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-0-metal",
+   "piece": {
+    "byteOffset": 206984,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 207080,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 207368,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 207656,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 207944,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.206979990005493,
+     5.760000228881836,
+     5.25
+    ],
+    "max": [
+     -0.7669801115989685,
+     6.010000228881836,
+     5.519999980926514
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-0-pane",
+   "piece": {
+    "byteOffset": 208088,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 208104,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 208152,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 208200,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 208248,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 208280,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.086980104446411,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.8869801163673401,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-1-frame",
+   "piece": {
+    "byteOffset": 208304,
+    "count": 624,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 210800,
+    "count": 1872,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 218288,
+    "count": 1872,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 225776,
+    "count": 1872,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 233264,
+    "count": 936,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.206979990005493,
+     4.25,
+     5.199999809265137
+    ],
+    "max": [
+     -0.7669801115989685,
+     5.809999942779541,
+     5.53000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-1-pane",
+   "piece": {
+    "byteOffset": 237008,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 237024,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 237072,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 237120,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 237168,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 237200,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.086980104446411,
+     4.329999923706055,
+     5.28000020980835
+    ],
+    "max": [
+     -0.8869801163673401,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-2-metal",
+   "piece": {
+    "byteOffset": 237224,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 237320,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 237608,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 237896,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 238184,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.2569801807403564,
+     5.809999942779541,
+     5.25
+    ],
+    "max": [
+     -0.7169800996780396,
+     5.889999866485596,
+     5.630000114440918
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-2-pane",
+   "piece": {
+    "byteOffset": 238328,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 238344,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 238392,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 238440,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 238488,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 238520,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.086980104446411,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.8869801163673401,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-2-wood",
+   "piece": {
+    "byteOffset": 238544,
+    "count": 240,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 239504,
+    "count": 720,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 242384,
+    "count": 720,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 245264,
+    "count": 720,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 248144,
+    "count": 360,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.2569801807403564,
+     4.440000057220459,
+     5.199999809265137
+    ],
+    "max": [
+     -0.7169800996780396,
+     5.840000152587891,
+     5.664999961853027
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-3-frame",
+   "piece": {
+    "byteOffset": 249584,
+    "count": 120,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 250064,
+    "count": 360,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 251504,
+    "count": 360,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 252944,
+    "count": 360,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 254384,
+    "count": 180,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.146980047225952,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     -0.8269801139831543,
+     5.809999942779541,
+     5.309999942779541
+    ]
+   }
+  },
+  {
+   "id": "v0-window0-3-pane",
+   "piece": {
+    "byteOffset": 255104,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 255120,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 255168,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 255216,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 255264,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 255296,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.086980104446411,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.8869801163673401,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-0-frame",
+   "piece": {
+    "byteOffset": 255320,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 256088,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 258392,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 260696,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 263000,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8733288049697876,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     3.2733287811279297,
+     5.809999942779541,
+     5.420000076293945
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-0-metal",
+   "piece": {
+    "byteOffset": 264152,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 264248,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 264536,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 264824,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 265112,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8533287644386292,
+     5.760000228881836,
+     5.25
+    ],
+    "max": [
+     3.2933287620544434,
+     6.010000228881836,
+     5.519999980926514
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-0-pane",
+   "piece": {
+    "byteOffset": 265256,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 265272,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 265320,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 265368,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 265416,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 265448,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9733287692070007,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.1733288764953613,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-1-frame",
+   "piece": {
+    "byteOffset": 265472,
+    "count": 624,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 267968,
+    "count": 1872,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 275456,
+    "count": 1872,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 282944,
+    "count": 1872,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 290432,
+    "count": 936,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8533287644386292,
+     4.25,
+     5.199999809265137
+    ],
+    "max": [
+     3.2933287620544434,
+     5.809999942779541,
+     5.53000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-1-pane",
+   "piece": {
+    "byteOffset": 294176,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 294192,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 294240,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 294288,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 294336,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 294368,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9733287692070007,
+     4.329999923706055,
+     5.28000020980835
+    ],
+    "max": [
+     3.1733288764953613,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-2-metal",
+   "piece": {
+    "byteOffset": 294392,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 294488,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 294776,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 295064,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 295352,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.803328812122345,
+     5.809999942779541,
+     5.25
+    ],
+    "max": [
+     3.3433287143707275,
+     5.889999866485596,
+     5.630000114440918
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-2-pane",
+   "piece": {
+    "byteOffset": 295496,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 295512,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 295560,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 295608,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 295656,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 295688,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9733287692070007,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.1733288764953613,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-2-wood",
+   "piece": {
+    "byteOffset": 295712,
+    "count": 240,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 296672,
+    "count": 720,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 299552,
+    "count": 720,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 302432,
+    "count": 720,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 305312,
+    "count": 360,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.803328812122345,
+     4.440000057220459,
+     5.199999809265137
+    ],
+    "max": [
+     3.3433287143707275,
+     5.840000152587891,
+     5.664999961853027
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-3-frame",
+   "piece": {
+    "byteOffset": 306752,
+    "count": 120,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 307232,
+    "count": 360,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 308672,
+    "count": 360,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 310112,
+    "count": 360,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 311552,
+    "count": 180,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9133287668228149,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     3.2333288192749023,
+     5.809999942779541,
+     5.309999942779541
+    ]
+   }
+  },
+  {
+   "id": "v0-window1-3-pane",
+   "piece": {
+    "byteOffset": 312272,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 312288,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 312336,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 312384,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 312432,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 312464,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9733287692070007,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.1733288764953613,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-awning",
+   "piece": {
+    "byteOffset": 312488,
+    "count": 528,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 314600,
+    "count": 1584,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 320936,
+    "count": 1584,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 327272,
+    "count": 1584,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 333608,
+    "count": 792,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -2.75,
+     2.0299999713897705,
+     5.25
+    ],
+    "max": [
+     3.6454546451568604,
+     2.6600000858306885,
+     6.460000038146973
+    ]
+   }
+  },
+  {
+   "id": "v1-awning2",
+   "piece": {
+    "byteOffset": 336776,
+    "count": 528,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 338888,
+    "count": 1584,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 345224,
+    "count": 1584,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 351560,
+    "count": 1584,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 357896,
+    "count": 792,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -2.4454545974731445,
+     2.0299999713897705,
+     5.25
+    ],
+    "max": [
+     3.950000047683716,
+     2.6600000858306885,
+     6.460000038146973
+    ]
+   }
+  },
+  {
+   "id": "v1-band",
+   "piece": {
+    "byteOffset": 361064,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 361832,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 364136,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 366440,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 368744,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -2.8499999046325684,
+     2.6500000953674316,
+     5.199999809265137
+    ],
+    "max": [
+     4.050000190734863,
+     6.53000020980835,
+     5.929999828338623
+    ]
+   }
+  },
+  {
+   "id": "v1-concrete",
+   "piece": {
+    "byteOffset": 369896,
+    "count": 280,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 371016,
+    "count": 840,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 374376,
+    "count": 840,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 377736,
+    "count": 840,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 381096,
+    "count": 420,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.059999942779541,
+     -0.4000000059604645,
+     -5.630000114440918
+    ],
+    "max": [
+     4.059999942779541,
+     0.15000000596046448,
+     5.599999904632568
+    ]
+   }
+  },
+  {
+   "id": "v1-door",
+   "piece": {
+    "byteOffset": 382776,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 382872,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 383160,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 383448,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 383736,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.8299999237060547,
+     0.18000000715255737,
+     5.25
+    ],
+    "max": [
+     -3.069999933242798,
+     2.0999999046325684,
+     5.289999961853027
+    ]
+   }
+  },
+  {
+   "id": "v1-frame",
+   "piece": {
+    "byteOffset": 383880,
+    "count": 1152,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 388488,
+    "count": 3456,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 402312,
+    "count": 3456,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 416136,
+    "count": 3456,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 429960,
+    "count": 1728,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.145999908447266,
+     0.15000000596046448,
+     -5.711999893188477
+    ],
+    "max": [
+     4.142000198364258,
+     10.095000267028809,
+     5.949999809265137
+    ]
+   }
+  },
+  {
+   "id": "v1-metal",
+   "piece": {
+    "byteOffset": 436872,
+    "count": 600,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 439272,
+    "count": 1800,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 446472,
+    "count": 1800,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 453672,
+    "count": 1800,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 460872,
+    "count": 900,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.139999866485596,
+     -0.05000000074505806,
+     -5.800000190734863
+    ],
+    "max": [
+     4.114999771118164,
+     9.984999656677246,
+     5.800000190734863
+    ]
+   }
+  },
+  {
+   "id": "v1-pane",
+   "piece": {
+    "byteOffset": 464472,
+    "count": 80,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 464792,
+    "count": 240,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 465752,
+    "count": 240,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 466712,
+    "count": 240,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 467672,
+    "count": 160,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 468312,
+    "count": 120,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -2.891652822494507,
+     0.15000000596046448,
+     -5.28000020980835
+    ],
+    "max": [
+     3.75,
+     5.75,
+     5.093999862670898
+    ]
+   }
+  },
+  {
+   "id": "v1-roof",
+   "piece": {
+    "byteOffset": 468792,
+    "count": 760,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 471832,
+    "count": 2280,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 480952,
+    "count": 2280,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 490072,
+    "count": 2280,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 499192,
+    "count": 1140,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.130000114440918,
+     6.764999866485596,
+     -5.699999809265137
+    ],
+    "max": [
+     4.130000114440918,
+     8.595000267028809,
+     5.699999809265137
+    ]
+   }
+  },
+  {
+   "id": "v1-wall",
+   "piece": {
+    "byteOffset": 503752,
+    "count": 150,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 504352,
+    "count": 450,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 506152,
+    "count": 450,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 507952,
+    "count": 450,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 509752,
+    "count": 222,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -4.050000190734863,
+     -0.4000000059604645,
+     -5.25
+    ],
+    "max": [
+     4.050000190734863,
+     8.475000381469727,
+     5.25
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-0-frame",
+   "piece": {
+    "byteOffset": 510640,
+    "count": 624,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 513136,
+    "count": 1872,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 520624,
+    "count": 1872,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 528112,
+    "count": 1872,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 535600,
+    "count": 936,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.311652898788452,
+     4.25,
+     5.199999809265137
+    ],
+    "max": [
+     -0.8716527819633484,
+     5.809999942779541,
+     5.53000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-0-pane",
+   "piece": {
+    "byteOffset": 539344,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 539360,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 539408,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 539456,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 539504,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 539536,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.191652774810791,
+     4.329999923706055,
+     5.28000020980835
+    ],
+    "max": [
+     -0.99165278673172,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-1-frame",
+   "piece": {
+    "byteOffset": 539560,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 540328,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 542632,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 544936,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 547240,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.2916526794433594,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     -0.8916528224945068,
+     5.809999942779541,
+     5.420000076293945
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-1-metal",
+   "piece": {
+    "byteOffset": 548392,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 548488,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 548776,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 549064,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 549352,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.311652898788452,
+     5.760000228881836,
+     5.25
+    ],
+    "max": [
+     -0.8716527819633484,
+     6.010000228881836,
+     5.519999980926514
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-1-pane",
+   "piece": {
+    "byteOffset": 549496,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 549512,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 549560,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 549608,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 549656,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 549688,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.191652774810791,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.99165278673172,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-2-metal",
+   "piece": {
+    "byteOffset": 549712,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 549808,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 550096,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 550384,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 550672,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.3616528511047363,
+     5.809999942779541,
+     5.25
+    ],
+    "max": [
+     -0.8216527700424194,
+     5.889999866485596,
+     5.630000114440918
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-2-pane",
+   "piece": {
+    "byteOffset": 550816,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 550832,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 550880,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 550928,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 550976,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 551008,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.191652774810791,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.99165278673172,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-2-wood",
+   "piece": {
+    "byteOffset": 551032,
+    "count": 240,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 551992,
+    "count": 720,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 554872,
+    "count": 720,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 557752,
+    "count": 720,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 560632,
+    "count": 360,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.3616528511047363,
+     4.440000057220459,
+     5.199999809265137
+    ],
+    "max": [
+     -0.8216527700424194,
+     5.840000152587891,
+     5.664999961853027
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-3-frame",
+   "piece": {
+    "byteOffset": 562072,
+    "count": 120,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 562552,
+    "count": 360,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 563992,
+    "count": 360,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 565432,
+    "count": 360,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 566872,
+    "count": 180,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.251652717590332,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     -0.9316527843475342,
+     5.809999942779541,
+     5.309999942779541
+    ]
+   }
+  },
+  {
+   "id": "v1-window0-3-pane",
+   "piece": {
+    "byteOffset": 567592,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 567608,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 567656,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 567704,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 567752,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 567784,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -3.191652774810791,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     -0.99165278673172,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-0-frame",
+   "piece": {
+    "byteOffset": 567808,
+    "count": 624,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 570304,
+    "count": 1872,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 577792,
+    "count": 1872,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 585280,
+    "count": 1872,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 592768,
+    "count": 936,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8699341416358948,
+     4.25,
+     5.199999809265137
+    ],
+    "max": [
+     3.309934139251709,
+     5.809999942779541,
+     5.53000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-0-pane",
+   "piece": {
+    "byteOffset": 596512,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 596528,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 596576,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 596624,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 596672,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 596704,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9899341464042664,
+     4.329999923706055,
+     5.28000020980835
+    ],
+    "max": [
+     3.189934253692627,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-1-frame",
+   "piece": {
+    "byteOffset": 596728,
+    "count": 192,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 597496,
+    "count": 576,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 599800,
+    "count": 576,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 602104,
+    "count": 576,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 604408,
+    "count": 288,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8899341821670532,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     3.2899341583251953,
+     5.809999942779541,
+     5.420000076293945
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-1-metal",
+   "piece": {
+    "byteOffset": 605560,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 605656,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 605944,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 606232,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 606520,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8699341416358948,
+     5.760000228881836,
+     5.25
+    ],
+    "max": [
+     3.309934139251709,
+     6.010000228881836,
+     5.519999980926514
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-1-pane",
+   "piece": {
+    "byteOffset": 606664,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 606680,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 606728,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 606776,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 606824,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 606856,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9899341464042664,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.189934253692627,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-2-metal",
+   "piece": {
+    "byteOffset": 606880,
+    "count": 24,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 606976,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 607264,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 607552,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 607840,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8199341893196106,
+     5.809999942779541,
+     5.25
+    ],
+    "max": [
+     3.359934091567993,
+     5.889999866485596,
+     5.630000114440918
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-2-pane",
+   "piece": {
+    "byteOffset": 607984,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 608000,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 608048,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 608096,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 608144,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 608176,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9899341464042664,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.189934253692627,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-2-wood",
+   "piece": {
+    "byteOffset": 608200,
+    "count": 240,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 609160,
+    "count": 720,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 612040,
+    "count": 720,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 614920,
+    "count": 720,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 617800,
+    "count": 360,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.8199341893196106,
+     4.440000057220459,
+     5.199999809265137
+    ],
+    "max": [
+     3.359934091567993,
+     5.840000152587891,
+     5.664999961853027
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-3-frame",
+   "piece": {
+    "byteOffset": 619240,
+    "count": 120,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 619720,
+    "count": 360,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 621160,
+    "count": 360,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 622600,
+    "count": 360,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 624040,
+    "count": 180,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9299341440200806,
+     4.489999771118164,
+     5.199999809265137
+    ],
+    "max": [
+     3.249934196472168,
+     5.809999942779541,
+     5.309999942779541
+    ]
+   }
+  },
+  {
+   "id": "v1-window1-3-pane",
+   "piece": {
+    "byteOffset": 624760,
+    "count": 4,
+    "type": "u32"
+   },
+   "positions": {
+    "byteOffset": 624776,
+    "count": 12,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 624824,
+    "count": 12,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 624872,
+    "count": 12,
+    "type": "f32"
+   },
+   "uv": {
+    "byteOffset": 624920,
+    "count": 8,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 624952,
+    "count": 6,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     0.9899341464042664,
+     4.550000190734863,
+     5.28000020980835
+    ],
+    "max": [
+     3.189934253692627,
+     5.75,
+     5.28000020980835
+    ]
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "shop/shophouse@0",
+   "space": "local",
+   "anchor": "body-center",
+   "frame": "+Y 上；正面朝 +Z，面宽沿 X；原点＝墙体矩形中心贴地点",
+   "pieces": [
+    {
+     "mesh": "v0-awning",
+     "material": "awning"
+    },
+    {
+     "mesh": "v0-awning2",
+     "material": "awning2"
+    },
+    {
+     "mesh": "v0-band",
+     "material": "band"
+    },
+    {
+     "mesh": "v0-concrete",
+     "material": "concrete"
+    },
+    {
+     "mesh": "v0-door",
+     "material": "door"
+    },
+    {
+     "mesh": "v0-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v0-metal",
+     "material": "metal"
+    },
+    {
+     "mesh": "v0-pane",
+     "material": "pane"
+    },
+    {
+     "mesh": "v0-roof",
+     "material": "roof"
+    },
+    {
+     "mesh": "v0-wall",
+     "material": "wall"
+    },
+    {
+     "mesh": "v0-window0-0-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v0-window0-0-metal",
+     "material": "metal"
+    },
+    {
+     "mesh": "v0-window0-0-pane",
+     "material": "pane"
+    },
+    {
+     "mesh": "v0-window1-0-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v0-window1-0-metal",
+     "material": "metal"
+    },
+    {
+     "mesh": "v0-window1-0-pane",
+     "material": "pane"
+    }
+   ],
+   "bounds": {
+    "min": [
+     -4.145999908447266,
+     -0.4000000059604645,
+     -5.800000190734863
+    ],
+    "max": [
+     4.142000198364258,
+     10.095000267028809,
+     6.460000038146973
+    ]
+   },
+   "sink": 0.4,
+   "castShadow": true,
+   "triangles": 2366,
+   "footprint": {
+    "kind": "rect",
+    "min": [
+     -4.150000095367432,
+     -5.800000190734863
+    ],
+    "max": [
+     4.150000095367432,
+     6.460000038146973
+    ],
+    "clearance": 0.3
+   },
+   "body": {
+    "kind": "rect",
+    "min": [
+     -4.050000190734863,
+     -5.25
+    ],
+    "max": [
+     4.050000190734863,
+     5.25
+    ],
+    "clearance": 0
+   },
+   "front": 5.25,
+   "height": 10.095000267028809,
+   "doors": [
+    {
+     "id": "shop",
+     "kind": "shop",
+     "at": [
+      -0.6000000238418579,
+      0.15000000596046448,
+      5.25
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "width": 1.8,
+     "height": 2.05,
+     "approach": [
+      -0.6000000238418579,
+      0,
+      6.449999809265137
+     ]
+    },
+    {
+     "id": "home",
+     "kind": "residence",
+     "at": [
+      3.450000047683716,
+      0.15000000596046448,
+      5.25
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "width": 0.76,
+     "height": 1.92,
+     "approach": [
+      3.450000047683716,
+      0,
+      6.449999809265137
+     ]
+    },
+    {
+     "id": "back",
+     "kind": "back",
+     "at": [
+      0,
+      0.15000000596046448,
+      -5.25
+     ],
+     "normal": [
+      0,
+      0,
+      -1
+     ],
+     "width": 0.9,
+     "height": 2,
+     "approach": [
+      0,
+      0,
+      -6.449999809265137
+     ]
+    }
+   ],
+   "row": {
+    "gap": 0.2,
+    "rule": "同 storefront：占地矩形 X 向首尾相接；山墙出 verge ≤ partyGap/2"
+   },
+   "facade": {
+    "opening": {
+     "left": -3.75,
+     "right": 2.55,
+     "bottom": 0.15,
+     "top": 2.55,
+     "z": 5.11
+    },
+    "noren": null,
+    "band": {
+     "left": -4.05,
+     "right": 2.8499999999999996,
+     "bottom": 2.65,
+     "top": 3.55,
+     "z": 5.31
+    }
+   },
+   "sockets": {
+    "door-shop": [
+     -0.6000000000000001,
+     0.15,
+     6.45
+    ],
+    "door-home": [
+     3.4499999999999997,
+     0.15,
+     6.45
+    ]
+   },
+   "windowMix": {
+    "slots": [
+     [
+      {
+       "style": "shutter",
+       "pieces": [
+        {
+         "mesh": "v0-window0-0-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window0-0-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v0-window0-0-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "rail",
+       "pieces": [
+        {
+         "mesh": "v0-window0-1-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window0-1-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "ranma",
+       "pieces": [
+        {
+         "mesh": "v0-window0-2-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v0-window0-2-pane",
+         "material": "pane"
+        },
+        {
+         "mesh": "v0-window0-2-wood",
+         "material": "wood"
+        }
+       ]
+      },
+      {
+       "style": "plain",
+       "pieces": [
+        {
+         "mesh": "v0-window0-3-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window0-3-pane",
+         "material": "pane"
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "style": "shutter",
+       "pieces": [
+        {
+         "mesh": "v0-window1-0-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window1-0-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v0-window1-0-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "rail",
+       "pieces": [
+        {
+         "mesh": "v0-window1-1-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window1-1-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "ranma",
+       "pieces": [
+        {
+         "mesh": "v0-window1-2-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v0-window1-2-pane",
+         "material": "pane"
+        },
+        {
+         "mesh": "v0-window1-2-wood",
+         "material": "wood"
+        }
+       ]
+      },
+      {
+       "style": "plain",
+       "pieces": [
+        {
+         "mesh": "v0-window1-3-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v0-window1-3-pane",
+         "material": "pane"
+        }
+       ]
+      }
+     ]
+    ],
+    "sets": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "fixed": 10
+   }
+  },
+  {
+   "id": "shop/shophouse@1",
+   "space": "local",
+   "anchor": "body-center",
+   "frame": "+Y 上；正面朝 +Z，面宽沿 X；原点＝墙体矩形中心贴地点",
+   "pieces": [
+    {
+     "mesh": "v1-awning",
+     "material": "awning"
+    },
+    {
+     "mesh": "v1-awning2",
+     "material": "awning2"
+    },
+    {
+     "mesh": "v1-band",
+     "material": "band"
+    },
+    {
+     "mesh": "v1-concrete",
+     "material": "concrete"
+    },
+    {
+     "mesh": "v1-door",
+     "material": "door"
+    },
+    {
+     "mesh": "v1-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v1-metal",
+     "material": "metal"
+    },
+    {
+     "mesh": "v1-pane",
+     "material": "pane"
+    },
+    {
+     "mesh": "v1-roof",
+     "material": "roof"
+    },
+    {
+     "mesh": "v1-wall",
+     "material": "wall"
+    },
+    {
+     "mesh": "v1-window0-0-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v1-window0-0-pane",
+     "material": "pane"
+    },
+    {
+     "mesh": "v1-window1-0-frame",
+     "material": "frame"
+    },
+    {
+     "mesh": "v1-window1-0-pane",
+     "material": "pane"
+    }
+   ],
+   "bounds": {
+    "min": [
+     -4.145999908447266,
+     -0.4000000059604645,
+     -5.800000190734863
+    ],
+    "max": [
+     4.142000198364258,
+     10.095000267028809,
+     6.460000038146973
+    ]
+   },
+   "sink": 0.4,
+   "castShadow": true,
+   "triangles": 2774,
+   "footprint": {
+    "kind": "rect",
+    "min": [
+     -4.150000095367432,
+     -5.800000190734863
+    ],
+    "max": [
+     4.150000095367432,
+     6.460000038146973
+    ],
+    "clearance": 0.3
+   },
+   "body": {
+    "kind": "rect",
+    "min": [
+     -4.050000190734863,
+     -5.25
+    ],
+    "max": [
+     4.050000190734863,
+     5.25
+    ],
+    "clearance": 0
+   },
+   "front": 5.25,
+   "height": 10.095000267028809,
+   "doors": [
+    {
+     "id": "shop",
+     "kind": "shop",
+     "at": [
+      0.6000000238418579,
+      0.15000000596046448,
+      5.25
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "width": 1.8,
+     "height": 2.05,
+     "approach": [
+      0.6000000238418579,
+      0,
+      6.449999809265137
+     ]
+    },
+    {
+     "id": "home",
+     "kind": "residence",
+     "at": [
+      -3.450000047683716,
+      0.15000000596046448,
+      5.25
+     ],
+     "normal": [
+      0,
+      0,
+      1
+     ],
+     "width": 0.76,
+     "height": 1.92,
+     "approach": [
+      -3.450000047683716,
+      0,
+      6.449999809265137
+     ]
+    },
+    {
+     "id": "back",
+     "kind": "back",
+     "at": [
+      0,
+      0.15000000596046448,
+      -5.25
+     ],
+     "normal": [
+      0,
+      0,
+      -1
+     ],
+     "width": 0.9,
+     "height": 2,
+     "approach": [
+      0,
+      0,
+      -6.449999809265137
+     ]
+    }
+   ],
+   "row": {
+    "gap": 0.2,
+    "rule": "同 storefront：占地矩形 X 向首尾相接；山墙出 verge ≤ partyGap/2"
+   },
+   "facade": {
+    "opening": {
+     "left": -2.55,
+     "right": 3.75,
+     "bottom": 0.15,
+     "top": 2.55,
+     "z": 5.11
+    },
+    "noren": null,
+    "band": {
+     "left": -2.8499999999999996,
+     "right": 4.05,
+     "bottom": 2.65,
+     "top": 3.55,
+     "z": 5.31
+    }
+   },
+   "sockets": {
+    "door-shop": [
+     0.6000000000000001,
+     0.15,
+     6.45
+    ],
+    "door-home": [
+     -3.4499999999999997,
+     0.15,
+     6.45
+    ]
+   },
+   "windowMix": {
+    "slots": [
+     [
+      {
+       "style": "rail",
+       "pieces": [
+        {
+         "mesh": "v1-window0-0-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window0-0-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "shutter",
+       "pieces": [
+        {
+         "mesh": "v1-window0-1-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window0-1-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v1-window0-1-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "ranma",
+       "pieces": [
+        {
+         "mesh": "v1-window0-2-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v1-window0-2-pane",
+         "material": "pane"
+        },
+        {
+         "mesh": "v1-window0-2-wood",
+         "material": "wood"
+        }
+       ]
+      },
+      {
+       "style": "plain",
+       "pieces": [
+        {
+         "mesh": "v1-window0-3-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window0-3-pane",
+         "material": "pane"
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "style": "rail",
+       "pieces": [
+        {
+         "mesh": "v1-window1-0-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window1-0-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "shutter",
+       "pieces": [
+        {
+         "mesh": "v1-window1-1-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window1-1-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v1-window1-1-pane",
+         "material": "pane"
+        }
+       ]
+      },
+      {
+       "style": "ranma",
+       "pieces": [
+        {
+         "mesh": "v1-window1-2-metal",
+         "material": "metal"
+        },
+        {
+         "mesh": "v1-window1-2-pane",
+         "material": "pane"
+        },
+        {
+         "mesh": "v1-window1-2-wood",
+         "material": "wood"
+        }
+       ]
+      },
+      {
+       "style": "plain",
+       "pieces": [
+        {
+         "mesh": "v1-window1-3-frame",
+         "material": "frame"
+        },
+        {
+         "mesh": "v1-window1-3-pane",
+         "material": "pane"
+        }
+       ]
+      }
+     ]
+    ],
+    "sets": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "fixed": 10
+   }
+  }
+ ],
+ "data": {
+  "file": "pack.bin",
+  "byteLength": 624976,
+  "sha256": "e9db0e785e30b5a81a67848c46cc6285e395f7f6b900f291f8c2dc8c8ee48a5f"
+ }
+}

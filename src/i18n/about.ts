@@ -38,7 +38,7 @@ const MAIL = { label: 'chen@yuxiangchen.dev', href: 'mailto:chen@yuxiangchen.dev
 const GITHUB = { label: 'GitHub', href: 'https://github.com/gitcyx93' };
 const ARCHIVE = 'https://github.com/gitcyx93/niigata-data-archive';
 // 站内的几页。后三页是草稿（noindex），正文还没定；它们只有中文
-const MAP = '/niigata-map/';
+const MAP = '/map/';
 const INBOUND = '/niigata-inbound/';
 const PHOTO_EDITING = '/photo-editing/';
 const FILMS = {

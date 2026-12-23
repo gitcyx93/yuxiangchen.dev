@@ -1,0 +1,394 @@
+{
+ "format": "own-part-pack/v1",
+ "family": "street",
+ "generator": "assets/own/street/utility-pole/make.mjs",
+ "preset": "default",
+ "params": {
+  "note": "设计值：japan-community/DESIGN-PARTS.md 六、电线杆。真实尺寸，单位米；颜色 sRGB 十六进制（包里转线性）。",
+  "height": 10,
+  "sink": 0.3,
+  "diameterBase": 0.35,
+  "diameterTop": 0.19,
+  "dirtBand": [
+   0.6,
+   1
+  ],
+  "armBelowTop": 0.3,
+  "armLength": 1.6,
+  "wireOffsets": [
+   -0.7,
+   0.7
+  ],
+  "wireRadius": 0.014,
+  "sagRatio": 0.015,
+  "variants": 2,
+  "colors": {
+   "concrete": "#B2B1A9",
+   "dirt": "#8E8D86",
+   "steel": "#6B6E6F",
+   "insulator": "#D8D6CF",
+   "wire": "#2C2E30",
+   "plate": "#E9E4D2"
+  }
+ },
+ "seed": 1,
+ "season": "all",
+ "materials": [
+  {
+   "id": "concrete",
+   "baseColor": [
+    0.44520118832588196,
+    0.43965718150138855,
+    0.3967552185058594
+   ],
+   "doubleSided": false,
+   "roughness": 0.85,
+   "flags": 7
+  },
+  {
+   "id": "steel",
+   "baseColor": [
+    0.14702726900577545,
+    0.15592646598815918,
+    0.15896083414554596
+   ],
+   "doubleSided": false,
+   "roughness": 0.6,
+   "flags": 7
+  },
+  {
+   "id": "insulator",
+   "baseColor": [
+    0.68668532371521,
+    0.672443151473999,
+    0.6239603757858276
+   ],
+   "doubleSided": false,
+   "roughness": 0.4,
+   "flags": 7
+  }
+ ],
+ "meshes": [
+  {
+   "id": "pole-0-concrete",
+   "positions": {
+    "byteOffset": 0,
+    "count": 225,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 900,
+    "count": 225,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 1800,
+    "count": 225,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 2700,
+    "count": 210,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.17499999701976776,
+     -0.30000001192092896,
+     -0.1706123799085617
+    ],
+    "max": [
+     0.17499999701976776,
+     10,
+     0.1706123799085617
+    ]
+   }
+  },
+  {
+   "id": "pole-0-steel",
+   "positions": {
+    "byteOffset": 3540,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 3828,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 4116,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 4404,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.800000011920929,
+     9.662500381469727,
+     -0.03750000149011612
+    ],
+    "max": [
+     0.800000011920929,
+     9.737500190734863,
+     0.03750000149011612
+    ]
+   }
+  },
+  {
+   "id": "pole-0-insulator",
+   "positions": {
+    "byteOffset": 4548,
+    "count": 162,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 5196,
+    "count": 162,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 5844,
+    "count": 162,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 6492,
+    "count": 144,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.7450000047683716,
+     9.739999771118164,
+     -0.04500000178813934
+    ],
+    "max": [
+     0.7450000047683716,
+     9.899999618530273,
+     0.04500000178813934
+    ]
+   }
+  },
+  {
+   "id": "pole-1-concrete",
+   "positions": {
+    "byteOffset": 7068,
+    "count": 297,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 8256,
+    "count": 297,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 9444,
+    "count": 297,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 10632,
+    "count": 246,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.17499999701976776,
+     -0.30000001192092896,
+     -0.1706123799085617
+    ],
+    "max": [
+     0.17499999701976776,
+     10,
+     0.1783592253923416
+    ]
+   }
+  },
+  {
+   "id": "pole-1-steel",
+   "positions": {
+    "byteOffset": 11616,
+    "count": 72,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 11904,
+    "count": 72,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 12192,
+    "count": 72,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 12480,
+    "count": 36,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.800000011920929,
+     9.662500381469727,
+     -0.03750000149011612
+    ],
+    "max": [
+     0.800000011920929,
+     9.737500190734863,
+     0.03750000149011612
+    ]
+   }
+  },
+  {
+   "id": "pole-1-insulator",
+   "positions": {
+    "byteOffset": 12624,
+    "count": 162,
+    "type": "f32"
+   },
+   "normals": {
+    "byteOffset": 13272,
+    "count": 162,
+    "type": "f32"
+   },
+   "colors": {
+    "byteOffset": 13920,
+    "count": 162,
+    "type": "f32"
+   },
+   "indices": {
+    "byteOffset": 14568,
+    "count": 144,
+    "type": "u32"
+   },
+   "bounds": {
+    "min": [
+     -0.7450000047683716,
+     9.739999771118164,
+     -0.04500000178813934
+    ],
+    "max": [
+     0.7450000047683716,
+     9.899999618530273,
+     0.04500000178813934
+    ]
+   }
+  }
+ ],
+ "parts": [
+  {
+   "id": "street/utility-pole@0",
+   "space": "local",
+   "anchor": "base-center",
+   "frame": "+Y 上；横担沿 +X（摆法让 +X 和路垂直）；锚点＝杆脚中心贴地",
+   "pieces": [
+    {
+     "mesh": "pole-0-concrete",
+     "material": "concrete"
+    },
+    {
+     "mesh": "pole-0-steel",
+     "material": "steel"
+    },
+    {
+     "mesh": "pole-0-insulator",
+     "material": "insulator"
+    }
+   ],
+   "bounds": {
+    "min": [
+     -0.800000011920929,
+     -0.30000001192092896,
+     -0.1706123799085617
+    ],
+    "max": [
+     0.800000011920929,
+     10,
+     0.1706123799085617
+    ]
+   },
+   "footprint": {
+    "kind": "circle",
+    "r": 0.175,
+    "clearance": 0.4
+   },
+   "sink": 0.3,
+   "height": 10,
+   "sockets": {
+    "wire-0": [
+     -0.7,
+     9.899999618530273,
+     0
+    ],
+    "wire-1": [
+     0.7,
+     9.899999618530273,
+     0
+    ]
+   },
+   "castShadow": true
+  },
+  {
+   "id": "street/utility-pole@1",
+   "space": "local",
+   "anchor": "base-center",
+   "frame": "+Y 上；横担沿 +X（摆法让 +X 和路垂直）；锚点＝杆脚中心贴地",
+   "pieces": [
+    {
+     "mesh": "pole-1-concrete",
+     "material": "concrete"
+    },
+    {
+     "mesh": "pole-1-steel",
+     "material": "steel"
+    },
+    {
+     "mesh": "pole-1-insulator",
+     "material": "insulator"
+    }
+   ],
+   "bounds": {
+    "min": [
+     -0.800000011920929,
+     -0.30000001192092896,
+     -0.1706123799085617
+    ],
+    "max": [
+     0.800000011920929,
+     10,
+     0.1783592253923416
+    ]
+   },
+   "footprint": {
+    "kind": "circle",
+    "r": 0.175,
+    "clearance": 0.4
+   },
+   "sink": 0.3,
+   "height": 10,
+   "sockets": {
+    "wire-0": [
+     -0.7,
+     9.899999618530273,
+     0
+    ],
+    "wire-1": [
+     0.7,
+     9.899999618530273,
+     0
+    ]
+   },
+   "castShadow": true
+  }
+ ],
+ "data": {
+  "file": "pack.bin",
+  "byteLength": 15144,
+  "sha256": "6147e405b8d60b5721ae5e0ff06dfae3440b711c5b4cf3ef22b55b848fdda83a"
+ }
+}

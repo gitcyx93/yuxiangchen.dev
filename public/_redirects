@@ -1,0 +1,2 @@
+/niigata-map /map/ 301
+/niigata-map/* /map/:splat 301
