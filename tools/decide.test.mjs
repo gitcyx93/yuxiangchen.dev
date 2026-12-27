@@ -28,3 +28,13 @@ test('a failed initial read cannot cause startup to overwrite an existing book',
   assert.equal(raw, original);
   assert.equal(store.get(store.load(disk)).name, 'saved');
 });
+
+test('Japanese reload preserves names that match inherited dictionary keys', () => {
+  const { store, book } = calculator('ja');
+  for (const name of ['constructor', 'toString', '__proto__']) {
+    let raw = JSON.stringify(store.rename(book, book.current, name));
+    const disk = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+    assert.equal(store.save(store.load(disk), disk).ok, true);
+    assert.equal(JSON.parse(raw).list[0].name, name);
+  }
+});

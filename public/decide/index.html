@@ -1046,7 +1046,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   let back = null;
   function word(s) {
-    if (lang === 'ja') return data[s] ?? ui[s] ?? s;
+    if (lang === 'ja') return Object.hasOwn(data, s) ? data[s] : Object.hasOwn(ui, s) ? ui[s] : s;
     back ||= new Map([...Object.entries(ui), ...Object.entries(data)].map(([zh, ja]) => [ja, zh]));
     return data[s] === undefined && back.has(s) ? back.get(s) : s;
   }
