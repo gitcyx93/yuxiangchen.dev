@@ -2197,8 +2197,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   // ── 导出、导入 ──
   const exportBook = (book, now = new Date()) =>
     JSON.stringify({ app: KEY, v: V, exportedAt: now.toISOString(), decisions: book.list }, null, 2) + '\n';
-  // savedAt 只在内容变了时才动，所以比一下就知道有没有改过还没导出的
-  const unexported = (book) => !book.exportedAt || (book.savedAt || '') > book.exportedAt;
+  // 新记录直接记下导出后是否改动，旧记录才用时间比较。
+  const unexported = (book) => !book.exportedAt || (book.changedSinceExport ?? ((book.savedAt || '') > book.exportedAt));
 
   // 有一处不对就整份不收，book 原样返回。seed 是自带的示例：没动过的示例可以被换掉
   function importBook(text, book, seed) {
@@ -2253,7 +2253,9 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     try {
       const old = storage.getItem(KEY);
       if (old !== (seen ?? null)) return fail(tr('另一个窗口改过了。先导出，再刷新。'));
-      const next = { ...book, savedAt: last && same(last.list, book.list) ? last.savedAt : now.toISOString() };
+      const changed = !last || !same(last.list, book.list);
+      const next = { ...book, savedAt: changed ? now.toISOString() : last.savedAt };
+      if (changed && book.exportedAt === last?.exportedAt) next.changedSinceExport = true;
       const text = JSON.stringify(next);
       storage.setItem(KEY, text); seen = text; last = next;
       const why = notice; notice = '';
@@ -3277,7 +3279,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     a.href = URL.createObjectURL(new Blob([S.export(book, now)], { type: 'application/json' }));
     a.download = `worth-${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())}.json`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
-    giveBook({ ...book, exportedAt: now.toISOString() });
+    giveBook({ ...book, exportedAt: now.toISOString(), changedSinceExport: false });
   }
   async function upload(file) {
     let s;

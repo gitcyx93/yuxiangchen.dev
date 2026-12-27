@@ -38,3 +38,16 @@ test('Japanese reload preserves names that match inherited dictionary keys', () 
     assert.equal(JSON.parse(raw).list[0].name, name);
   }
 });
+
+test('edits after clock rollback remain marked unexported across reload', () => {
+  const { store, book } = calculator();
+  const exportedAt = '2026-12-28T12:00:00.000Z';
+  let raw = JSON.stringify({ ...book, savedAt: exportedAt, exportedAt });
+  const disk = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+  const edited = store.rename(store.load(disk), book.current, 'changed');
+  store.save(edited, disk, new Date('2026-12-28T11:00:00Z'));
+  assert.equal(store.unexported(store.load(disk)), true);
+  const exported = { ...store.load(disk), exportedAt: "2026-12-28T10:00:00.000Z", changedSinceExport: false };
+  store.save(exported, disk);
+  assert.equal(store.unexported(store.load(disk)), false);
+});
