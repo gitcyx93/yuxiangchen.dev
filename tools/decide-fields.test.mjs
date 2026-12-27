@@ -27,3 +27,18 @@ test('switching currency in an older tab preserves updated exchange rates', () =
   assert.equal(tab(storage, '?cur=JPY').Money.rates.USD.v, 123);
   assert.equal(tab(storage).Money.rates.CNY.v, 20);
 });
+
+test('overflow in a pasted amount cannot turn a saved number into null', () => {
+  const { Field } = tab(new Map());
+  const host = { classList: { add() {} }, replaceChildren(_, tag, box) { this.box = box; } };
+  const changes = [];
+  const field = Field.mount(host, { unit: '日元', onChange: n => changes.push(n.v) });
+  field.set(Field.make(42));
+  for (const value of ['9'.repeat(310), '$' + '9'.repeat(307)]) {
+    host.box.value = value;
+    host.box.input();
+    host.box.blur();
+    assert.equal(host.box.value, '42');
+  }
+  assert.deepEqual(changes, []);
+});
