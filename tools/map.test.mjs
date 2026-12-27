@@ -67,6 +67,11 @@ function checkAsset(root, name, bytes, depth = 0) {
   }
   if (bytes.includes(0) && /\.(png|webp|jpe?g|mp4|m4a|glb|woff2?)$/i.test(name)) return;
   const text = bytes.toString();
+  const inline = /sourceMappingURL=data:application\/json(?:;charset=[\w-]+)?(;base64)?,([^\s*"'<>]+)/gi;
+  for (const [, base64, payload] of text.matchAll(inline)) {
+    const decoded = base64 ? Buffer.from(payload, 'base64') : Buffer.from(decodeURIComponent(payload));
+    checkAsset(root, 'inline.map', decoded, depth + 1);
+  }
   if (text.includes('"sources"')) {
     let sourceMap;
     try { sourceMap = JSON.parse(text); } catch { /* ordinary script */ }
@@ -77,6 +82,15 @@ function checkAsset(root, name, bytes, depth = 0) {
   }
   assert.ok(!hasData(text), `Possible travel data in ${root}`);
 }
+
+test('inline source maps cannot conceal a renamed copy or source path', () => {
+  const source = JSON.stringify({ sourcesContent: ['{"trips":[]}'] });
+  const prefix = '//# sourceMappingURL=data:application/json;charset=utf-8;base64,';
+  const script = Buffer.from(prefix + Buffer.from(source).toString('base64'));
+  assert.throws(() => checkAsset('test', 'app.js', script), /Possible travel data/);
+  const paths = Buffer.from('{"sources":["cover-trip-01.png"]}');
+  assert.throws(() => checkAsset('test', 'bundle.map', paths), /Unexpected source path/);
+});
 
 test('inspect compressed copies by content, including nested files', () => {
   const data = Buffer.from('{"trips":[]}');
