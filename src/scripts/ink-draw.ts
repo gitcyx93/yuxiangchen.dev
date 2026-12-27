@@ -96,11 +96,15 @@ export function startDrawing(opts: {
       redraw();
     }
     if (b.dataset.act === 'save') {
+      const snapshot = data;
       status.textContent = '保存中…';
       try {
-        status.textContent = await saver.save(data);
+        const message = await saver.save(snapshot);
+        if (data !== snapshot) return;
+        status.textContent = message;
         dirty = false;
       } catch (err) {
+        if (data !== snapshot) return;
         status.textContent = '没保存成功：' + ((err as Error)?.message || err);
       }
     }
