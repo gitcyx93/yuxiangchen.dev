@@ -1,0 +1,466 @@
+---
+import SubPage from '../../layouts/SubPage.astro';
+import { LANGS } from '../../i18n/about';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({
+    params: { lang: lang === 'zh' ? undefined : lang },
+    props: { lang },
+  }));
+}
+
+const { lang } = Astro.props;
+
+const t = {
+  zh: {
+    name: '雪夜手摇八音盒',
+    lead: '顺时针拖动右侧铜摇柄，或在下方纸带点出自己的音钉。',
+    canvasLabel: '雪夜窗台上的胡桃木手摇八音盒，内有黄铜音钉滚筒、十二枚钢片梳齿与一盏小油灯。',
+    crankLabel: '手摇曲柄：拖动画布右侧摇柄，或按右方向键、空格键转动滚筒',
+    crankShort: '摇动曲柄',
+    wind: '上弦慢转',
+    pause: '停住发条',
+    clear: '清空纸带',
+    reset: '恢复原曲',
+    mute: '静音',
+    soundOn: '轻音',
+    songs: ['雪窗', '夜航', '初晴'],
+    stripTitle: '穿孔纸带（点击格位增删音钉）',
+    stepLabel: '节拍',
+    pinLabel: '音钉',
+    keyHint: '拖摇柄或按 → / 空格转动 · 点击纸带编曲',
+  },
+  en: {
+    name: 'Snow-night music box',
+    lead: 'Turn the brass crank on the right, or punch your own pins on the paper strip below.',
+    canvasLabel: 'An open walnut music box on a snowy windowsill with a pinned brass cylinder, twelve steel tines, and a warm oil lamp.',
+    crankLabel: 'Brass crank: drag the handle on the right, or press Right Arrow or Space to turn the cylinder',
+    crankShort: 'Turn crank',
+    wind: 'Wind spring',
+    pause: 'Stop spring',
+    clear: 'Clear strip',
+    reset: 'Restore tune',
+    mute: 'Muted',
+    soundOn: 'Soft tone',
+    songs: ['Snow Window', 'Night Ferry', 'First Thaw'],
+    stripTitle: 'Punched paper roll (tap cells to add or remove pins)',
+    stepLabel: 'Beat',
+    pinLabel: 'Pin',
+    keyHint: 'Drag crank or press → / Space to turn · Tap strip to compose',
+  },
+  ja: {
+    name: '雪夜の手回しオルゴール',
+    lead: '右の真鍮ハンドルを回すか、下の紙テープにピンを打って鳴らしてみよう。',
+    canvasLabel: '雪の夜の窓辺に開いた胡桃のオルゴール。真鍮のシリンダー、十二枚の櫛歯、小さなランプ。',
+    crankLabel: '真鍮ハンドル：右のハンドルを回すか、右矢印キー・スペースで回せます',
+    crankShort: 'ハンドルを回す',
+    wind: 'ゼンマイで回す',
+    pause: '止める',
+    clear: '白紙にする',
+    reset: '元の曲へ',
+    mute: '消音',
+    soundOn: 'やさしい音',
+    songs: ['雪の窓', '夜航船', '雪晴れ'],
+    stripTitle: 'パンチ紙テープ（マスを押してピンを増減）',
+    stepLabel: '拍',
+    pinLabel: 'ピン',
+    keyHint: 'ハンドルを回すか → / スペースで演奏 · 紙テープで作曲',
+  },
+}[lang];
+
+const noteNames = ['D6', 'B5', 'A5', 'G5', 'F#5', 'E5', 'D5', 'B4', 'A4', 'F#4', 'E4', 'D4'];
+const steps = Array.from({ length: 16 }, (_, i) => i);
+---
+
+<SubPage lang={lang} slug="musicbox" title={t.name} description={t.lead} maxWidth="58rem">
+  <header class="head">
+    <div>
+      <h1>{t.name}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+    <output id="status" class="status" data-angle="0" data-step="0" aria-live="polite">
+      <span class="beat-readout">{t.stepLabel} <b>01</b> / 16</span>
+    </output>
+  </header>
+
+  <section class="stage-wrap">
+    <div class="frame">
+      <canvas id="stage" width="1680" height="980" role="img" aria-label={t.canvasLabel}></canvas>
+      <button
+        id="crank-control"
+        class="crank-hit"
+        type="button"
+        aria-label={t.crankLabel}
+        title={t.crankShort}
+      >
+        <span class="sr-only">{t.crankShort}</span>
+      </button>
+    </div>
+
+    <div class="bar">
+      <div class="songs" role="group" aria-label={t.name}>
+        {t.songs.map((song, idx) => (
+          <button
+            type="button"
+            class="song-btn"
+            data-preset={idx}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+          >
+            {song}
+          </button>
+        ))}
+      </div>
+      <div class="actions">
+        <button type="button" id="wind-btn" aria-pressed="false" data-wind={t.wind} data-pause={t.pause}>
+          ⟳ {t.wind}
+        </button>
+        <button type="button" id="mute-btn" aria-pressed="false" data-on={t.soundOn} data-off={t.mute}>
+          ♪ {t.soundOn}
+        </button>
+        <button type="button" id="clear-btn">{t.clear}</button>
+        <button type="button" id="reset-btn">↺ {t.reset}</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="roll-section" aria-labelledby="roll-heading">
+    <div class="roll-head">
+      <h2 id="roll-heading">{t.stripTitle}</h2>
+      <p class="key-hint">{t.keyHint}</p>
+    </div>
+    <div class="roll-paper">
+      <div class="roll-grid" id="pin-grid" role="grid" aria-label={t.stripTitle}>
+        {noteNames.map((note, rowIdx) => {
+          const tineIndex = noteNames.length - 1 - rowIdx;
+          return (
+            <div class="roll-row" role="row" data-tine={tineIndex}>
+              <span class="note-tag" aria-hidden="true">{note}</span>
+              <div class="row-cells">
+                {steps.map((col) => (
+                  <button
+                    type="button"
+                    class="pin-cell"
+                    data-tine={tineIndex}
+                    data-step={col}
+                    aria-pressed="false"
+                    aria-label={`${note} · ${t.stepLabel} ${col + 1}`}
+                  >
+                    <i aria-hidden="true"></i>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+</SubPage>
+
+<script src="../../scripts/musicbox.js"></script>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--gap-tight) var(--gap-para);
+    margin: var(--gap-para) 0 18px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .lead {
+    margin-top: 6px;
+    color: var(--ink-soft);
+  }
+  .status {
+    font-family: var(--mono);
+    font-size: var(--t-small);
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .status b {
+    color: var(--copper);
+    font-weight: 600;
+  }
+
+  .stage-wrap {
+    display: grid;
+    gap: 14px;
+  }
+  .frame {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #141d2e;
+    box-shadow:
+      0 1px 2px rgba(35, 25, 16, 0.16),
+      0 16px 40px rgba(24, 22, 28, 0.18);
+  }
+  #stage {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1680 / 980;
+    touch-action: none;
+    cursor: grab;
+  }
+  #stage.grabbing {
+    cursor: grabbing;
+  }
+  .crank-hit {
+    position: absolute;
+    right: 2%;
+    top: 28%;
+    width: 24%;
+    height: 46%;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+  }
+  .crank-hit:active {
+    cursor: grabbing;
+  }
+  .crank-hit:focus-visible {
+    outline: 2px solid #f7d58b;
+    outline-offset: -4px;
+    background: rgba(247, 213, 139, 0.08);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px var(--gap-para);
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .songs,
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+  .bar button {
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    cursor: pointer;
+    touch-action: manipulation;
+    color: var(--ink-soft);
+    font-size: var(--t-small);
+    transition: color 0.2s var(--ease);
+  }
+  .bar button:hover {
+    color: var(--ink);
+  }
+  .song-btn {
+    position: relative;
+    padding-inline: 2px;
+  }
+  .song-btn[aria-pressed='true'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .song-btn[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    height: 2px;
+    background: var(--copper);
+    border-radius: 2px;
+  }
+  .actions button {
+    color: var(--copper);
+  }
+  .actions button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .actions button[aria-pressed='true'] {
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .roll-section {
+    margin-top: 22px;
+  }
+  .roll-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px var(--gap-para);
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  h2 {
+    font-size: var(--t-small);
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+  .key-hint {
+    font-size: var(--t-small);
+    color: var(--ink-faint);
+  }
+
+  .roll-paper {
+    position: relative;
+    padding: 14px 14px 12px;
+    border-radius: 6px;
+    background:
+      radial-gradient(circle at 12px 14px, rgba(163, 74, 41, 0.1) 0 1.5px, transparent 2px),
+      linear-gradient(180deg, #fffdf7 0%, #f7f1e3 100%);
+    border: 1px solid #dcd2bd;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 6px 20px rgba(74, 52, 26, 0.07);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .roll-grid {
+    display: grid;
+    gap: 2px;
+  }
+  .roll-row {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    align-items: center;
+    gap: 4px;
+    position: relative;
+  }
+  .roll-row::after {
+    content: '';
+    position: absolute;
+    left: 36px;
+    right: 4px;
+    top: 50%;
+    height: 1px;
+    background: rgba(128, 108, 79, 0.17);
+    pointer-events: none;
+  }
+  .note-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    text-align: right;
+    padding-right: 4px;
+    user-select: none;
+  }
+  .row-cells {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    position: relative;
+    z-index: 1;
+  }
+  .pin-cell {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    touch-action: manipulation;
+  }
+  .pin-cell:nth-child(4n + 1) {
+    border-left: 1px solid rgba(128, 108, 79, 0.22);
+  }
+  .pin-cell.active-col {
+    background: rgba(212, 146, 62, 0.14);
+  }
+  .pin-cell i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid rgba(145, 124, 92, 0.32);
+    background: rgba(255, 253, 247, 0.72);
+    transition: transform 0.16s var(--ease), background 0.16s var(--ease), border-color 0.16s var(--ease);
+  }
+  .pin-cell:hover i {
+    border-color: var(--copper);
+    transform: scale(1.22);
+  }
+  .pin-cell[aria-pressed='true'] i {
+    width: 11px;
+    height: 11px;
+    border-color: #8b561c;
+    background: radial-gradient(circle at 35% 32%, #ffe9a8 0%, #d89b3c 55%, #8d581b 100%);
+    box-shadow: 0 1px 2px rgba(72, 42, 12, 0.28);
+  }
+  .pin-cell.ringing i {
+    transform: scale(1.42);
+    box-shadow: 0 0 0 3px rgba(242, 189, 86, 0.45);
+  }
+  .pin-cell:focus-visible {
+    outline: 2px solid var(--copper);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+
+  @media (max-width: 640px) {
+    .head {
+      margin: 14px 0 12px;
+    }
+    #stage {
+      aspect-ratio: 4 / 3;
+    }
+    .crank-hit {
+      right: 1%;
+      top: 32%;
+      width: 26%;
+      height: 44%;
+    }
+    .bar {
+      gap: 4px 12px;
+    }
+    .roll-paper {
+      padding: 10px 6px 8px;
+    }
+    .roll-row {
+      grid-template-columns: 26px 1fr;
+      gap: 2px;
+    }
+    .roll-row::after {
+      left: 28px;
+    }
+    .note-tag {
+      font-size: 9.5px;
+      padding-right: 2px;
+    }
+    .pin-cell {
+      height: 26px;
+    }
+    .pin-cell i {
+      width: 7.5px;
+      height: 7.5px;
+    }
+    .pin-cell[aria-pressed='true'] i {
+      width: 9.5px;
+      height: 9.5px;
+    }
+  }
+</style>
