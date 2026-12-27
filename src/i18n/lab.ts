@@ -1,6 +1,6 @@
 import type { Lang } from './about';
 
-export type LabSlug = 'seasons' | 'optics' | 'pond' | 'tiles' | 'chime' | 'musicbox';
+export type LabSlug = 'seasons' | 'optics' | 'pond' | 'tiles' | 'chime' | 'musicbox' | 'lantern';
 
 export const HOME_PATH: Record<Lang, string> = {
   zh: '/',

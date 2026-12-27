@@ -1,0 +1,369 @@
+---
+import SubPage from '../../layouts/SubPage.astro';
+import { LANGS } from '../../i18n/about';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({
+    params: { lang: lang === 'zh' ? undefined : lang },
+    props: { lang },
+  }));
+}
+
+const { lang } = Astro.props;
+
+const t = {
+  zh: {
+    name: '雨后苔藓石灯',
+    lead: '轻点庭中石灯、鹿威、水钵或红枫枝，听雨后的细声。',
+    canvasLabel: '新潟古寺雨后的青苔庭院：一座覆苔石灯笼、竹制鹿威、石水钵与垂落红枫，细雨轻落水洼。',
+    spots: {
+      lamp: '拨亮石灯',
+      bamboo: '敲响鹿威',
+      basin: '轻点水钵',
+      maple: '轻摇枫枝',
+    },
+    flameStates: ['熄灯', '微光', '暖明'],
+    rains: ['雨霁', '微雨', '中雨'],
+    soundOn: '轻音',
+    mute: '静音',
+    reset: '复原',
+    hint: '点画面景物，或按 1–4 依次拨弄 · R 换雨势',
+  },
+  en: {
+    name: 'Moss stone lantern',
+    lead: 'Tap the stone lantern, bamboo rocker, water basin, or maple branch in the wet courtyard.',
+    canvasLabel: 'A rain-washed moss courtyard with a carved stone lantern, bamboo shishi-odoshi, stone water basin, and overhanging autumn maple.',
+    spots: {
+      lamp: 'Lantern flame',
+      bamboo: 'Bamboo rocker',
+      basin: 'Water basin',
+      maple: 'Maple branch',
+    },
+    flameStates: ['Unlit', 'Ember', 'Warm glow'],
+    rains: ['After rain', 'Drizzle', 'Steady rain'],
+    soundOn: 'Soft sound',
+    mute: 'Muted',
+    reset: 'Reset',
+    hint: 'Tap the courtyard or press 1–4 · R changes rain',
+  },
+  ja: {
+    name: '雨あがりの苔灯籠',
+    lead: '石灯籠、鹿威し、蹲踞、紅葉の枝に触れて、雨庭の気配を聴いてみよう。',
+    canvasLabel: '雨に濡れた苔の庭。石灯籠、竹の鹿威し、石の蹲踞、枝垂れる紅葉、水たまりに広がる波紋。',
+    spots: {
+      lamp: '灯籠の火',
+      bamboo: '鹿威し',
+      basin: '蹲踞の水',
+      maple: '紅葉の枝',
+    },
+    flameStates: ['消灯', 'ほのか', 'あたたか'],
+    rains: ['雨あがり', '小雨', 'しとしと'],
+    soundOn: 'やさしい音',
+    mute: '消音',
+    reset: '戻す',
+    hint: '庭の景物をタップ、または 1–4 キー · R で雨脚',
+  },
+}[lang];
+---
+
+<SubPage lang={lang} slug="lantern" title={t.name} description={t.lead} maxWidth="58rem">
+  <header class="head">
+    <div>
+      <h1>{t.name}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+    <output
+      id="garden-state"
+      class="state"
+      data-flame="1"
+      data-rain-level="1"
+      data-flames={JSON.stringify(t.flameStates)}
+      data-rains={JSON.stringify(t.rains)}
+      aria-live="polite"
+    >
+      <span id="state-text">{t.flameStates[1]} · {t.rains[1]}</span>
+    </output>
+  </header>
+
+  <section class="courtyard">
+    <div class="frame">
+      <canvas id="garden" width="1680" height="1060" role="img" aria-label={t.canvasLabel}></canvas>
+
+      <button type="button" id="spot-lamp" class="spot spot-lamp" aria-label={t.spots.lamp}>
+        <span>{t.spots.lamp}</span>
+      </button>
+      <button type="button" id="spot-maple" class="spot spot-maple" aria-label={t.spots.maple}>
+        <span>{t.spots.maple}</span>
+      </button>
+      <button type="button" id="spot-bamboo" class="spot spot-bamboo" aria-label={t.spots.bamboo}>
+        <span>{t.spots.bamboo}</span>
+      </button>
+      <button type="button" id="spot-basin" class="spot spot-basin" aria-label={t.spots.basin}>
+        <span>{t.spots.basin}</span>
+      </button>
+    </div>
+
+    <div class="bar">
+      <div class="cues" role="group" aria-label={t.name}>
+        <button type="button" class="cue-btn" data-trigger="lamp">1 · {t.spots.lamp}</button>
+        <button type="button" class="cue-btn" data-trigger="bamboo">2 · {t.spots.bamboo}</button>
+        <button type="button" class="cue-btn" data-trigger="basin">3 · {t.spots.basin}</button>
+        <button type="button" class="cue-btn" data-trigger="maple">4 · {t.spots.maple}</button>
+      </div>
+      <div class="controls">
+        <div class="rain-group" role="group" aria-label={t.rains.join(' / ')}>
+          {t.rains.map((label, idx) => (
+            <button
+              type="button"
+              class="rain-btn"
+              data-rain={idx}
+              aria-pressed={idx === 1 ? 'true' : 'false'}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button type="button" id="mute-btn" class="util-btn" aria-pressed="false" data-on={t.soundOn} data-off={t.mute}>
+          ♪ {t.soundOn}
+        </button>
+        <button type="button" id="reset-btn" class="util-btn">↺ {t.reset}</button>
+      </div>
+    </div>
+    <p class="hint">{t.hint}</p>
+  </section>
+</SubPage>
+
+<script src="../../scripts/lantern.js"></script>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--gap-tight) var(--gap-para);
+    margin: var(--gap-para) 0 18px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .lead {
+    margin-top: 6px;
+    color: var(--ink-soft);
+  }
+  .state {
+    font-size: var(--t-small);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .courtyard {
+    display: grid;
+    gap: 12px;
+  }
+  .frame {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #17272e;
+    box-shadow:
+      0 1px 2px rgba(24, 34, 32, 0.16),
+      0 18px 42px rgba(20, 30, 32, 0.18);
+  }
+  #garden {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1680 / 1060;
+    touch-action: manipulation;
+  }
+
+  /* Quiet interactive hotspot regions positioned directly over illustrated elements */
+  .spot {
+    position: absolute;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: box-shadow 0.25s var(--ease), background-color 0.25s var(--ease);
+  }
+  .spot span {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    transform: translateX(-50%) translateY(4px);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(20, 30, 34, 0.78);
+    color: #f8f2e4;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+  }
+  @media (hover: hover) {
+    .spot:hover {
+      background: radial-gradient(circle, rgba(255, 232, 184, 0.14) 0%, rgba(255, 232, 184, 0) 68%);
+    }
+    .spot:hover span {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  }
+  .spot:focus-visible {
+    outline: 2px solid #f7d690;
+    outline-offset: 2px;
+    background: rgba(255, 232, 184, 0.08);
+  }
+  .spot:focus-visible span {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Wide layout hotspot coordinates */
+  .spot-lamp {
+    left: 22%;
+    top: 26%;
+    width: 22%;
+    height: 44%;
+  }
+  .spot-maple {
+    left: 54%;
+    top: 3%;
+    width: 42%;
+    height: 29%;
+    border-radius: 28px;
+  }
+  .spot-maple span {
+    bottom: auto;
+    top: calc(100% + 4px);
+  }
+  .spot-bamboo {
+    left: 60%;
+    top: 46%;
+    width: 24%;
+    height: 24%;
+  }
+  .spot-basin {
+    left: 66%;
+    top: 66%;
+    width: 26%;
+    height: 25%;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px var(--gap-para);
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cues,
+  .controls,
+  .rain-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .bar button {
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    cursor: pointer;
+    touch-action: manipulation;
+    font-size: var(--t-small);
+    color: var(--ink-soft);
+    transition: color 0.2s var(--ease);
+  }
+  .cue-btn {
+    color: var(--ink);
+  }
+  .cue-btn:hover {
+    color: var(--copper);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .rain-group {
+    padding-right: 10px;
+    border-right: 1px solid var(--line);
+  }
+  .rain-btn {
+    position: relative;
+  }
+  .rain-btn:hover {
+    color: var(--ink);
+  }
+  .rain-btn[aria-pressed='true'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rain-btn[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 9px;
+    height: 2px;
+    background: var(--copper);
+    border-radius: 2px;
+  }
+  .util-btn {
+    color: var(--copper) !important;
+  }
+  .util-btn:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .hint {
+    font-size: var(--t-small);
+    color: var(--ink-faint);
+  }
+
+  @media (max-width: 640px) {
+    .head {
+      margin: 14px 0 12px;
+    }
+    #garden {
+      aspect-ratio: 10 / 12;
+    }
+    .spot-lamp {
+      left: 14%;
+      top: 28%;
+      width: 34%;
+      height: 38%;
+    }
+    .spot-maple {
+      left: 44%;
+      top: 3%;
+      width: 52%;
+      height: 26%;
+    }
+    .spot-bamboo {
+      left: 55%;
+      top: 50%;
+      width: 34%;
+      height: 20%;
+    }
+    .spot-basin {
+      left: 58%;
+      top: 68%;
+      width: 36%;
+      height: 22%;
+    }
+    .rain-group {
+      border-right: 0;
+      padding-right: 0;
+    }
+  }
+</style>

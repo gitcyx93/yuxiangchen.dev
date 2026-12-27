@@ -178,6 +178,92 @@ def verify_musicbox(browser, base_url, shots_dir=None, shot_prefix="musicbox"):
     print("PASS musicbox full suite")
 
 
+def verify_lantern(browser, base_url, shots_dir=None, shot_prefix="lantern"):
+    verify_trilingual_and_home(browser, base_url, "lantern")
+
+    for width, height, tag in [(1280, 860, "1280"), (390, 844, "390")]:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2)
+        page = ctx.new_page()
+        ce, pe, er = attach_monitors(page, base_url)
+        page.goto(base_url + "/lantern/", wait_until="networkidle")
+        page.wait_for_timeout(250)
+        check_layout(page, f"lantern:{tag}")
+
+        # Canvas must render non-blank garden scene
+        non_empty = page.evaluate(
+            """() => {
+                const c = document.querySelector('#garden');
+                if (!c) return false;
+                const d = c.getContext('2d').getImageData(0, 0, Math.min(c.width, 64), Math.min(c.height, 64)).data;
+                let diff = 0;
+                for (let i = 4; i < d.length; i += 4) {
+                    if (d[i] !== d[0] || d[i+1] !== d[1] || d[i+2] !== d[2]) diff++;
+                }
+                return diff > 20;
+            }"""
+        )
+        assert non_empty, f"lantern:{tag} canvas appears blank"
+
+        # 4 interactive garden hotspots exist and respond to click/keyboard
+        lamp_btn = page.locator("#spot-lamp")
+        bamboo_btn = page.locator("#spot-bamboo")
+        basin_btn = page.locator("#spot-basin")
+        maple_btn = page.locator("#spot-maple")
+        for name, loc in [("lamp", lamp_btn), ("bamboo", bamboo_btn), ("basin", basin_btn), ("maple", maple_btn)]:
+            assert loc.count() == 1, f"missing #spot-{name}"
+
+        # Click lantern flame cycles glow level (e.g. 1 -> 2 -> 0) and updates hash
+        state_el = page.locator("#garden-state")
+        lvl0 = state_el.get_attribute("data-flame")
+        lamp_btn.click()
+        page.wait_for_timeout(120)
+        lvl1 = state_el.get_attribute("data-flame")
+        assert lvl1 != lvl0, f"lantern flame level did not change on click: {lvl0}"
+
+        # Keyboard activate bamboo shishi-odoshi & maple branch
+        bamboo_btn.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(120)
+        maple_btn.focus()
+        page.keyboard.press("Space")
+        page.wait_for_timeout(120)
+        basin_btn.click()
+        page.wait_for_timeout(120)
+
+        # Rain control switches rain mode and syncs hash
+        rain_btns = page.locator("[data-rain]")
+        assert rain_btns.count() == 3, "expected 3 rain intensity controls"
+        rain_btns.nth(1).click()
+        page.wait_for_timeout(160)
+        h = page.evaluate("() => location.hash")
+        assert h.startswith("#garden="), f"expected #garden= hash, got {h!r}"
+
+        if shots_dir:
+            # Make sure lantern is glowing brightly for rich hero screenshot
+            while page.locator("#garden-state").get_attribute("data-flame") != "2":
+                lamp_btn.click()
+                page.wait_for_timeout(80)
+            maple_btn.click()
+            page.wait_for_timeout(240)
+            out_path = os.path.join(shots_dir, f"{shot_prefix}-{tag}.png")
+            page.screenshot(path=out_path, full_page=True)
+            print(f"Saved screenshot: {out_path}")
+
+        assert_no_issues(f"lantern:{tag}", ce, pe, er)
+        ctx.close()
+
+    # Reduced motion check
+    ctx = browser.new_context(viewport={"width": 1280, "height": 860}, reduced_motion="reduce")
+    page = ctx.new_page()
+    ce, pe, er = attach_monitors(page, base_url)
+    page.goto(base_url + "/lantern/", wait_until="networkidle")
+    page.locator("#spot-lamp").click()
+    page.wait_for_timeout(120)
+    assert_no_issues("lantern:reduced-motion", ce, pe, er)
+    ctx.close()
+    print("PASS lantern full suite")
+
+
 def verify_smoke(browser, base_url):
     for path in ["/", "/en/", "/ja/", "/pond/", "/tiles/", "/chime/", "/optics/", "/sea/"]:
         ctx = browser.new_context(viewport={"width": 1280, "height": 860})
@@ -206,6 +292,8 @@ def main():
                     verify_smoke(browser, base_url)
                 elif args.work == "musicbox":
                     verify_musicbox(browser, base_url, args.shots, args.prefix or "musicbox")
+                elif args.work == "lantern":
+                    verify_lantern(browser, base_url, args.shots, args.prefix or "lantern")
                 else:
                     raise NotImplementedError(args.work)
             finally:
