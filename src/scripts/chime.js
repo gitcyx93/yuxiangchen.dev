@@ -83,6 +83,7 @@ copy.addEventListener('click',async()=>{
   try {
     await navigator.clipboard.writeText(url.href);
     if (version !== copyVersion) return;
+    address.hidden=true;
     status.textContent=copy.dataset.copied;
   } catch {
     if (version !== copyVersion) return;

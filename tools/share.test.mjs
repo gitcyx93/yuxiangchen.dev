@@ -55,3 +55,37 @@ for (const ok of [true, false]) {
     assert.equal(nodes['#film input'].parentElement.hidden, true);
   });
 }
+
+test('a successful chime retry dismisses the manual link', async () => {
+  const { nodes, request, context } = page();
+  context.location.href = 'https://example.org/ja/chime/#note=A%26B';
+  runInNewContext(readFileSync(new URL('../src/scripts/chime.js', import.meta.url), 'utf8'), context);
+  const first = nodes['#copy'].click();
+  request.reject();
+  await first;
+  assert.equal(nodes['#address'].hidden, false);
+  context.navigator.clipboard.writeText = async url => { context.copied = url; };
+  await nodes['#copy'].click();
+  assert.equal(context.copied, context.location.href);
+  assert.equal(nodes['#address'].hidden, true);
+});
+
+test('film retries show only the latest clipboard outcome', async () => {
+  const { nodes, request, context } = page();
+  context.location.href = 'https://example.org/en/sea/';
+  context.history = { replaceState(_, title, path) { context.location.href = new URL(path, context.location).href; } };
+  const source = readFileSync(new URL('../src/sea/film.js', import.meta.url), 'utf8')
+    .replace(/^import .*$/m, '').replace('export function', 'function');
+  runInNewContext(source + '\nmountFilm(() => ({ phase: 100, bits: Array(49).fill(true) }), () => {});', context);
+  nodes['#shoot'].onclick();
+  request.resolve();
+  await nodes['#share'].onclick();
+  assert.equal(nodes['#share'].textContent, 'done');
+  context.navigator.clipboard.writeText = async () => { throw Error(); };
+  await nodes['#share'].onclick();
+  assert.equal(nodes['#film input'].value, 'https://example.org/en/sea/#100-' + '1'.repeat(49));
+  assert.equal(nodes['#share'].textContent, 'copy');
+  context.navigator.clipboard.writeText = async () => {};
+  await nodes['#share'].onclick();
+  assert.equal(nodes['#film input'].parentElement.hidden, true);
+});
