@@ -63,3 +63,13 @@ test('two open tabs keep both strokes, and stale undo only removes its own strok
   assert.deepEqual(JSON.parse(storage.raw), both.slice(1));
   assert.equal(tab(storage).nodes.g.childElementCount, 1);
 });
+
+test('leaving with the keyboard pen down persists the unfinished stroke once', () => {
+  const storage = disk(), a = tab(storage);
+  a.key(' ');
+  a.key('ArrowRight');
+  a.events.pagehide?.();
+  assert.equal(tab(storage).nodes.g.childElementCount, 1);
+  a.nodes.svg.onblur();
+  assert.equal(JSON.parse(storage.raw).length, 1);
+});

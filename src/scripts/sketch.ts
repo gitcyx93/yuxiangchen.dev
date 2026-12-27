@@ -96,6 +96,7 @@ export function start(margin: HTMLDetailsElement) {
   pad.onpointermove = trace;
   pad.onlostpointercapture = e => { if (active === e.pointerId) finish(); };
   pad.onblur = finish;
+  window.addEventListener("pagehide", finish);
   pad.onkeydown = e => {
     if (typeof active === 'number') return;
     if (e.key === ' ') {
