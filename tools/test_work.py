@@ -264,6 +264,130 @@ def verify_lantern(browser, base_url, shots_dir=None, shot_prefix="lantern"):
     print("PASS lantern full suite")
 
 
+def verify_herbarium(browser, base_url, shots_dir=None, shot_prefix="herbarium"):
+    verify_trilingual_and_home(browser, base_url, "herbarium")
+
+    for width, height, tag in [(1280, 860, "1280"), (390, 844, "390")]:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2, has_touch=width == 390)
+        page = ctx.new_page()
+        ce, pe, er = attach_monitors(page, base_url)
+        page.goto(base_url + "/herbarium/", wait_until="networkidle")
+        page.wait_for_timeout(250)
+        check_layout(page, f"herbarium:{tag}")
+
+        # Canvas must render non-blank folio
+        non_empty = page.evaluate(
+            """() => {
+                const c = document.querySelector('#folio');
+                if (!c) return false;
+                const d = c.getContext('2d').getImageData(0, 0, Math.min(c.width, 64), Math.min(c.height, 64)).data;
+                let diff = 0;
+                for (let i = 4; i < d.length; i += 4) {
+                    if (d[i] !== d[0] || d[i+1] !== d[1] || d[i+2] !== d[2]) diff++;
+                }
+                return diff > 10;
+            }"""
+        )
+        assert non_empty, f"herbarium:{tag} canvas appears blank"
+
+        state = page.locator("#folio-state")
+        count0 = int(state.get_attribute("data-count") or "0")
+        assert count0 >= 2, f"expected starter arrangement with >=2 specimens, got {count0}"
+
+        first_angle = state.get_attribute('data-selected-rot')
+        # Add a specimen from the 6-item tray
+        spec_btns = page.locator("[data-specimen]")
+        assert spec_btns.count() == 6, f"expected 6 specimen tray buttons, got {spec_btns.count()}"
+        spec_btns.nth(5).click()
+        page.wait_for_timeout(120)
+        count1 = int(state.get_attribute("data-count") or "0")
+        assert count1 == count0 + 1, f"expected specimen count to increase {count0} -> {count1}"
+
+        # Keyboard rotate and toggle tape on selected specimen
+        canvas_el = page.locator("#folio")
+        canvas_el.focus()
+        rot_before = state.get_attribute("data-selected-rot")
+        page.keyboard.press("]")
+        page.keyboard.press("t")
+        page.wait_for_timeout(100)
+        rot_after = state.get_attribute("data-selected-rot")
+        assert rot_before != rot_after, f"keyboard rotation failed: {rot_before} -> {rot_after}"
+
+        # Paper tint buttons & layout presets
+        paper_btns = page.locator("[data-paper]")
+        assert paper_btns.count() == 3, "expected 3 paper tint options"
+        paper_btns.nth(2).click()
+        page.wait_for_timeout(80)
+
+        # Specimen caption note updates hash
+        note_input = page.locator("#specimen-note")
+        note_input.fill("弥彦山道 · 十一月")
+        page.wait_for_timeout(120)
+        h = page.evaluate("() => location.hash")
+        assert h.startswith("#sheet="), f"expected #sheet= hash, got {h!r}"
+
+        # Verify PNG export button works without errors
+        export_btn = page.locator("#export-btn")
+        assert export_btn.count() == 1, "missing #export-btn"
+        png_ok = page.evaluate("() => document.querySelector('#folio').toDataURL('image/png').startsWith('data:image/png')")
+        assert png_ok, "canvas PNG export failed"
+
+        def saved_card():
+            with page.expect_download() as download:
+                export_btn.click()
+            return download.value.path().read_bytes()
+
+        original = saved_card()
+        assert original.startswith(b'\x89PNG\r\n\x1a\n')
+        page.reload(wait_until="networkidle")
+        assert note_input.input_value() == "弥彦山道 · 十一月"
+        assert saved_card() == original, "shared sheet changed the exported illustration"
+        assert page.locator('.langs a').first.get_attribute('href').endswith(h), "language switch loses shared sheet"
+        canvas_el.focus()
+        page.keyboard.press('Space')
+        assert state.get_attribute('data-selected-rot') == first_angle, 'keyboard cannot cycle specimens'
+
+        if width == 390:
+            page.locator('[data-layout]').nth(2).tap()
+            assert state.get_attribute('data-count') == '0'
+            spec_btns.first.tap()
+            position = page.url.split('|')[1].split(':')
+            box = canvas_el.bounding_box()
+            x = box['x'] + box['width'] * (36 + float(position[1]) * 1008) / 1080
+            y = box['y'] + box['height'] * (36 + float(position[2]) * 1148) / 1220
+            touch = ctx.new_cdp_session(page)
+            for event, points in [('touchStart', [{'x': x, 'y': y}]),
+                                  ('touchMove', [{'x': x + 42, 'y': y}]), ('touchEnd', [])]:
+                touch.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': points})
+            page.wait_for_function('x => Number(location.hash.split("|")[1].split(":")[1]) > x + 0.1', arg=float(position[1]), timeout=2000)
+            touch.detach()
+
+        if shots_dir:
+            # Restore curated starter arrangement 0 + cotton paper for crisp gallery screenshot
+            page.locator("[data-layout]").nth(0).click()
+            paper_btns.nth(0).click()
+            page.goto(base_url + '/herbarium/', wait_until='networkidle')
+            page.wait_for_timeout(200)
+            out_path = os.path.join(shots_dir, f"{shot_prefix}-{tag}.png")
+            page.screenshot(path=out_path, full_page=True)
+            print(f"Saved screenshot: {out_path}")
+
+        assert_no_issues(f"herbarium:{tag}", ce, pe, er)
+        ctx.close()
+
+    # Reduced motion check
+    ctx = browser.new_context(viewport={"width": 1280, "height": 860}, reduced_motion="reduce")
+    page = ctx.new_page()
+    ce, pe, er = attach_monitors(page, base_url)
+    page.goto(base_url + "/herbarium/", wait_until="networkidle")
+    page.locator("[data-specimen]").first.click()
+    assert page.locator('[data-specimen]').first.evaluate('el => getComputedStyle(el).transitionDuration') == '0s'
+    page.wait_for_timeout(100)
+    assert_no_issues("herbarium:reduced-motion", ce, pe, er)
+    ctx.close()
+    print("PASS herbarium full suite")
+
+
 def verify_smoke(browser, base_url):
     for path in ["/", "/en/", "/ja/", "/pond/", "/tiles/", "/chime/", "/optics/", "/sea/"]:
         ctx = browser.new_context(viewport={"width": 1280, "height": 860})
@@ -294,6 +418,8 @@ def main():
                     verify_musicbox(browser, base_url, args.shots, args.prefix or "musicbox")
                 elif args.work == "lantern":
                     verify_lantern(browser, base_url, args.shots, args.prefix or "lantern")
+                elif args.work == "herbarium":
+                    verify_herbarium(browser, base_url, args.shots, args.prefix or "herbarium")
                 else:
                     raise NotImplementedError(args.work)
             finally:

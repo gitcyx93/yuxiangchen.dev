@@ -1,0 +1,426 @@
+---
+import SubPage from '../../layouts/SubPage.astro';
+import { LANGS } from '../../i18n/about';
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({
+    params: { lang: lang === 'zh' ? undefined : lang },
+    props: { lang },
+  }));
+}
+
+const { lang } = Astro.props;
+
+const t = {
+  zh: {
+    name: '旧书店压花笺',
+    lead: '贴好花叶，写下那天走过的地方。',
+    canvasLabel: '一张浅褐棉纸植物标本笺，上面摆着压平的植物标本、半透明和纸胶带与右下角采集标签。',
+    specimens: [
+      { id: 'ginkgo', label: '银杏', latin: 'Ginkgo biloba', color: '#d49a2a' },
+      { id: 'maple', label: '红枫', latin: 'Acer palmatum', color: '#be3b26' },
+      { id: 'camellia', label: '山茶', latin: 'Camellia japonica', color: '#c4424b' },
+      { id: 'foxtail', label: '狗尾草', latin: 'Setaria viridis', color: '#86964c' },
+      { id: 'fern', label: '蕨叶', latin: 'Polystichum', color: '#4c7748' },
+      { id: 'hydrangea', label: '紫阳花', latin: 'Hydrangea', color: '#6b7eb5' },
+    ],
+    layouts: ['秋山', '冬椿', '白笺'],
+    papers: ['棉白', '茶染', '青灰'],
+    defaultNote: '弥彦山道 · 晚秋',
+    notePlaceholder: '题写采摘地与日期',
+    folioHeader: '新潟採集標本箋',
+    countUnit: '枚标本',
+    rotL: '左转',
+    rotR: '右转',
+    flip: '翻转',
+    tape: '胶带',
+    remove: '移去',
+    exportPng: '保存标本图',
+    exported: '已保存 PNG 标本卡',
+    soundOn: '轻音',
+    mute: '静音',
+    hint: '拖动花叶 · 空格换选 · 方向键微调 · [ ] 旋转 · F 翻转 · T 胶带 · Delete 移去',
+  },
+  en: {
+    name: 'Pressed-flower folio',
+    lead: 'Arrange pressed botanical specimens on cotton paper, tape the stems, and stamp a collector note.',
+    canvasLabel: 'An archival cotton herbarium sheet with pressed botanical specimens, translucent washi tape strips, and a stamped corner label.',
+    specimens: [
+      { id: 'ginkgo', label: 'Ginkgo', latin: 'Ginkgo biloba', color: '#d49a2a' },
+      { id: 'maple', label: 'Maple', latin: 'Acer palmatum', color: '#be3b26' },
+      { id: 'camellia', label: 'Camellia', latin: 'Camellia japonica', color: '#c4424b' },
+      { id: 'foxtail', label: 'Foxtail', latin: 'Setaria viridis', color: '#86964c' },
+      { id: 'fern', label: 'Fern', latin: 'Polystichum', color: '#4c7748' },
+      { id: 'hydrangea', label: 'Hydrangea', latin: 'Hydrangea', color: '#6b7eb5' },
+    ],
+    layouts: ['Autumn Ridge', 'Winter Camellia', 'Blank Sheet'],
+    papers: ['Cotton', 'Tea Linen', 'Pale Slate'],
+    defaultNote: 'Mt. Yahiko · Late autumn',
+    notePlaceholder: 'Location & date note',
+    folioHeader: 'HERBARIUM FOLIO · NIIGATA',
+    countUnit: 'specimens',
+    rotL: 'Rotate −',
+    rotR: 'Rotate +',
+    flip: 'Flip',
+    tape: 'Washi tape',
+    remove: 'Remove',
+    exportPng: 'Save PNG card',
+    exported: 'Saved PNG specimen card',
+    soundOn: 'Soft sound',
+    mute: 'Muted',
+    hint: 'Drag specimens · Space selects next · Arrows move · [ ] rotate · F flip · T tape · Delete removes',
+  },
+  ja: {
+    name: '古書店の押し花箋',
+    lead: '押し花を選んで紙に並べ、角度や和紙テープを整えて採集メモを添えてみよう。',
+    canvasLabel: '綿紙の植物標本台紙。押し花、半透明の和紙テープ、右下の採集ラベル。',
+    specimens: [
+      { id: 'ginkgo', label: '銀杏', latin: 'Ginkgo biloba', color: '#d49a2a' },
+      { id: 'maple', label: '紅葉', latin: 'Acer palmatum', color: '#be3b26' },
+      { id: 'camellia', label: '椿', latin: 'Camellia japonica', color: '#c4424b' },
+      { id: 'foxtail', label: '猫じゃらし', latin: 'Setaria viridis', color: '#86964c' },
+      { id: 'fern', label: '羊歯', latin: 'Polystichum', color: '#4c7748' },
+      { id: 'hydrangea', label: '紫陽花', latin: 'Hydrangea', color: '#6b7eb5' },
+    ],
+    layouts: ['秋の山道', '冬の椿', '白紙'],
+    papers: ['生成り', '茶染め', '藍鼠'],
+    defaultNote: '弥彦山道・晩秋',
+    notePlaceholder: '採集地や日付を書く',
+    folioHeader: '新潟採集標本箋',
+    countUnit: '点',
+    rotL: '左へ回す',
+    rotR: '右へ回す',
+    flip: '反転',
+    tape: 'テープ',
+    remove: '外す',
+    exportPng: '標本画像を保存',
+    exported: 'PNG を保存しました',
+    soundOn: 'やさしい音',
+    mute: '消音',
+    hint: 'ドラッグで配置 · 空白キーで次を選択 · 矢印で移動 · [ ] 回転 · F 反転 · T テープ · Delete で外す',
+  },
+}[lang];
+---
+
+<SubPage lang={lang} slug="herbarium" title={t.name} description={t.lead} maxWidth="58rem">
+  <header class="head">
+    <div>
+      <h1>{t.name}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+    <output
+      id="folio-state"
+      class="state"
+      data-count="0"
+      data-selected-rot="0"
+      data-header={t.folioHeader}
+      data-unit={t.countUnit}
+      data-exported={t.exported}
+      aria-live="polite"
+    >
+      <span id="count-text">0 {t.countUnit}</span>
+    </output>
+  </header>
+
+  <section class="studio">
+    <div class="frame">
+      <canvas
+        id="folio"
+        width="1440"
+        height="1000"
+        tabindex="0"
+        role="application"
+        aria-label={t.canvasLabel}
+      ></canvas>
+    </div>
+
+    <div class="tray" role="group" aria-label={t.name}>
+      {t.specimens.map((sp) => (
+        <button type="button" class="spec-btn" data-specimen={sp.id}>
+          <canvas class="swatch" width="120" height="120" aria-hidden="true"></canvas>
+          <span>{sp.label}</span>
+        </button>
+      ))}
+    </div>
+
+    <div class="toolbar">
+      <div class="item-tools" role="group" aria-label={t.name}>
+        <button type="button" id="rot-l">↺ {t.rotL}</button>
+        <button type="button" id="rot-r">↻ {t.rotR}</button>
+        <button type="button" id="flip-btn">⇄ {t.flip}</button>
+        <button type="button" id="tape-btn" aria-pressed="true">{t.tape}</button>
+        <button type="button" id="remove-btn">{t.remove}</button>
+      </div>
+      <div class="sheet-tools">
+        <div class="group" role="group" aria-label={t.layouts.join(' / ')}>
+          {t.layouts.map((label, idx) => (
+            <button type="button" class="tab-btn" data-layout={idx} aria-pressed={idx === 0 ? 'true' : 'false'}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div class="group" role="group" aria-label={t.papers.join(' / ')}>
+          {t.papers.map((label, idx) => (
+            <button type="button" class="tab-btn" data-paper={idx} aria-pressed={idx === 0 ? 'true' : 'false'}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div class="note-row">
+      <input
+        id="specimen-note"
+        type="text"
+        maxlength="28"
+        value={t.defaultNote}
+        placeholder={t.notePlaceholder}
+        aria-label={t.notePlaceholder}
+        autocomplete="off"
+      />
+      <div class="note-actions">
+        <button type="button" id="mute-btn" aria-pressed="false" data-on={t.soundOn} data-off={t.mute}>
+          ♪ {t.soundOn}
+        </button>
+        <button type="button" id="export-btn" class="export-btn">↓ {t.exportPng}</button>
+      </div>
+    </div>
+    <p class="hint" id="folio-hint">{t.hint.split(' · ').map((part, i) => <span class={i ? 'keys' : undefined}>{i ? ' · ' : ''}{part}</span>)}</p>
+  </section>
+</SubPage>
+
+<script src="../../scripts/herbarium.js"></script>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--gap-tight) var(--gap-para);
+    margin: var(--gap-para) 0 18px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.25rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .lead {
+    margin-top: 6px;
+    color: var(--ink-soft);
+  }
+  .state {
+    font-size: var(--t-small);
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .studio {
+    display: grid;
+    gap: 14px;
+  }
+  .frame {
+    border-radius: 6px;
+    overflow: hidden;
+    background: #3d3126;
+    box-shadow:
+      0 1px 3px rgba(48, 34, 20, 0.16),
+      0 18px 42px rgba(46, 33, 18, 0.14);
+  }
+  #folio {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1440 / 1000;
+    touch-action: none;
+    cursor: grab;
+  }
+  #folio.dragging {
+    cursor: grabbing;
+  }
+  #folio:focus-visible {
+    outline: 3px solid var(--copper);
+    outline-offset: -3px;
+  }
+
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .spec-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 50px;
+    padding: 0 3px;
+    overflow-wrap: anywhere;
+    border-radius: 5px;
+    border: 1px solid #dbd1be;
+    background: #fffdf8;
+    color: var(--ink);
+    font-size: var(--t-small);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), background-color 0.2s var(--ease);
+  }
+  .spec-btn:hover {
+    border-color: var(--copper);
+    background: #fff9ee;
+    transform: translateY(-1px);
+  }
+  .spec-btn:active {
+    transform: scale(0.98);
+  }
+  .swatch {
+    width: 39px;
+    height: 39px;
+    flex-shrink: 0;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px var(--gap-para);
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .item-tools,
+  .sheet-tools,
+  .group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  .group + .group {
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+  .toolbar button,
+  .note-actions button {
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    cursor: pointer;
+    touch-action: manipulation;
+    font-size: var(--t-small);
+    color: var(--ink-soft);
+    transition: color 0.2s var(--ease);
+  }
+  .item-tools button {
+    color: var(--ink);
+  }
+  .item-tools button:hover:not(:disabled) {
+    color: var(--copper);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .item-tools button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .item-tools button[aria-pressed='true'] {
+    color: var(--copper);
+    font-weight: 600;
+  }
+  .tab-btn {
+    position: relative;
+  }
+  .tab-btn:hover {
+    color: var(--ink);
+  }
+  .tab-btn[aria-pressed='true'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .tab-btn[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 9px;
+    height: 2px;
+    background: var(--copper);
+    border-radius: 2px;
+  }
+
+  .note-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px var(--gap-para);
+    flex-wrap: wrap;
+  }
+  #specimen-note {
+    font: inherit;
+    font-size: max(16px, 0.95em);
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--key-edge);
+    border-radius: 0;
+    padding: 8px 0;
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  #specimen-note:focus {
+    border-color: var(--copper);
+    outline: none;
+  }
+  .note-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .note-actions button {
+    color: var(--copper);
+  }
+  .note-actions button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .export-btn {
+    font-weight: 600;
+  }
+  @media (hover: none) and (pointer: coarse) { .hint .keys { display: none; } }
+  .hint {
+    font-size: var(--t-small);
+    color: var(--ink-faint);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio .spec-btn, .studio .toolbar button {
+      transition: none !important;
+      transform: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .spec-btn:lang(en) {
+      flex-direction: column;
+      padding-bottom: 5px;
+    }
+    .head {
+      margin: 14px 0 12px;
+    }
+    #folio {
+      aspect-ratio: 1080 / 1220;
+    }
+    .tray {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .group + .group {
+      border-left: 0;
+      padding-left: 0;
+    }
+  }
+</style>
