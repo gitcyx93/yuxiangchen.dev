@@ -47,3 +47,32 @@ test('undo while saving keeps the unload warning and unsaved status', async () =
   assert.equal(page.dirty(), true);
   assert.equal(page.status.textContent, unsaved);
 });
+
+test('two saves finish in click order even when the first write is slow', async () => {
+  const gate = Promise.withResolvers();
+  const writes = [];
+  const page = drawing(async data => {
+    if (!data.strokes.length) await gate.promise;
+    writes.push(data.strokes.length);
+    return 'saved';
+  });
+  const first = page.click('save');
+  await page.click('undo');
+  const second = page.click('save');
+  gate.resolve();
+  await Promise.all([first, second]);
+  assert.deepEqual(writes, [0, 1]);
+  assert.equal(page.dirty(), false);
+});
+
+test('a failed write does not block the queued save', async () => {
+  const gate = Promise.withResolvers();
+  const page = drawing(async data => data.strokes.length ? 'saved' : gate.promise);
+  const first = page.click('save');
+  await page.click('undo');
+  const second = page.click('save');
+  gate.reject(Error());
+  await Promise.all([first, second]);
+  assert.equal(page.status.textContent, 'saved');
+  assert.equal(page.dirty(), false);
+});
