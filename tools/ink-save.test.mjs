@@ -76,3 +76,22 @@ test('a failed write does not block the queued save', async () => {
   assert.equal(page.status.textContent, 'saved');
   assert.equal(page.dirty(), false);
 });
+
+test('failed draft read falls back to download without replacing the remote drawing', async () => {
+  const page = readFileSync(new URL('../src/components/AboutPage.astro', import.meta.url), 'utf8');
+  const body = page.split('then(async ({ startDrawing }) => {')[1].split('\n        });')[0];
+  let writes = 0, downloads = 0;
+  const db = { doc: () => ({
+    async get() { throw Error('offline'); },
+    async set() { writes++; },
+  }) };
+  const saver = await vm.runInNewContext(stripTypeScriptTypes('(async () => {' + body + '})()'), {
+    document: { fonts: {}, createElement: () => ({ click() { downloads++; } }) },
+    window: { claude: { use: () => db } }, setTimeout() {}, Blob, URL: { createObjectURL: () => '' },
+    data: { strokes: [] }, root: {}, svg: {}, lang: 'zh',
+    startDrawing: ({ saver }) => { db.saver = saver; },
+  }).then(() => db.saver);
+  await saver.save({ strokes: [] });
+  assert.equal(writes, 0);
+  assert.equal(downloads, 1);
+});
