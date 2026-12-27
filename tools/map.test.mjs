@@ -4,7 +4,23 @@ import { join, sep } from 'node:path';
 import test from 'node:test';
 
 const pages = ['index.html', 'app/stage/index.html', 'app/art-lab/index.html'];
-const dataPath = /(?:^|\/)(?:[^/]*-)?map\/|(?:^|\/)(?:trips?|itinerar(?:y|ies)|stops?|stations?)(?:[./_-]|$)|\.(?:gpx|kml|kmz|geojson)$/i;
+const mapPath = /^(?:[^/]*-)?map\/|(?:^|\/)[^/]+-map\/|\/map\/(?:app\/|index\.html$)/i;
+const travelName = /(?:^|[./_-])(?:trips?|itinerar(?:y|ies)|waypoints?)(?:[./_-]|$)/i;
+const dataPath = /(?:^|\/)(?:stops?|stations?)(?:[./_-]|$)|\.(?:gpx|kml|kmz|geojson)$/i;
+
+function flaggedPath(path) {
+  if (pages.some(page => path === 'map/' + page)) return false;
+  return mapPath.test(path) || travelName.test(path) ||
+    (dataPath.test(path) && !/\.(?:css|woff2?)$/i.test(path));
+}
+
+test('inspect image and source paths without banning unrelated styles and icons', () => {
+  assert.ok(flaggedPath('assets/cover-trip-01.png'));
+  assert.ok(flaggedPath('map/extra.js'));
+  assert.ok(!flaggedPath('theme/stops.css'));
+  assert.ok(!flaggedPath('theme/map/icon.svg'));
+});
+
 // Match renamed JSON, inline scripts and stringified data without logging content.
 const lists = /\b(?:trips|stations|itinerary|itineraries|waypoints|stationNames)\b["']?\s*[:=]\s*[\[{]/i;
 // Gradient stops can be assigned directly or stored in a theme object.
@@ -30,11 +46,20 @@ function checkTree(root) {
     const file = join(path.parentPath, path.name);
     const relative = file.slice(root.length + 1).replaceAll(sep, '/');
     const bytes = readFileSync(file);
-    if (dataPath.test(relative) && !pages.some(page => relative === 'map/' + page)) {
+    if (flaggedPath(relative)) {
       assert.fail(`Unexpected map path in ${root}`);
     }
     if (bytes.includes(0) && !/\.(?:json|js|html)$/i.test(file)) continue;
-    assert.ok(!hasData(bytes.toString()), `Possible travel data in ${root}`);
+    const text = bytes.toString();
+    if (text.includes('"sources"')) {
+      let sourceMap;
+      try { sourceMap = JSON.parse(text); } catch { /* ordinary script */ }
+      if (Array.isArray(sourceMap?.sources)) {
+        assert.ok(!sourceMap.sources.some(source => typeof source === 'string' && flaggedPath(source)),
+          `Unexpected source path in ${root}`);
+      }
+    }
+    assert.ok(!hasData(text), `Possible travel data in ${root}`);
   }
 }
 
