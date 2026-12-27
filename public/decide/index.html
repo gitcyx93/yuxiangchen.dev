@@ -2252,7 +2252,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     if (locked) return fail(tr('旧内容读不出来，不能盖掉它。请导出。'));
     try {
       const old = storage.getItem(KEY);
-      if (seen !== undefined && old !== seen) return fail(tr('另一个窗口改过了。先导出，再刷新。'));
+      if (old !== (seen ?? null)) return fail(tr('另一个窗口改过了。先导出，再刷新。'));
       const next = { ...book, savedAt: last && same(last.list, book.list) ? last.savedAt : now.toISOString() };
       const text = JSON.stringify(next);
       storage.setItem(KEY, text); seen = text; last = next;
