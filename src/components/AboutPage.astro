@@ -150,14 +150,16 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
           await document.fonts.ready;
           // 在 claude.ai 里：存进这个 Artifact 的数据库，agent 读出来提交到仓库
           const claude = (window as any).claude;
-          const db = claude?.use ? await Promise.race([claude.use('db'), new Promise((r) => setTimeout(() => r(null), 8000))]) : null;
           let start = data;
-          if (db) {
-            try {
-              const snap = await (db as any).doc('ink/' + lang).get();
+          let db;
+          try {
+            const connection = claude?.use ? await Promise.race([claude.use('db'), new Promise((r) => setTimeout(() => r(null), 8000))]) : null;
+            if (connection) {
+              const snap = await (connection as any).doc('ink/' + lang).get();
               if (snap.exists) start = JSON.parse(snap.data().json);
-            } catch {}
-          }
+              db = connection;
+            }
+          } catch { /* 未读到原稿时只允许下载，避免覆盖。 */ }
           startDrawing({
             root,
             svg,
