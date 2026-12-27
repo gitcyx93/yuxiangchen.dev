@@ -59,9 +59,11 @@ export function mountFilm(snapshot, render) {
     try {
       await navigator.clipboard.writeText(location.href);
       if (version !== copyVersion) return;
+      fallback.parentElement.hidden=true;
       share.textContent = share.dataset.done;
     } catch {
       if (version !== copyVersion) return;
+      share.textContent = share.dataset.copy;
       fallback.parentElement.hidden=false;
       fallback.value=location.href; fallback.select();
     }
