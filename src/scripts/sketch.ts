@@ -15,46 +15,43 @@ export function start(margin: HTMLDetailsElement) {
   let points: Point[] = [];
   let x = 300, y = 135;
 
-  function add(d: string, fill: string) {
+  function add(d: string, fill: string, id = crypto.getRandomValues(new Uint32Array(4)).join('-')) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('data-id', id);
     path.setAttribute('d', d);
     path.setAttribute('fill', fill);
     layer.append(path);
   }
-  type Stroke = [string, string];
+  type Stroke = [string, string, string];
   function read(): Stroke[] {
     const saved = JSON.parse(localStorage.getItem(key) || '[]');
     if (!Array.isArray(saved)) throw new Error('Invalid sketch');
+    // Old two-field strokes get the same IDs in every tab until the next save.
     return saved.filter((row: unknown) =>
-      Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1]));
+      Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1]))
+      .map(([d, fill, id], i) => [d, fill, typeof id === 'string' ? id : `legacy-${i}`]);
   }
   let previous: Stroke[] = [];
   try {
     previous = read();
-    for (const [d, fill] of previous) add(d, fill);
+    for (const row of previous) add(...row);
   } catch {}
   undo.disabled = clear.disabled = !layer.childElementCount;
 
   function save() {
-    const paths = Array.from(layer.children, (p): Stroke => [p.getAttribute('d')!, p.getAttribute('fill')!]);
+    const paths = Array.from(layer.children, (p): Stroke => [p.getAttribute('d')!, p.getAttribute('fill')!, p.getAttribute('data-id')!]);
     try {
-      const latest = read();
-      // Drawing appends and undo/clear truncate. Only remove strokes shared with this tab.
-      function commonPrefix(rows: Stroke[]) {
-        let i = 0;
-        while (i < previous.length && i < rows.length &&
-          previous[i][0] === rows[i][0] && previous[i][1] === rows[i][1]) i++;
-        return i;
-      }
-      const kept = commonPrefix(paths);
-      latest.splice(kept, Math.max(0, commonPrefix(latest) - kept));
-      latest.push(...paths.slice(kept));
+      // Apply only this tab's additions and removals, even if other strokes moved.
+      const before = new Set(previous.map(row => row[2]));
+      const current = new Set(paths.map(row => row[2]));
+      const latest = read().filter(([, , id]) => !before.has(id) || current.has(id));
+      for (const row of paths) if (!before.has(row[2])) latest.push(row);
       const text = JSON.stringify(latest);
       localStorage.setItem(key, text);
       previous = latest;
       if (text !== JSON.stringify(paths)) {
         layer.replaceChildren();
-        for (const [d, fill] of latest) add(d, fill);
+        for (const row of latest) add(...row);
       }
     } catch {}
     undo.disabled = clear.disabled = !layer.childElementCount;

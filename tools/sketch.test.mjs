@@ -27,7 +27,7 @@ function tab(storage) {
   };
   const events = {};
   runInNewContext(source + '\nstart(margin)', {
-    document, localStorage: storage, window: { addEventListener(k, f) { events[k] = f; } },
+    crypto, document, localStorage: storage, window: { addEventListener(k, f) { events[k] = f; } },
     margin: { querySelector, querySelectorAll: () => [{ dataset: { color: '#23262a' } }], scrollIntoView() {} },
   });
   const key = key => nodes.svg.onkeydown({ key, preventDefault() {} });
@@ -72,4 +72,35 @@ test('leaving with the keyboard pen down persists the unfinished stroke once', (
   assert.equal(tab(storage).nodes.g.childElementCount, 1);
   a.nodes.svg.onblur();
   assert.equal(JSON.parse(storage.raw).length, 1);
+});
+
+test('undo still removes the intended stroke after another tab removed an earlier one', () => {
+  const storage = disk(), a = tab(storage), b = tab(storage);
+  a.dot();
+  b.key('ArrowRight');
+  b.dot();
+  a.nodes['#backstroke'].onclick();
+  b.nodes['#backstroke'].onclick();
+  assert.equal(tab(storage).nodes.g.childElementCount, 0);
+});
+
+test('a stale undo cannot erase an identical replacement from another tab', () => {
+  const storage = disk(), a = tab(storage);
+  a.dot();
+  const b = tab(storage);
+  b.nodes['#erase'].onclick();
+  b.dot();
+  a.nodes['#backstroke'].onclick();
+  assert.equal(tab(storage).nodes.g.childElementCount, 1);
+});
+
+test('old two-field strokes survive the first save from two tabs', () => {
+  const storage = disk();
+  storage.raw = JSON.stringify([['M1 2L3 4Z', '#23262a']]);
+  const a = tab(storage), b = tab(storage);
+  a.dot();
+  b.dot();
+  assert.equal(tab(storage).nodes.g.childElementCount, 3);
+  a.nodes['#erase'].onclick();
+  assert.equal(tab(storage).nodes.g.childElementCount, 1);
 });
