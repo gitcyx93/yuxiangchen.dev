@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import test from 'node:test';
+import { brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
+import { unzipSync, zipSync } from 'fflate';
 
 const pages = ['index.html', 'app/stage/index.html', 'app/art-lab/index.html'];
 const mapPath = /^(?:[^/]*-)?map\/|(?:^|\/)[^/]+-map\/|\/map\/(?:app\/|index\.html$)/i;
@@ -40,26 +42,56 @@ test('renamed data and embedded sources are distinct from gradient stops', () =>
   assert.ok(!hasData('stops = [[0, "#fff"]]'));
 });
 
+// Inspect archives in memory. Never extract member paths to the filesystem.
+function checkAsset(root, name, bytes, depth = 0) {
+  assert.ok(depth <= 4, 'Archive nesting limit exceeded');
+  assert.ok(!flaggedPath(name), `Unexpected map path in ${root}`);
+  const maxOutputLength = 64 * 1024 * 1024;
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b || /\.br$/i.test(name)) {
+    const decompress = /\.br$/i.test(name) ? brotliDecompressSync : gunzipSync;
+    return checkAsset(root, name.replace(/\.(gz|br)$/i, ''), decompress(bytes, { maxOutputLength }), depth + 1);
+  }
+  if (bytes.toString('latin1', 0, 4) === 'PK\x03\x04' || /\.zip$/i.test(name)) {
+    let total = 0;
+    const entries = unzipSync(bytes, {
+      filter(entry) {
+        total += entry.originalSize;
+        assert.ok(total <= maxOutputLength, 'Archive size limit exceeded');
+        return true;
+      }
+    });
+    for (const [path, content] of Object.entries(entries)) {
+      if (!path.endsWith('/')) checkAsset(root, path, Buffer.from(content), depth + 1);
+    }
+    return;
+  }
+  if (bytes.includes(0) && /\.(png|webp|jpe?g|mp4|m4a|glb|woff2?)$/i.test(name)) return;
+  const text = bytes.toString();
+  if (text.includes('"sources"')) {
+    let sourceMap;
+    try { sourceMap = JSON.parse(text); } catch { /* ordinary script */ }
+    if (Array.isArray(sourceMap?.sources)) {
+      assert.ok(!sourceMap.sources.some(source => typeof source === 'string' && flaggedPath(source)),
+        `Unexpected source path in ${root}`);
+    }
+  }
+  assert.ok(!hasData(text), `Possible travel data in ${root}`);
+}
+
+test('inspect compressed copies by content, including nested files', () => {
+  const data = Buffer.from('{"trips":[]}');
+  const archive = Buffer.from(zipSync({ 'cache.bin': gzipSync(data) }));
+  assert.throws(() => checkAsset('test', 'cache.dat', archive), /Possible travel data/);
+  assert.throws(() => checkAsset('test', 'cache.dat', gzipSync(data)), /Possible travel data/);
+  checkAsset('test', 'ok.zip', Buffer.from(zipSync({ 'notes.txt': Buffer.from('ok') })));
+});
+
 function checkTree(root) {
   for (const path of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (path.isDirectory()) continue;
     const file = join(path.parentPath, path.name);
     const relative = file.slice(root.length + 1).replaceAll(sep, '/');
-    const bytes = readFileSync(file);
-    if (flaggedPath(relative)) {
-      assert.fail(`Unexpected map path in ${root}`);
-    }
-    if (bytes.includes(0) && !/\.(?:json|js|html)$/i.test(file)) continue;
-    const text = bytes.toString();
-    if (text.includes('"sources"')) {
-      let sourceMap;
-      try { sourceMap = JSON.parse(text); } catch { /* ordinary script */ }
-      if (Array.isArray(sourceMap?.sources)) {
-        assert.ok(!sourceMap.sources.some(source => typeof source === 'string' && flaggedPath(source)),
-          `Unexpected source path in ${root}`);
-      }
-    }
-    assert.ok(!hasData(text), `Possible travel data in ${root}`);
+    checkAsset(root, relative, readFileSync(file));
   }
 }
 
