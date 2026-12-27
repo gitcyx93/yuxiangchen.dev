@@ -1,6 +1,17 @@
 ---
 import { ABOUT, LANGS, type Lang } from '../i18n/about';
 import INK from '../data/ink.json';
+import { names } from '../sea/labels.js';
+import MarginSketch from './MarginSketch.astro';
+const playLabel = { zh: '玩一玩', en: 'Play', ja: '遊んでみる' }[Astro.props.lang];
+const additions = {
+  sea: names,
+  seasons: { zh: '四季放映桌', en: 'Four-Season Light Table', ja: '四季のライトテーブル' },
+  optics: { zh: '窗边相机', en: 'Window camera', ja: '窓辺のカメラ' },
+  pond: { zh: '一池锦鲤', en: 'Koi pond', ja: '錦鯉の池' },
+  tiles: { zh: '柠檬花砖', en: 'Lemon tiles', ja: 'レモンのタイル' },
+  chime: { zh: '风铃来信', en: 'A wind chime by post', ja: '風鈴だより' },
+};
 
 interface Props {
   lang: Lang;
@@ -66,6 +77,14 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
                 </li>
               ))
             }
+            <li class="play">
+              <div class="item-name">{playLabel}</div>
+              <nav aria-label={playLabel}>
+                {Object.entries(additions).map(([slug, titles]) => (
+                  <a data-anchor={slug} href={`${t.path}${slug}/`}>{titles[Astro.props.lang]}</a>
+                ))}
+              </nav>
+            </li>
           </ul>
         </section>
 
@@ -89,7 +108,10 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
         </a>
       </figure>
 
-      <footer class="foot" data-anchor="foot">© {new Date().getFullYear()} {t.name}</footer>
+      <footer class="foot" data-anchor="foot">
+        © {new Date().getFullYear()} {t.name}
+        <MarginSketch lang={Astro.props.lang} />
+      </footer>
       <svg class="ink" aria-hidden="true"></svg>
     </main>
     <script type="application/json" id="ink-data" set:html={JSON.stringify(ink).replace(/</g, '\\u003c')} />
@@ -97,6 +119,7 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
 
     <script>
       import { renderInk, type InkData } from '../scripts/ink';
+      import { start as startSketch } from '../scripts/sketch';
       const root = document.querySelector('.page') as HTMLElement;
       const svg = root.querySelector('svg.ink') as SVGSVGElement;
       const lang = root.dataset.lang || 'zh';
@@ -104,7 +127,14 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       const inArtifact = typeof (window as any).claude?.use === 'function' || /claude(usercontent)?\.(ai|com)$|claudeusercontent/.test(location.hostname);
       const drawing = new URLSearchParams(location.search).has('draw') || inArtifact || !!(window as any).__INK_DRAW__;
 
+      const margin = root.querySelector<HTMLDetailsElement>('#margin')!;
+      margin.hidden = drawing;
       if (!drawing) {
+        margin.addEventListener('toggle', function loadSketch() {
+          if (!margin.open) return;
+          margin.removeEventListener('toggle', loadSketch);
+          startSketch(margin);
+        });
         const draw = () => renderInk(root, svg, data, true);
         document.fonts.ready.then(draw);
         let t = 0;
@@ -355,6 +385,17 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
       .work li {
         padding: var(--gap-para) 0;
         border-bottom: 1px solid var(--line);
+      }
+      .play nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--gap-para);
+        margin-top: var(--gap-tight);
+      }
+      .play a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
       }
       .item-head {
         display: flex;

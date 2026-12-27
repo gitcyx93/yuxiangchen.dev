@@ -1,0 +1,41 @@
+---
+const t = {
+  zh:['三格胶片','换一换光线，拍下同一片海。','拍一张','保存胶片','复制胶片链接','已复制','取下第','格','已拍满，取下一格可重拍。','复制下方链接'],
+  ja:['3 コマのフィルム','光を変えて、同じ海を撮る。','撮る','フィルムを保存','リンクをコピー','コピーしました','',' コマ目を外す','撮り直すには、1 コマ外してください。','下のリンクをコピー'],
+  en:['Three exposures','Catch the same sea in different light.','Take a shot','Save film','Copy film link','Link copied','Remove frame ','','Roll complete. Remove a frame to reshoot.','Copy the link below']
+}[Astro.props.lang];
+---
+<section id="film" aria-labelledby="roll">
+  <div class="heading">
+    <div><h2 id="roll">{t[0]}</h2><p aria-live="polite" id="hint" data-ready={t[1]} data-full={t[8]}>{t[1]}</p></div>
+    <button id="shoot">{t[2]}</button>
+  </div>
+  <div class="strip">
+    {[1,2,3].map(i => <button disabled aria-label={`${t[6]}${i}${t[7]}`} title={`${t[6]}${i}${t[7]}`}><canvas width="480" height="300"></canvas><span>0{i}</span></button>)}
+  </div>
+  <div class="links">
+    <button disabled id="save">↓ {t[3]}</button>
+    <button disabled id="share" aria-live="polite" data-copy={t[4]} data-done={t[5]}>{t[4]}</button>
+  </div>
+  <label hidden>{t[9]}<input aria-label={t[9]} readonly /></label>
+</section>
+<style>
+  section {margin:32px 0 40px; scroll-margin-top:20px}
+  .heading,.links {display:flex; justify-content:space-between; align-items:center; gap:12px}
+  #shoot {background:var(--copper); color:white; padding:0 20px; border-radius:24px; white-space:nowrap; box-shadow:inset 0 1px #fff4,0 2px 2px #47140030}
+  #shoot:active {transform:translateY(1px)}
+  #shoot:disabled,.links button:disabled {opacity:.45; cursor:default; text-decoration:none}
+  .strip {display:grid; grid-template-columns:repeat(3,1fr); gap:2%; padding:22px 2%; background:#262522; position:relative}
+  .strip:before,.strip:after {content:'';position:absolute; inset:5px 1% auto; height:8px; background:repeating-linear-gradient(90deg,var(--paper) 0 2%,transparent 2% 4%)}
+  .strip:after {top:auto;bottom:5px}
+  .strip button {background:#393732;position:relative;display:block}
+  .strip button:disabled {cursor:default}
+  .strip canvas {cursor:inherit; touch-action:auto}
+  span {position:absolute;inset:0;display:grid;place-content:center;font:14px monospace;color:#d6b88a}
+  button:enabled span {display:none}
+  .strip button:enabled:after {content:'×'; position:absolute; right:4px; top:4px; color:white; background:#171615b8; width:24px; line-height:24px; border-radius:50%}
+  .strip button:is(:hover,:focus-visible):enabled {outline:2px solid #ebb678;outline-offset:2px}
+  .links {justify-content:start; flex-wrap:wrap; gap:0 24px; margin-top:6px}
+  input {display:block; width:100%; font:inherit}
+  @media(max-width:560px) {p {font-size:.925em} #shoot {padding:0 14px}.links {font-size:.925em}}
+</style>

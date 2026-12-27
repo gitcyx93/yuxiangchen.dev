@@ -1,0 +1,36 @@
+---
+const labels = {
+  zh: ['刻一枚章','划过方格，刻掉或补回朱砂。','山','浪','清空','撤一笔','保存透明印章','位置'],
+  ja: ['落款を彫る','マスをなぞって、朱を削ったり戻したり。','山','波','消去','一筆戻す','印を透過 PNG で保存','位置'],
+  en: ['Carve a seal','Draw across the grid to cut or refill the ink.','Peak','Wave','Clear','Undo','Save transparent seal','Position']
+};
+const t = labels[Astro.props.lang];
+---
+<section aria-labelledby="carve">
+  <div id="block" role="group" aria-label={t[0]}>
+    {Array.from({length:49}, (_,i) => <button aria-label={`${t[7]} ${1+Math.floor(i/7)}, ${1+i%7}`} tabindex={i===0?0:-1}></button>)}
+  </div>
+  <div>
+    <h2 id="carve">{t[0]}</h2>
+    <p>{t[1]}</p>
+    <div class="tools">
+      <button id="peak">{t[2]}</button><button id="wave">{t[3]}</button>
+      <button id="clear">{t[4]}</button><button id="undo" disabled>{t[5]}</button>
+    </div>
+    <button id="save-seal">↓ {t[6]}</button>
+  </div>
+</section>
+<style>
+  section {margin:40px 0; display:flex; align-items:center; gap:clamp(24px,6vw,64px)}
+  #block {display:grid; grid-template-columns:repeat(7,1fr); width:clamp(196px,32vw,266px); flex:none; padding:6px; background:#fffdf8; box-shadow:0 1px 4px #39240538; touch-action:none; user-select:none}
+  #block button {background-color:#f4e9dc; min-height:0; aspect-ratio:1; border:1px solid #fffdf855; cursor:crosshair}
+  #block [aria-pressed=true] {background-color:#b4422c}
+  #block button:is(:hover,:focus-visible) {outline:2px solid var(--ink); outline-offset:-2px}
+  .tools {display:flex; flex-wrap:wrap; gap:0 6px; margin-left:-8px}
+  .tools button {min-width:44px; justify-content:center; padding:0 8px}
+  button:disabled {color:var(--soft); opacity:.65; cursor:default; text-decoration:none}
+  @media(max-width:560px) {
+    section {display:grid; gap:16px; margin:32px 0}
+    #block {width:min(100%,266px); justify-self:center; grid-row:2}
+  }
+</style>

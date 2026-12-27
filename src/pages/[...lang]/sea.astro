@@ -1,0 +1,65 @@
+---
+import Film from '../../sea/Film.astro';
+import Seal from '../../sea/Seal.astro';
+import { names } from '../../sea/labels.js';
+export function getStaticPaths() {
+  return [undefined, 'en', 'ja'].map(lang => ({params:{lang}}));
+}
+const lang = Astro.params.lang ?? 'zh';
+const home = Astro.params.lang ? `/${lang}/` : '/';
+const t = {
+  zh: ['首页','拖动太阳，直到入夜。','太阳的位置','海上的落日与灯塔','回到日落'],
+  ja: ['ホーム','太陽を動かして、夜まで。','太陽の位置','海に沈む夕日と灯台','夕日に戻す'],
+  en: ['Home','Drag the sun into the night.','Sun position','Sunset and a lighthouse by the sea','Sunset']
+}[lang]!;
+---
+<html lang={lang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{names[lang]} · yuxiangchen.dev</title>
+</head>
+<body>
+  <main>
+    <nav><a href={home}>← {t[0]}</a><span>{Object.entries({zh:'中文',ja:'日本語',en:'English'}).map(([l,label]) => l === lang ? <b>{label}</b> : <a lang={l} href={`${l==='zh'?'':'/'+l}/sea/`}>{label}</a>)}</span></nav>
+    <header><h1>{names[lang]}</h1><button id="reset">↺ {t[4]}</button></header>
+    <figure>
+      <canvas id="view" width="1440" height="900" aria-label={t[3]}></canvas>
+      <figcaption>
+        <label for="sun">{t[1]}</label>
+        <input id="sun" type="range" min="0" max="100" value="58" aria-label={t[2]} />
+      </figcaption>
+    </figure>
+    <Film lang={lang} />
+    <Seal lang={lang} />
+  </main>
+  <script src="../../sea/studio.js"></script>
+</body>
+</html>
+<style is:global>
+  :root { --paper:#faf8f3; --ink:#23262a; --soft:#6b6963; --copper:#a34a29; --rule:#dbd7cf; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--paper); color:var(--ink); font:clamp(16px,1.3vw,20px)/1.6 -apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif }
+  :lang(zh) body { font-family:'PingFang SC',sans-serif }
+  :lang(ja) body { font-family:'Hiragino Sans',sans-serif }
+  main { width:min(100% - 40px, 840px, 112vh); margin:24px auto 64px }
+  nav,nav span,header,figcaption { display:flex; align-items:center; justify-content:space-between; gap:24px }
+  nav {font-size:.9em} nav span {gap:16px} b {font-weight:500}
+  a,button {color:var(--copper); text-decoration:none; display:inline-flex; min-height:44px; align-items:center}
+  button {font:inherit; border:0; padding:0; background:none; cursor:pointer}
+  a:hover,button:hover {text-decoration:underline; text-underline-offset:4px}
+  :focus-visible {outline:2px solid var(--copper); outline-offset:3px}
+  h2 {font-size:1.3em; font-weight:600; margin:0}
+  p {color:var(--soft); margin:6px 0 12px}
+  h1 {font-size:clamp(24px,4vw,36px); letter-spacing:-.03em; font-weight:600; line-height:1.2; margin:0}
+  header {margin:24px 0 16px; gap:12px} header button {white-space:nowrap; font-size:.9em}
+  figure {margin:0; padding:clamp(10px,2vw,20px); background:#fffdf8; box-shadow:0 1px 3px #39240525,0 12px 32px #3924050d}
+  canvas {display:block; width:100%; height:auto; cursor:ew-resize; touch-action:pan-y}
+  figcaption {margin-top:12px; color:var(--soft); font-size:.95em}
+  input[type=range] {accent-color:var(--copper); flex:1; min-width:0; cursor:ew-resize; margin:0; height:44px}
+  @media(max-width:600px) {
+    main {margin-top:12px; width:calc(100% - 32px)}
+    figcaption {flex-direction:column; align-items:stretch; gap:0; padding:0 6px}
+    header {margin:16px 0 12px}
+  }
+</style>

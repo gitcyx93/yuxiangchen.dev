@@ -1,0 +1,130 @@
+---
+import SubPage from '../../layouts/SubPage.astro';
+import { LANGS } from '../../i18n/about';
+import citrus from '../../art/citrus.svg?inline';
+export function getStaticPaths() {
+  return LANGS.map(lang => ({ params: { lang: lang === 'zh' ? undefined : lang }, props: { lang } }));
+}
+const { lang } = Astro.props;
+const t = {
+  zh: { name:'柠檬花砖', hint:'点一下，顺时针转一格。', turn:'转动花砖', right:'已对齐', done:'拼好了！', see:'看原图', back:'接着拼', mix:'重新打乱', image:'柠檬枝环绕着一只向右上方飞的燕子。' },
+  ja: { name:'レモンのタイル', hint:'タップすると右に90度回ります。', turn:'タイルを回す', right:'正しい向き', done:'できあがり！', see:'見本を見る', back:'続ける', mix:'混ぜ直す', image:'レモンの枝に囲まれ、右上に飛ぶツバメ。' },
+  en: { name:'Lemon tiles', hint:'Tap a tile to turn it clockwise.', turn:'Turn tile', right:'In place', done:'All nine in place!', see:'See the picture', back:'Keep playing', mix:'Reshuffle', image:'Lemon branches frame a swallow flying up and to the right.' },
+}[lang];
+---
+<SubPage lang={lang} slug="tiles" title={t.name} description={t.hint} maxWidth="43rem">
+  <header><h1>{t.name}</h1><output data-done={t.done} data-right={t.right}></output></header>
+  <div class="tray" style={`--art:url("${citrus}")`}>
+    <div id="board" role="group" aria-label={t.hint}>
+      {Array.from({length:9},(_,i) => (
+        <button class="tile" aria-label={`${t.turn} ${i+1}`}>
+          <span style={`background-position:${i%3*50}% ${Math.floor(i/3)*50}%`}></span>
+        </button>
+      ))}
+    </div>
+    <img hidden src={citrus} alt={t.image} width="600" height="600" />
+  </div>
+  <footer>
+    <p data-hint={t.hint}>{t.hint}</p>
+    <div>
+      <button id="peek" aria-pressed="false" data-see={t.see} data-back={t.back}>{t.see}</button>
+      <button id="mix">↻ {t.mix}</button>
+    </div>
+  </footer>
+</SubPage>
+<script>
+  const board = document.querySelector<HTMLDivElement>('#board')!;
+  const tiles = Array.from(board.querySelectorAll('button'));
+  const picture = document.querySelector('img')!;
+  const peek = document.querySelector<HTMLButtonElement>('#peek')!;
+  const tally = document.querySelector('output')!;
+  const hint = document.querySelector<HTMLParagraphElement>('footer p')!;
+  const steps = new Map([['ArrowDown',3],['ArrowUp',-3],['ArrowRight',1],['ArrowLeft',-1]]);
+  const initial = '030130023';
+  let turns: number[];
+
+  function readBoard() {
+    const saved = location.hash.match(/^#tiles=([0-3]{9})$/);
+    turns = Array.from(saved?.[1] ?? initial, Number);
+    preview(false);
+    paint();
+  }
+
+  function paint() {
+    const positions = turns.map(n => n%4).join('');
+    const hash = positions === initial ? '' : `#tiles=${positions}`;
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+    document.querySelectorAll<HTMLAnchorElement>('.langs a').forEach(link => link.hash = hash);
+    const aligned = turns.filter(n => n%4 === 0).length;
+    const done = aligned === tiles.length;
+    tally.textContent = done ? tally.dataset.done! : `${tally.dataset.right} ${aligned} / 9`;
+    peek.hidden = done;
+    hint.textContent = done ? picture.alt : hint.dataset.hint!;
+    board.classList.toggle('done',done);
+    tiles.forEach((tile,i) => {
+      tile.style.setProperty('--turn',`${turns[i]*90}deg`);
+      tile.setAttribute('aria-disabled',String(done));
+      tile.setAttribute('aria-description',`${turns[i]%4*90}°`);
+    });
+  }
+  function preview(show: boolean) {
+    hint.textContent = show ? picture.alt : hint.dataset.hint!;
+    board.hidden = show;
+    picture.hidden = !show;
+    peek.setAttribute('aria-pressed',String(show));
+    peek.textContent = show ? peek.dataset.back! : peek.dataset.see!;
+  }
+  tiles.forEach((tile,i) => {
+    tile.onclick = () => {
+      if (board.classList.contains('done')) return;
+      turns[i]++;
+      paint();
+    };
+    tile.onkeydown = event => {
+      const step = steps.get(event.key);
+      if (!step) return;
+      event.preventDefault();
+      tiles[(i+step+9)%9].focus();
+    };
+  });
+  peek.onclick = () => preview(picture.hidden);
+  document.querySelector<HTMLButtonElement>('#mix')!.onclick = () => {
+    preview(false);
+    turns = turns.map(n => n+1+Math.floor(Math.random()*3));
+    if (turns.every(n => n%4===0)) turns[4]++;
+    paint();
+    tiles[0].focus({preventScroll:true});
+  };
+  window.addEventListener('hashchange', readBoard);
+  readBoard();
+</script>
+<style>
+  header,footer,footer div { display:flex; justify-content:space-between; align-items:center; gap:var(--gap-tight); flex-wrap:wrap }
+  header { margin:var(--gap-para) 0 16px }
+  h1 { font-size:clamp(1.5rem,4vw,2.2rem); letter-spacing:-.03em; font-weight:600 }
+  p,output { color:var(--ink-soft); font-variant-numeric:tabular-nums }
+  @media(min-width:760px) { .tray, header, footer { width:min(100%, max(440px, 100svh - 270px)); margin-inline:auto } }
+  .tray { background:#beb5a0; padding:5px; box-shadow:inset 0 1px 5px #382e226b,0 10px 26px #603a151b; border-radius:5px }
+  #board { display:grid; grid-template-columns:repeat(3,1fr); gap:4px }
+  button { border:0; padding:0; background:none; cursor:pointer; touch-action:manipulation }
+  .tile { aspect-ratio:1; position:relative; min-width:0; border-radius:4px; transition:transform .2s var(--ease) }
+  .tile span,.tile::after { position:absolute; inset:0; border-radius:inherit; box-shadow:inset 1px 2px 2px #ffffffe3,inset -1px -2px 3px #20374c54,0 2px 3px #382e2257 }
+  .tile span { background-image:var(--art); background-size:300% 300%; transform:rotate(var(--turn)); transition:transform .32s var(--ease) }
+  .tile::after { content:''; background:linear-gradient(126deg,#ffffff29,transparent 28%,#ffffff16 67%,transparent 68%); pointer-events:none }
+  .tile:focus-visible { outline:3px solid var(--copper); outline-offset:0; z-index:2 }
+  @media(hover:hover) { .tile:not([aria-disabled=true]):hover { transform:translateY(-3px); z-index:1; filter:brightness(1.06) } }
+  .tile:active { transform:scale(.97) }
+  .done .tile { cursor:default; transform:none }
+  img { display:block; width:100%; height:auto }
+  footer { margin-top:var(--gap-tight) }
+  footer div { gap:var(--gap-para) }
+  footer button { color:var(--copper); min-height:44px }
+  footer button:hover { text-decoration:underline; text-underline-offset:4px }
+  @media(max-width:560px) {
+    footer { gap:0 }
+    footer div { width:100% }
+    header { gap:4px }
+    output { font-size:var(--t-small) }
+  }
+  @media(prefers-reduced-motion:reduce) { .tile { transform:none!important } }
+</style>

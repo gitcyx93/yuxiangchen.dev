@@ -1,0 +1,39 @@
+---
+import SubPage from '../../layouts/SubPage.astro';
+import { LANGS } from '../../i18n/about';
+export function getStaticPaths() {
+  return LANGS.map(lang => ({ params: { lang: lang === 'zh' ? undefined : lang }, props: { lang } }));
+}
+const { lang } = Astro.props;
+const t = {
+  zh: { name: '一池锦鲤', feed: '点水面，给每条鱼喂一口。', keys: '方向键选位置，空格喂鱼。', again: '再喂一次', fed: '吃饱了' },
+  en: { name: 'Koi pond', feed: 'Tap the water to feed each koi.', keys: 'Move with the arrow keys. Press Space to feed.', again: 'Feed again', fed: 'Fed' },
+  ja: { name: '錦鯉の池', feed: '水面をタップして、一匹ずつ餌をあげよう。', keys: '矢印キーで移動、スペースで餌やり。', again: 'もう一度', fed: '満腹' },
+}[lang];
+---
+<SubPage lang={lang} slug="pond" title={t.name} description={t.feed} maxWidth="54rem">
+  <header><h1>{t.name}</h1><output>{t.fed} <span>0</span> / 5</output></header>
+  <button id="water" aria-label={t.feed} aria-describedby="hint">
+    <canvas aria-hidden="true"></canvas>
+  </button>
+  <footer>
+    <p id="hint"><span>{t.feed}</span><span>{t.keys}</span></p>
+    <button id="again" hidden>↺ {t.again}</button>
+  </footer>
+</SubPage>
+<script src="../../scripts/pond.js"></script>
+<style>
+  header,footer { display:flex; align-items:center; justify-content:space-between; gap:var(--gap-tight) }
+  header { margin:var(--gap-para) 0 16px }
+  h1 { font-size:clamp(1.6rem,4vw,2.2rem); font-weight:600; letter-spacing:-.03em }
+  footer,output { color:var(--ink-soft); font-variant-numeric:tabular-nums }
+  footer { margin-top:var(--gap-tight); min-height:44px }
+  button { background:none; border:0; padding:0; cursor:pointer }
+  #water { width:100%; display:block; touch-action:manipulation; cursor:crosshair; box-shadow:0 8px 24px #243f391a }
+  canvas { display:block; width:100%; aspect-ratio: 18/13 }
+  #again { min-height:44px; color:var(--copper); white-space:nowrap }
+  #again:hover { text-decoration:underline }
+  #hint span+span, #water:focus-visible + footer #hint span:first-child { display:none }
+  #water:focus-visible + footer #hint span+span { display:inline }
+  @media(max-width:580px) { canvas { aspect-ratio: 16/19 } }
+</style>

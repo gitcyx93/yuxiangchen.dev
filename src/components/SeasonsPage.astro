@@ -1,0 +1,872 @@
+---
+import SubPage from '../layouts/SubPage.astro';
+import type { Lang } from '../i18n/about';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+
+interface Reel {
+  id: string;
+  num: string;
+  src: string;
+  thumb: string;
+  season: Record<Lang, string>;
+  title: Record<Lang, string>;
+  place: Record<Lang, string>;
+  accent: string;
+}
+
+const REELS: Reel[] = [
+  {
+    id: 'spring',
+    num: '01',
+    src: '/niigata/takada-yozakura.html',
+    thumb: '/niigata/thumbs/takada-yozakura.webp',
+    season: { zh: '春', en: 'Spring', ja: '春' },
+    title: { zh: '高田夜樱', en: 'Takada Night Sakura', ja: '高田の夜桜' },
+    place: { zh: '上越 · 高田城址', en: 'Joetsu · Takada Castle', ja: '上越・高田城址' },
+    accent: '#c97b84',
+  },
+  {
+    id: 'summer',
+    num: '02',
+    src: '/niigata/nagaoka-hanabi.html',
+    thumb: '/niigata/thumbs/nagaoka-hanabi.webp',
+    season: { zh: '夏', en: 'Summer', ja: '夏' },
+    title: { zh: '长冈花火', en: 'Nagaoka Fireworks', ja: '長岡花火' },
+    place: { zh: '长冈 · 信浓川', en: 'Nagaoka · Shinano River', ja: '長岡・信濃川' },
+    accent: '#c98842',
+  },
+  {
+    id: 'autumn',
+    num: '03',
+    src: '/niigata/yahiko.html',
+    thumb: '/niigata/thumbs/yahiko.webp',
+    season: { zh: '秋', en: 'Autumn', ja: '秋' },
+    title: { zh: '弥彦山海', en: 'Yahiko Autumn', ja: '弥彦の秋' },
+    place: { zh: '弥彦 · 红叶谷与山顶', en: 'Yahiko · Ridge & Sea', ja: '弥彦・もみじ谷と山頂' },
+    accent: '#a34a29',
+  },
+  {
+    id: 'winter',
+    num: '04',
+    src: '/niigata/yuzawa.html',
+    thumb: '/niigata/thumbs/yuzawa.webp',
+    season: { zh: '冬', en: 'Winter', ja: '冬' },
+    title: { zh: '越后汤泽', en: 'Echigo-Yuzawa Snow', ja: '越後湯沢 雪国' },
+    place: { zh: '汤泽 · 雪国夜色', en: 'Yuzawa · Snow Country', ja: '湯沢・雪国' },
+    accent: '#5c7c99',
+  },
+];
+
+const COPY: Record<
+  Lang,
+  {
+    pageTitle: string;
+    desc: string;
+    kicker: string;
+    heading: string;
+    lead: string;
+    playLabel: string;
+    dimLabel: string;
+    lightLabel: string;
+    standalone: string;
+    unavailable: string;
+    retry: string;
+    close: string;
+    prev: string;
+    next: string;
+    reducedPrompt: string;
+    playMotion: string;
+    keysHint: string;
+  }
+> = {
+  zh: {
+    pageTitle: '四季放映桌 — 陈宇翔',
+    desc: '四支新潟四季动画的灯箱放映台：高田夜樱、长冈花火、弥彦山海、越后汤泽。',
+    kicker: '新潟',
+    heading: '四季放映桌',
+    lead: '挑一张幻灯片，关灯看一季。',
+    playLabel: '放映',
+    dimLabel: '关灯',
+    lightLabel: '开灯',
+    standalone: '全页打开',
+    unavailable: '没能载入影片。',
+    retry: '再试一次',
+    close: '收起',
+    prev: '上一幕',
+    next: '下一幕',
+    reducedPrompt: '系统开启了“减少动态效果”，当前显示静帧。',
+    playMotion: '仍要播放动画',
+    keysHint: '1–4 切季节 · ← → 换片 · L 开关灯 · Esc 收回',
+  },
+  en: {
+    pageTitle: 'Four-Season Light Table — Chen Yuxiang',
+    desc: 'Four short films from Niigata: Takada sakura, Nagaoka fireworks, Yahiko autumn, Echigo-Yuzawa snow.',
+    kicker: 'Niigata',
+    heading: 'Four-Season Light Table',
+    lead: 'Pick a slide. The lights will dim as the film begins.',
+    playLabel: 'Screen',
+    dimLabel: 'Dim room',
+    lightLabel: 'Lights on',
+    standalone: 'Open',
+    unavailable: 'The film couldn’t load.',
+    retry: 'Try again',
+    close: 'Close',
+    prev: 'Previous',
+    next: 'Next',
+    reducedPrompt: 'Reduced motion is enabled — showing still frame.',
+    playMotion: 'Play animation anyway',
+    keysHint: '1–4 season · ← → step · L room light · Esc close',
+  },
+  ja: {
+    pageTitle: '四季のライトテーブル — 陳宇翔',
+    desc: '新潟の四季を描いた短編アニメ4本。高田夜桜、長岡花火、弥彦、越後湯沢。',
+    kicker: '新潟',
+    heading: '四季のライトテーブル',
+    lead: 'スライドを選ぶと、灯りが消えて上映が始まります。',
+    playLabel: '上映',
+    dimLabel: '暗くする',
+    lightLabel: '明るくする',
+    standalone: '開く',
+    unavailable: '映像を読み込めませんでした。',
+    retry: 'もう一度試す',
+    close: '閉じる',
+    prev: '前へ',
+    next: '次へ',
+    reducedPrompt: '「視差効果を減らす」が有効なため静止画を表示しています。',
+    playMotion: 'アニメーションを再生',
+    keysHint: '1–4 季節 · ← → 切替 · L 照明 · Esc 閉じる',
+  },
+};
+
+const t = COPY[lang];
+---
+
+<SubPage lang={lang} slug="seasons" title={t.pageTitle} description={t.desc} maxWidth="72rem">
+  <div class="room-dim" id="room-dim" aria-hidden="true"></div>
+
+  <div class="seasons-head">
+    <p class="kicker">{t.kicker}</p>
+    <h1>{t.heading}</h1>
+    <p class="lead">{t.lead}</p>
+  </div>
+
+  <section class="table-grid" aria-label={t.heading}>
+    {
+      REELS.map((reel, idx) => (
+        <button
+          type="button"
+          class="slide-card"
+          data-reel-index={idx}
+          data-reel-id={reel.id}
+          data-reel-src={reel.src}
+          data-reel-thumb={reel.thumb}
+          data-reel-title={reel.title[lang]}
+          data-reel-place={reel.place[lang]}
+          data-reel-season={reel.season[lang]}
+          data-reel-num={reel.num}
+          style={`--reel-accent: ${reel.accent}`}
+          aria-pressed="false"
+        >
+          <span class="mount-top">
+            <span class="mount-num">{reel.num}</span>
+            <span class="mount-season">{reel.season[lang]}</span>
+          </span>
+          <span class="mount-frame">
+            <img
+              src={reel.thumb}
+              alt={`${reel.season[lang]} · ${reel.title[lang]}`}
+              width="540"
+              height="960"
+              loading="eager"
+            />
+            <span class="mount-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M8 5.5v13l11-6.5z" />
+              </svg>
+            </span>
+          </span>
+          <span class="mount-meta">
+            <strong>{reel.title[lang]}</strong>
+            <small>{reel.place[lang]}</small>
+          </span>
+        </button>
+      ))
+    }
+  </section>
+
+  <section class="stage-wrap" id="stage-wrap" hidden aria-live="polite">
+    <div class="stage-bar">
+      <div class="stage-id">
+        <span class="stage-num" id="stage-num">01</span>
+        <span class="stage-season" id="stage-season"></span>
+        <strong class="stage-title" id="stage-title"></strong>
+        <span class="stage-place" id="stage-place"></span>
+      </div>
+      <div class="stage-actions">
+        <button type="button" class="pill" id="btn-prev" aria-label={t.prev}>←</button>
+        <button type="button" class="pill" id="btn-next" aria-label={t.next}>→</button>
+        <button type="button" class="pill" id="btn-light" aria-pressed="true">{t.lightLabel}</button>
+        <a class="pill" id="btn-open" href="/niigata/takada-yozakura.html" target="_blank" rel="noopener">
+          {t.standalone} ↗
+        </a>
+        <button type="button" class="pill primary" id="btn-close">{t.close}</button>
+      </div>
+    </div>
+
+    <div class="stage-body">
+      <div class="screen-frame" id="screen-frame">
+        <img id="stage-still" class="stage-still" alt="" />
+        <div class="reduced-bar" id="reduced-bar" hidden>
+          <span>{t.reducedPrompt}</span>
+          <button type="button" class="pill primary" id="btn-force-play">{t.playMotion}</button>
+        </div>
+        <div class="reduced-bar" id="missing-bar" hidden>
+          <span>{t.unavailable}</span>
+          <button type="button" class="pill primary" id="retry-film">{t.retry}</button>
+        </div>
+        <template id="film-template">
+          <iframe id="stage-iframe" title={t.heading} referrerpolicy="no-referrer"></iframe>
+        </template>
+      </div>
+
+      <nav class="strip" aria-label={t.heading}>
+        {
+          REELS.map((reel, idx) => (
+            <button
+              type="button"
+              class="strip-item"
+              data-strip-index={idx}
+              style={`--reel-accent: ${reel.accent}`}
+            >
+              <img src={reel.thumb} alt="" width="72" height="128" loading="lazy" />
+              <span>
+                <small>{reel.num} · {reel.season[lang]}</small>
+                <b>{reel.title[lang]}</b>
+              </span>
+            </button>
+          ))
+        }
+      </nav>
+    </div>
+  </section>
+
+  <p class="keys-hint">{t.keysHint}</p>
+
+  <script
+    is:inline
+    define:vars={{
+      dimLabel: t.dimLabel,
+      lightLabel: t.lightLabel,
+    }}
+  >
+    (function () {
+      const cards = Array.from(document.querySelectorAll('.slide-card'));
+      const stripBtns = Array.from(document.querySelectorAll('.strip-item'));
+      const stageWrap = document.getElementById('stage-wrap');
+      const filmTemplate = document.getElementById('film-template');
+      const still = document.getElementById('stage-still');
+      const reducedBar = document.getElementById('reduced-bar');
+      const missingBar = document.getElementById('missing-bar');
+      const btnForcePlay = document.getElementById('btn-force-play');
+      const stageNum = document.getElementById('stage-num');
+      const stageSeason = document.getElementById('stage-season');
+      const stageTitle = document.getElementById('stage-title');
+      const stagePlace = document.getElementById('stage-place');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnLight = document.getElementById('btn-light');
+      const btnOpen = document.getElementById('btn-open');
+      const btnClose = document.getElementById('btn-close');
+
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let activeIndex = -1;
+      let darkRoom = true;
+      let allowMotion = !prefersReduced;
+
+      function syncRoomLight() {
+        const isDark = activeIndex >= 0 && darkRoom;
+        document.documentElement.classList.toggle('screening-dark', isDark);
+        btnLight.setAttribute('aria-pressed', String(darkRoom));
+        btnLight.textContent = darkRoom ? lightLabel : dimLabel;
+      }
+
+      function mountFrame(card) {
+        const src = card.dataset.reelSrc;
+        const thumb = card.dataset.reelThumb;
+        const title = card.dataset.reelTitle;
+        still.src = thumb;
+        still.alt = title;
+        reducedBar.hidden = allowMotion;
+        missingBar.hidden = true;
+        const current = document.getElementById('stage-iframe');
+        if (current?.getAttribute('src') === src) return;
+        current?.remove();
+        if (!allowMotion) return;
+        const iframe = filmTemplate.content.firstElementChild.cloneNode();
+        iframe.title = title;
+        iframe.hidden = true;
+        iframe.onload = () => {
+          if (!iframe.isConnected) return;
+          const canvas = iframe.contentDocument?.querySelector('canvas');
+          if (!canvas) {
+            iframe.remove();
+            missingBar.hidden = false;
+            return;
+          }
+          if (!canvas.inert) {
+            iframe.hidden = false;
+            return;
+          }
+          // Keep the poster visible until the film has painted its first frame.
+          const ready = new MutationObserver(() => {
+            if (canvas.inert) return;
+            ready.disconnect();
+            iframe.hidden = false;
+          });
+          ready.observe(canvas, { attributes: true, attributeFilter: ['inert'] });
+        };
+        iframe.src = src;
+        filmTemplate.after(iframe);
+      }
+
+      function syncReelLinks(id) {
+        const url = new URL(window.location.href);
+        if (id) url.searchParams.set('reel', id);
+        else url.searchParams.delete('reel');
+        history.replaceState(null, '', url);
+        for (const link of document.querySelectorAll('.langs a')) {
+          link.search = id ? `?reel=${id}` : '';
+        }
+      }
+
+      function selectReel(index, shouldScroll) {
+        const count = cards.length;
+        const next = ((index % count) + count) % count;
+        activeIndex = next;
+        const card = cards[next];
+
+        cards.forEach((c, i) => {
+          c.setAttribute('aria-pressed', String(i === next));
+          c.classList.toggle('is-active', i === next);
+        });
+        stripBtns.forEach((b, i) => {
+          b.classList.toggle('is-active', i === next);
+          b.setAttribute('aria-current', i === next ? 'true' : 'false');
+        });
+
+        stageNum.textContent = card.dataset.reelNum || '';
+        stageSeason.textContent = card.dataset.reelSeason || '';
+        stageTitle.textContent = card.dataset.reelTitle || '';
+        stagePlace.textContent = card.dataset.reelPlace || '';
+        btnOpen.href = card.dataset.reelSrc || '#';
+
+        stageWrap.hidden = false;
+        mountFrame(card);
+        syncRoomLight();
+
+        syncReelLinks(card.dataset.reelId);
+
+        if (shouldScroll) {
+          btnPrev.focus({ preventScroll: true });
+          stageWrap.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+        }
+      }
+
+      function closeStage() {
+        const returnFocusTo = activeIndex >= 0 ? cards[activeIndex] : null;
+        activeIndex = -1;
+        stageWrap.hidden = true;
+        document.getElementById('stage-iframe')?.remove();
+        cards.forEach((c) => {
+          c.setAttribute('aria-pressed', 'false');
+          c.classList.remove('is-active');
+        });
+        syncRoomLight();
+        syncReelLinks();
+        if (returnFocusTo) returnFocusTo.focus();
+      }
+
+      cards.forEach((card, i) => {
+        card.addEventListener('click', () => selectReel(i, true));
+      });
+      stripBtns.forEach((btn, i) => {
+        btn.addEventListener('click', () => selectReel(i, false));
+      });
+      btnPrev.addEventListener('click', () => {
+        if (activeIndex >= 0) selectReel(activeIndex - 1, false);
+      });
+      btnNext.addEventListener('click', () => {
+        if (activeIndex >= 0) selectReel(activeIndex + 1, false);
+      });
+      btnLight.addEventListener('click', () => {
+        darkRoom = !darkRoom;
+        syncRoomLight();
+      });
+      btnClose.addEventListener('click', closeStage);
+      document.getElementById('retry-film').addEventListener('click', () => {
+        if (activeIndex >= 0) mountFrame(cards[activeIndex]);
+      });
+      btnForcePlay.addEventListener('click', () => {
+        allowMotion = true;
+        if (activeIndex >= 0) mountFrame(cards[activeIndex]);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key >= '1' && e.key <= '4') {
+          selectReel(Number(e.key) - 1, true);
+        } else if (activeIndex >= 0 && e.key === 'ArrowRight') {
+          e.preventDefault();
+          selectReel(activeIndex + 1, false);
+        } else if (activeIndex >= 0 && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          selectReel(activeIndex - 1, false);
+        } else if (activeIndex >= 0 && (e.key === 'l' || e.key === 'L')) {
+          darkRoom = !darkRoom;
+          syncRoomLight();
+        } else if (activeIndex >= 0 && e.key === 'Escape') {
+          e.preventDefault();
+          closeStage();
+        }
+      });
+
+      const initial = new URLSearchParams(window.location.search).get('reel');
+      if (initial) {
+        const idx = cards.findIndex((c) => c.dataset.reelId === initial);
+        if (idx >= 0) selectReel(idx, true);
+      }
+    })();
+  </script>
+
+  <style>
+    .room-dim {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: #171512;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s var(--ease);
+    }
+    :global(html.screening-dark) .room-dim {
+      opacity: 0.92;
+    }
+    :global(html.screening-dark .topbar),
+    :global(html.screening-dark) .seasons-head,
+    :global(html.screening-dark) .keys-hint {
+      position: relative;
+      z-index: 2;
+      color: #e9e3d5;
+    }
+    :global(html.screening-dark .topbar) {
+      border-bottom-color: rgba(250, 248, 243, 0.14);
+    }
+    :global(html.screening-dark .topbar a),
+    :global(html.screening-dark .topbar .langs span[aria-current='page']) {
+      color: #f4eee1;
+    }
+    :global(html.screening-dark) .lead,
+    :global(html.screening-dark) .kicker,
+    :global(html.screening-dark) .keys-hint {
+      color: #a9a294;
+    }
+    :global(html.screening-dark) .table-grid {
+      opacity: 0.28;
+      transition: opacity 0.35s var(--ease);
+    }
+    :global(html.screening-dark) .table-grid:hover {
+      opacity: 0.65;
+    }
+
+    .seasons-head {
+      position: relative;
+      z-index: 2;
+      margin-top: var(--gap-group);
+      max-width: 40rem;
+    }
+    .kicker {
+      font-family: var(--mono);
+      font-size: var(--t-small);
+      letter-spacing: 0.12em;
+      color: var(--ink-faint);
+    }
+    h1 {
+      margin-top: 8px;
+      font-size: clamp(1.8rem, 4.2vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      margin-top: var(--gap-tight);
+      color: var(--ink-soft);
+    }
+
+    .table-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+      margin-top: var(--gap-group);
+    }
+    .slide-card {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 12px 16px;
+      text-align: left;
+      background: var(--key);
+      border: 1px solid var(--key-edge);
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(35, 38, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+      cursor: pointer;
+      transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), border-color 0.2s ease;
+    }
+    .slide-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--reel-accent, var(--copper));
+      box-shadow: 0 14px 28px -12px rgba(35, 38, 42, 0.22);
+    }
+    .slide-card.is-active {
+      border-color: var(--copper);
+      box-shadow: 0 0 0 2px var(--copper), 0 12px 24px -12px rgba(163, 74, 41, 0.35);
+    }
+    .mount-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+    .mount-season {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .mount-season::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--reel-accent, var(--copper));
+    }
+    .mount-frame {
+      position: relative;
+      display: block;
+      aspect-ratio: 9 / 16;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #0d1016;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+    }
+    .mount-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.5s var(--ease), filter 0.35s var(--ease);
+    }
+    .slide-card:hover .mount-frame img {
+      transform: scale(1.03);
+      filter: brightness(1.06);
+    }
+    .mount-play {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(250, 248, 243, 0.9);
+      color: var(--ink);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      transition: transform 0.25s var(--ease), background 0.2s ease, color 0.2s ease;
+    }
+    .slide-card:hover .mount-play {
+      transform: scale(1.08);
+      background: var(--copper);
+      color: #fff;
+    }
+    .mount-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 12px;
+    }
+    .mount-meta strong {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .mount-meta small {
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+    }
+
+    .stage-wrap {
+      position: relative;
+      z-index: 4;
+      margin-top: var(--gap-group);
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--key);
+      border: 1px solid var(--key-edge);
+      box-shadow: 0 24px 70px -24px rgba(0, 0, 0, 0.35);
+    }
+    :global(html.screening-dark) .stage-wrap {
+      background: #1f1c18;
+      border-color: rgba(250, 248, 243, 0.14);
+      color: #f3ede0;
+    }
+    .stage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    :global(html.screening-dark) .stage-bar {
+      border-bottom-color: rgba(250, 248, 243, 0.12);
+    }
+    .stage-id {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px 10px;
+    }
+    .stage-num {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--ink-faint);
+    }
+    .stage-season {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--copper-wash);
+      color: var(--copper);
+    }
+    :global(html.screening-dark) .stage-season {
+      background: rgba(214, 120, 82, 0.2);
+      color: #ebb092;
+    }
+    .stage-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .stage-place {
+      font-size: var(--t-small);
+      color: var(--ink-soft);
+    }
+    :global(html.screening-dark) .stage-place {
+      color: #a9a294;
+    }
+
+    .stage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--key-edge);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .pill:hover {
+      background: #fff;
+      text-decoration: none;
+    }
+    .pill.primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper);
+    }
+    .pill.primary:hover {
+      background: #000;
+    }
+    :global(html.screening-dark) .pill {
+      background: rgba(250, 248, 243, 0.08);
+      border-color: rgba(250, 248, 243, 0.18);
+      color: #f3ede0;
+    }
+    :global(html.screening-dark) .pill:hover {
+      background: rgba(250, 248, 243, 0.15);
+    }
+    :global(html.screening-dark) .pill.primary {
+      background: #f3ede0;
+      border-color: #f3ede0;
+      color: #1c1915;
+    }
+
+    .stage-body {
+      display: grid;
+      grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+      gap: 28px;
+      align-items: center;
+      justify-content: center;
+      padding-top: 22px;
+    }
+    .screen-frame {
+      position: relative;
+      width: 100%;
+      max-width: min(390px, 39svh);
+      aspect-ratio: 9 / 16;
+      margin: 0 auto;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #05070c;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .screen-frame iframe,
+    .stage-still {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+    }
+    .stage-still {
+      z-index: 1;
+    }
+    .screen-frame iframe {
+      z-index: 2;
+      background: transparent;
+    }
+    .reduced-bar {
+      z-index: 3;
+      position: absolute;
+      inset-inline: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(23, 21, 18, 0.88);
+      color: #f3ede0;
+      font-size: 0.85rem;
+    }
+
+    .strip {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .strip-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    :global(html.screening-dark) .strip-item {
+      border-color: rgba(250, 248, 243, 0.12);
+      color: #e9e3d5;
+    }
+    .strip-item:hover {
+      background: rgba(163, 74, 41, 0.07);
+    }
+    .strip-item.is-active {
+      border-color: var(--reel-accent, var(--copper));
+      background: rgba(163, 74, 41, 0.12);
+    }
+    .strip-item img {
+      width: 44px;
+      height: 78px;
+      border-radius: 4px;
+      object-fit: cover;
+      flex: none;
+    }
+    .strip-item small {
+      display: block;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+    :global(html.screening-dark) .strip-item small {
+      color: #a9a294;
+    }
+    .strip-item b {
+      display: block;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .stage-wrap { scroll-margin-top: 12px; }
+    .strip-item { min-width: 0; overflow-wrap: anywhere; }
+    .keys-hint {
+      position: relative;
+      z-index: 2;
+      margin-top: var(--gap-para);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-faint);
+    }
+
+    @media (max-width: 900px) {
+      .table-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .stage-body {
+        grid-template-columns: 1fr;
+      }
+      .strip {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 520px) {
+      .table-grid {
+        gap: 12px;
+      }
+      .slide-card {
+        padding: 8px 8px 12px;
+      }
+      .stage-wrap {
+        padding: 14px;
+      }
+      .stage-actions { width: 100%; gap: 5px; }
+      .stage-actions .pill { min-width: 44px; min-height: 44px; flex: auto; padding: 0 6px; }
+      .strip-item img {
+        width: 34px;
+        height: 60px;
+      }
+    }
+  </style>
+</SubPage>

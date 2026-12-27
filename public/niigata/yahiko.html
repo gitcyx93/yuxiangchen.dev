@@ -331,7 +331,45 @@ let NU = false,NOSKY = false,SKYONLY = false,CAR_OFF = 0,MOONDX = 0,MOONDY = 0; 
 const easeIn=x=>x*x*x;   // v12：画「没亮灯」的红叶谷时为 true（见 nightLit）
 const ink = '#0b121d';
 const reds = ['#491c31','#702132','#9c2932','#ba3933','#d95135','#ed7740','#ffac59'];
-function layer(draw,w=W,h=H,q=Q){const c=document.createElement('canvas'); c.width=w*q;c.height=h*q;const b=c.getContext('2d');b.scale(q,q);draw(b);return c;}
+// 顺序不能变：后面的图层会叠用前面的画布。每画完一层让出主线程。
+let pendingLayers=[];
+const yieldPage=()=>new Promise(resolve=>setTimeout(resolve,0));
+function layer(draw,w=W,h=H,q=Q){
+  const c=document.createElement('canvas');c.width=w*q;c.height=h*q;
+  const paint=()=>{const b=c.getContext('2d');b.scale(q,q);return draw(b);};
+  if(pendingLayers)pendingLayers.push(paint);
+  else paint();
+  return c;
+}
+// 两张最慢的布景从原片按原尺寸无损导出。单独保存 HTML 时仍能按原算法画。
+function cachedLayer(src,draw,w=W,h=H,q=Q){
+  if(!src||!pendingLayers||!Image.prototype.decode)return layer(draw,w,h,q);
+  const image=new Image();
+  image.src=src;
+  const decoded=image.decode().then(()=>image.naturalWidth===w*q&&image.naturalHeight===h*q,()=>false);
+  return layer(async b=>{
+    if(!await decoded)return draw(b);
+    b.save();b.resetTransform();b.drawImage(image,0,0);b.restore();
+  },w,h,q);
+}
+function legacyLayer(...args){
+  let canvas;
+  return ()=>canvas??=layer(...args);
+}
+async function prepareLayers(){
+  openingAssets(openingVariant);
+  const queue=pendingLayers;
+  pendingLayers=null;
+  for(const paint of queue){
+    await yieldPage();
+    await paint();
+  }
+  await yieldPage();bakeRefl();
+  for(const [key,c] of Object.entries({valleySet,leafNear,reflV})){
+    await yieldPage();unlit(key,c);
+  }
+  await yieldPage();
+}
 function grad(b,x,y,w,h,stops){const q=b.createLinearGradient(0,y,0,y+h);stops.forEach(([p,c])=>q.addColorStop(p,c));b.fillStyle=q;b.fillRect(x,y,w,h);}
 function glow(b,x,y,rx,ry,color,a=.3){b.save();b.globalAlpha=a;b.drawImage(radialSprite(color,1.8),x-rx,y-ry,rx*2,ry*2);b.restore();}
 function poly(b,pts,fill,stroke,width=1){b.beginPath();pts.forEach(([x,y],i)=>b[i?'lineTo':'moveTo'](x,y));b.closePath();if(fill){b.fillStyle=fill;b.fill();}if(stroke){b.strokeStyle=stroke;b.lineWidth=width;b.stroke();}}
@@ -369,11 +407,12 @@ function valleySky(b){
   grad(b,0,0,W,H,[[0,'#080f21'],[.38,'#25334b'],[.62,'#172334'],[1,'#070f1c']]);
   for(let i=0;i<90;i++){let x=rnd(i,1)*W,y=80+rnd(i,2)*600;b.fillStyle='rgba(217,222,230,'+(.1+rnd(i,3)*.3)+')';b.fillRect(x,y,1.4,1.4);}
 }
-function valleyBody(b){
+async function valleyBody(b){
   mountain(b,900,'#1a2938');
   for(let i=0;i<30;i++)cedarShape(b,i*42-30,1125,180+rnd(i,5)*210,22+rnd(i,6)*16,'#17252d');
   // Dark, receding trees; middle remains open so the bridge reads clearly.
   [[-30,875,240,260,61,.62],[200,870,210,190,71,.7],[935,855,210,260,82,.68],[1150,920,280,280,92,.8],[415,970,155,140,106,.7],[640,955,130,135,118,.68]].forEach(a=>nightCrown(b,...a));
+  await yieldPage();
   // Distant ground, under the bridge.
   poly(b,[[0,1240],[240,1180],[500,1215],[790,1180],[1080,1230],[1080,1320],[0,1320]],'#172123');
   // Keep the illustrated night composition; give the bridge weight and planted ends.
@@ -408,12 +447,15 @@ function valleyBody(b){
   // Visitors are painted each frame by bridgeVisitors(), behind the near rail.
   // Near trees around, never an equally bright ring.
   branch(b,86,1290,245,.3,20,3,50);branch(b,1030,1310,310,-.3,25,3,60);
-  [[-35,1060,205,230,201,1.08,1400],[160,928,180,180,211,1.05,1150],[20,760,200,170,221,.91,1100],[985,925,220,210,231,1.12,1350],[1120,735,210,240,241,.94,1200],[940,1180,180,95,251,1.04,800],[140,1225,190,90,261,1.16,850]].forEach(a=>nightCrown(b,...a));
+  for(const crown of [[-35,1060,205,230,201,1.08,1400],[160,928,180,180,211,1.05,1150],[20,760,200,170,221,.91,1100],[985,925,220,210,231,1.12,1350],[1120,735,210,240,241,.94,1200],[940,1180,180,95,251,1.04,800],[140,1225,190,90,261,1.16,850]]){
+    nightCrown(b,...crown);
+    await yieldPage();
+  }
   [105,235,925,1030].forEach((x,i)=>{glow(b,x,1250,120,155,[255,121,47],.13);b.fillStyle='#f1b86b';b.fillRect(x,1270,4,4);});
   // Rough shore and its silhouette.
   for(let i=0;i<55;i++){b.fillStyle=['#353039','#292c32','#403235'][i%3];b.beginPath();b.ellipse(i*21,1290+rnd(i,10)*12,14+rnd(i,12)*20,8+rnd(i,11)*14,0,0,TAU);b.fill();}
 }
-const valley=layer(b=>{valleySky(b);valleyBody(b);});
+const valley=layer(b=>{valleySky(b);return valleyBody(b);});
 const valleySet=layer(valleyBody),nightSkyL=layer(valleySky);   // v14：夜景拆成天幕和下面的布景（换景时天幕不动）
 // Close woodland approach: layered cedar trunks, carved eaves, stone and moss.
 // An illustrative composition, not a reconstruction of a particular camera position.
@@ -521,9 +563,9 @@ function drawApproachForest(b,includeHall){
  branch(b,1100,1210,205,-.24,13,2,408);
  [[1060,770,155,170,411,.62,530],[987,1000,114,88,414,.7,470],[1010,1120,86,90,415,.7,320]].forEach(a=>crown(b,...a));
 }
-const forest=layer(b=>drawApproachForest(b,true));
-const gateForest=layer(b=>drawApproachForest(b,false));
-const shrineForeground=layer(b=>{
+const forest=legacyLayer(b=>drawApproachForest(b,true));
+const gateForest=legacyLayer(b=>drawApproachForest(b,false));
+const shrineForeground=legacyLayer(b=>{
  // Complete gate silhouette, with both lintel ends and both feet inside frame.
  b.save();
  for(const x of [243,837]){const gr=b.createLinearGradient(x-20,0,x+20,0);gr.addColorStop(0,'#57392e');gr.addColorStop(.35,'#a66847');gr.addColorStop(.7,'#925335');gr.addColorStop(1,'#49372c');poly(b,[[x-17,739],[x+17,739],[x+24,1456],[x-24,1456]],gr);b.fillStyle='#24382e';b.fillRect(x-25,1420,50,45);}
@@ -547,7 +589,7 @@ function highClouds(b,seed){for(let i=0;i<22;i++){b.fillStyle='rgba(241,233,213,
 // Small compound crowns: shadow underneath, uneven sunlit sprays above.
 const forestSprites=['#8b823e','#b58a40','#a95e36','#765c35','#3c6245','#ce9d4c'].map((c,j)=>layer(b=>{for(let k=0;k<26;k++){const a=rnd(k,j+810)*TAU,r=Math.sqrt(rnd(k,j+820)),x=35+Math.cos(a)*25*r,y=37+Math.sin(a)*24*r;b.fillStyle=k<8?'#243d32':c;b.globalAlpha=k<8?.9:.72;poly(b,Array.from({length:9},(_,i)=>{const a=i/9*TAU,rr=6+rnd(i+k,j+830)*9;return[x+Math.cos(a)*rr,y+Math.sin(a)*rr*.75];}),b.fillStyle);}b.globalAlpha=1;},72,72,1));
 function woodedSlope(b,p,seed,base,n=5200){ridge(b,p,base);b.save();ridgePath(b,p);b.clip();const points=Array.from({length:n},(_,i)=>({i,x:rnd(i,seed)*W,y:650+rnd(i,seed+1)*1320})).sort((a,c)=>a.y-c.y);for(const {i,x,y}of points){const s=7+(y-650)*.026+rnd(i,seed+2)*9;const patch=Math.sin(x*.009+y*.004)+Math.cos(y*.012-x*.006);let color=patch<-.65?4:Math.floor(rnd(i,seed+3)*6);b.drawImage(forestSprites[color],x-s,y-s,s*2,s*2);}b.restore();}
-const ascentLandscapeV6=layer(b=>{
+const ascentLandscapeV6=legacyLayer(b=>{
  grad(b,0,0,W,H,[[0,'#244958'],[.35,'#8da7a5'],[.49,'#d0c8aa'],[1,'#203a31']]);highClouds(b,611);
  ridge(b,[[-40,795],[100,754],[170,778],[280,734],[390,773],[510,749],[615,780],[770,741],[890,766],[1100,731]],'#8b9d97');
  grad(b,0,793,W,450,[[0,'#b7bea8'],[1,'#7f926e']]);
@@ -586,7 +628,7 @@ function softCloud(b,x,y,w,h,seed,alpha=.2){
  b.save();for(let i=0;i<18;i++){let xx=x+(rnd(i,seed)-.5)*w,yy=y+(rnd(i,seed+1)-.5)*h;
  let q=b.createRadialGradient(xx,yy,0,xx,yy,w*.25);q.addColorStop(0,`rgba(255,239,211,${alpha})`);q.addColorStop(1,'rgba(255,239,211,0)');b.save();b.translate(xx,yy);b.scale(1,h/w*.8);b.translate(-xx,-yy);b.fillStyle=q;b.fillRect(xx-w*.3,yy-w*.3,w*.6,w*.6);b.restore();}b.restore();
 }
-const ascentLandscape=layer(b=>{
+const ascentLandscape=legacyLayer(b=>{
  grad(b,0,0,W,H,[[0,'#244f65'],[.31,'#7ea6b1'],[.46,'#c5cfbb'],[1,'#264b3c']]);
  softCloud(b,780,680,840,95,101,.17);softCloud(b,400,530,760,70,104,.10);
  ridge(b,[[-60,879],[200,851],[340,866],[485,840],[630,857],[790,834],[960,851],[1160,835]],'#8da49e');
@@ -613,12 +655,12 @@ function cabin(b,x,y,s){b.save();b.translate(x,y);b.scale(s,s);
  b.strokeStyle='#d4dfd0';b.lineWidth=4;b.beginPath();b.moveTo(74,155);b.lineTo(74,221);b.stroke();
  poly(b,[[-125,244],[40,224],[113,231],[113,248],[40,240],[-125,260]],'#d9a23e');poly(b,[[-124,267],[40,246],[112,254],[112,280],[40,271],[-46,300],[-124,281]],'#458a71');
  for(let i=0;i<4;i++){let xx=-88+i*31,yy=209-(xx+88)*.12;b.fillStyle='#223f45';b.beginPath();b.arc(xx,yy,5,0,TAU);b.fill();b.fillRect(xx-5,yy+4,10,12);}b.restore();}
-function ascentShotV6(b,t){const u=clamp((t-8)/5);b.save();const {z,x,y}=cameraState(t,'ascent');camera(b,z,x,y);b.drawImage(ascentLandscapeV6,0,0,W,H);for(const dy of[-4,5]){b.strokeStyle=dy<0?'#304b4b':'#a4b2a0';b.lineWidth=dy<0?2.8:1.3;b.beginPath();b.moveTo(-100,cableHeight(-100)+dy);b.lineTo(1180,cableHeight(1180)+dy);b.stroke();}const xx=335+u*325;cabin(b,xx,cableHeight(xx),1.04-u*.12);b.restore();}
-const seaLandscape=layer(b=>{grad(b,0,0,W,820,[[0,'#204b62'],[.55,'#8babaf'],[1,'#e5d6b4']]);highClouds(b,701);glow(b,260,735,420,290,[255,218,163],.22);grad(b,0,820,W,H-820,[[0,'#9fb8b7'],[.08,'#6a9da8'],[.65,'#387f96'],[1,'#266174']]);for(let i=0;i<1600;i++){let y=825+rnd(i,710)*1000;b.fillStyle=i%3?'rgba(213,225,215,.11)':'rgba(25,77,99,.10)';b.fillRect(rnd(i,711)*W,y,2+rnd(i,712)*30,1);}ridge(b,[[560,1180],[660,1050],[755,1030],[840,948],[920,921],[1100,875]],'#73958b');woodedSlope(b,[[655,1410],[725,1170],[803,1060],[930,995],[1090,930]],740,'#47684f',1900);});
+function ascentShotV6(b,t){const u=clamp((t-8)/5);b.save();const {z,x,y}=cameraState(t,'ascent');camera(b,z,x,y);b.drawImage(ascentLandscapeV6(),0,0,W,H);for(const dy of[-4,5]){b.strokeStyle=dy<0?'#304b4b':'#a4b2a0';b.lineWidth=dy<0?2.8:1.3;b.beginPath();b.moveTo(-100,cableHeight(-100)+dy);b.lineTo(1180,cableHeight(1180)+dy);b.stroke();}const xx=335+u*325;cabin(b,xx,cableHeight(xx),1.04-u*.12);b.restore();}
+const seaLandscape=legacyLayer(b=>{grad(b,0,0,W,820,[[0,'#204b62'],[.55,'#8babaf'],[1,'#e5d6b4']]);highClouds(b,701);glow(b,260,735,420,290,[255,218,163],.22);grad(b,0,820,W,H-820,[[0,'#9fb8b7'],[.08,'#6a9da8'],[.65,'#387f96'],[1,'#266174']]);for(let i=0;i<1600;i++){let y=825+rnd(i,710)*1000;b.fillStyle=i%3?'rgba(213,225,215,.11)':'rgba(25,77,99,.10)';b.fillRect(rnd(i,711)*W,y,2+rnd(i,712)*30,1);}ridge(b,[[560,1180],[660,1050],[755,1030],[840,948],[920,921],[1100,875]],'#73958b');woodedSlope(b,[[655,1410],[725,1170],[803,1060],[930,995],[1090,930]],740,'#47684f',1900);});
 const roadBend=s=>90*Math.sin(s/270)-.11*s;
 function roadPoint(z,offset,travel,u){const f=920/z;return {x:535+(roadBend(travel+z)-roadBend(travel)+offset)*f,y:895-u*16+(83+u*9)*f,f};}
 function roadCar(b,x,y,s,angle){b.save();b.translate(x,y);b.rotate(angle);b.scale(s,s);glow(b,0,12,40,19,[5,15,18],.48);b.fillStyle='#172b2f';b.fillRect(-23,-30,8,47);b.fillRect(15,-30,8,47);poly(b,[[-21,22],[-24,-28],[-17,-48],[16,-48],[24,-28],[21,22]],'#e4dec9','#45636a',1);poly(b,[[-17,-28],[-12,-41],[12,-41],[18,-28]],'#3a606a');poly(b,[[-17,5],[-15,-13],[15,-13],[17,5]],'#274b59');b.fillStyle='#f4e7c7';b.fillRect(-18,10,36,8);b.fillStyle='#ab493b';b.fillRect(-19,17,7,3);b.fillRect(12,17,7,3);b.fillStyle='#e8d3a3';b.fillRect(-5,20,10,3);b.restore();}
-function summitShotV6(b,t){const u=clamp((t-13)/7),travel=60+u*104;b.save();b.translate(-u*22,-u*6);b.scale(1+u*.026,1+u*.026);b.drawImage(seaLandscape,0,0,W,H);b.restore();
+function summitShotV6(b,t){const u=clamp((t-13)/7),travel=60+u*104;b.save();b.translate(-u*22,-u*6);b.scale(1+u*.026,1+u*.026);b.drawImage(seaLandscape(),0,0,W,H);b.restore();
  // A continuous forward flight: all roadside objects share world coordinates.
  const zs=Array.from({length:116},(_,i)=>900-i*7.3);
  const left=zs.map(z=>roadPoint(z,-35,travel,u)),right=zs.map(z=>roadPoint(z,35,travel,u));
@@ -638,7 +680,7 @@ function summitShotV6(b,t){const u=clamp((t-13)/7),travel=60+u*104;b.save();b.tr
 }
 
 // A single frontal courtyard composition; abstracted from Yahiko's broad haiden.
-const shrineBackdrop=layer(b=>{
+const shrineBackdrop=legacyLayer(b=>{
  grad(b,0,0,W,H,[[0,'#203e4c'],[.38,'#a7b2a0'],[.68,'#6b7a55'],[1,'#364f3c']]);
  naturalRidge(b,[[-60,770],[80,720],[190,650],[330,700],[470,610],[590,635],[710,570],[830,650],[990,620],[1140,730]],932,['#53674b','#76805b','#908764','#a09166'],6500);
  for(let i=0;i<34;i++){let x=-80+rnd(i,935)*1240,top=450+rnd(i,936)*400;cedarTrunk(b,x,1230,1230-top,15+rnd(i,937)*23,940+i,['#263d31','#5d6046','#304935']);for(let j=0;j<160;j++){let y=top+rnd(j,i+960)*(1180-top),w=20+(y-top)*.18,xx=x+(rnd(j,i+990)-.5)*w*2;b.fillStyle=['#294b3a','#39573d','#486144','#60704b','#7b8054'][j%5];b.beginPath();b.ellipse(xx,y,5+rnd(j,i+1010)*15,3+rnd(j,i+1020)*7,0,0,TAU);b.fill();}}
@@ -681,13 +723,13 @@ const shrineArchitecture=layer(b=>broadHaiden(b));
 // The cut to the courtyard avoids inventing a shared axis with the haiden.
 function gateShot(b,t){
  const e=ease(clamp((t-4)/4));
- b.save();camera(b,1+.018*e,540,960-3*e);b.drawImage(gateForest,0,0,W,H);leaves(b,t);b.restore();
- b.save();camera(b,1+.04*e,540,960-5*e);b.drawImage(shrineForeground,0,0,W,H);b.restore();
+ b.save();camera(b,1+.018*e,540,960-3*e);b.drawImage(gateForest(),0,0,W,H);leaves(b,t);b.restore();
+ b.save();camera(b,1+.04*e,540,960-5*e);b.drawImage(shrineForeground(),0,0,W,H);b.restore();
 }
 function shrineShot(b,t){
  if(variant==='V6'){shrineShotV6(b,t);return;}
  const u=clamp((t-4)/4),e=ease(u);
- b.save();camera(b,1+.018*e,540+7*e,960);b.drawImage(shrineBackdrop,0,0,W,H);b.restore();
+ b.save();camera(b,1+.018*e,540+7*e,960);b.drawImage(shrineBackdrop(),0,0,W,H);b.restore();
  b.save();camera(b,1.015+.065*e,540+23*e,960-12*e);b.drawImage(shrineArchitecture,0,0,W,H);b.restore();
 
 }
@@ -772,7 +814,7 @@ function shrineCanopy(b,x,y,rx,ry,seed){
 }
 
 // 地面和参道：从高处往下看，参道往远处收窄
-const approachGround=layer(b=>{
+const approachGround=legacyLayer(b=>{
   grad(b,0,0,W,H,[[0,'#2f4a3a'],[.22,'#768a6c'],[.3,'#a6ae8c'],[.36,'#6c7a52'],[1,'#3c4a2e']]);
   glow(b,VP[0],VP[1]-60,520,300,[236,232,190],.35);
   for(let i=0;i<32;i++){const x=rnd(i,801)*1300-110,base=560+rnd(i,802)*120;shrineTrunk(b,x,base,base+200,10+rnd(i,803)*16,820+i,FAR_TRUNK);}
@@ -790,7 +832,7 @@ const approachGround=layer(b=>{
   sunBeams(b,980,8,830,.08);
 });
 // 中景的杉树（参道两侧）
-const approachMid=layer(b=>{
+const approachMid=legacyLayer(b=>{
   for(let i=0;i<16;i++){const side=i%2?-1:1,y=640+rnd(i,841)*560,x=VP[0]+side*(70+(y-600)*.75+rnd(i,842)*140);shrineTrunk(b,x,y+40,y+120,14+(y-600)*.06,850+i,LIGHT_TRUNK);}
   [[200,880,110,90,861,.95,420],[900,780,95,80,862,.95,380],[120,1180,150,120,863,.9,520]].forEach(a=>shrineCanopy(b,...a));
 });
@@ -856,7 +898,7 @@ const HP=(()=>{const C=[-14,2.4,-26],yw=.5,pt=.03,FF=1400,ox=540,oy=1150,cy=Math
 function hp(b,pts,fill,stroke,w){poly(b,pts.map(p=>HP(...p)),fill,stroke,w);}
 function hline(b,a,c,col,w){const p=HP(...a),q=HP(...c);b.strokeStyle=col;b.lineWidth=w;b.beginPath();b.moveTo(...p);b.lineTo(...q);b.stroke();}
 function hgrad(b,pts,top,bottom){const s=pts.map(p=>HP(...p)),ys=s.map(p=>p[1]),q=b.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));q.addColorStop(0,top);q.addColorStop(1,bottom);poly(b,s,q);}
-const hallBack=layer(b=>{
+const hallBack=legacyLayer(b=>{
   grad(b,0,0,W,H,[[0,'#1c3426'],[.35,'#36503a'],[.52,'#4e6448'],[.6,'#62684e'],[1,'#6c7058']]);
   glow(b,800,700,500,400,[240,230,190],.12);
   // Receding trunks sit in shade; the nearer branches grow from their own trunks.
@@ -951,7 +993,7 @@ const hallPaint=layer(b=>{
 const hallNear=layer(b=>{[[-60,520,220,200,981,.95,800],[1120,420,200,240,982,.95,800],[-80,1700,240,200,983,.9,820]].forEach(a=>shrineCanopy(b,...a));branch(b,1110,260,320,-1.15,16,3,984);});
 // One cedar is already at the right edge of the path. Camera moves right and forward past it.
 // The edit lies behind its opaque trunk, rather than an added leaf curtain.
-const cedarOccluder=layer(b=>{
+const cedarOccluder=legacyLayer(b=>{
  b.beginPath();b.moveTo(64,-50);b.bezierCurveTo(75,470,45,1180,15,2020);b.lineTo(505,2020);b.bezierCurveTo(470,1160,445,430,430,-50);b.closePath();b.clip();
  const q=b.createLinearGradient(0,0,520,0);q.addColorStop(0,'#202c25');q.addColorStop(.35,'#4e5140');q.addColorStop(.65,'#77705a');q.addColorStop(1,'#343e30');b.fillStyle=q;b.fillRect(0,0,520,2000);
  for(let i=0;i<165;i++){
@@ -964,12 +1006,12 @@ function cedarPass(t){const u=clamp((t-4.5)/3.75),f=900/(3.8-3*u);return{x:540+(
 function zoomLayer(b,img,z,cx=VP[0],cy=VP[1]){b.save();b.translate(cx,cy);b.scale(z,z);b.translate(-cx,-cy);b.drawImage(img,0,0,W,H);b.restore();}
 function approachScene(b,t){const s=t-SH0,p=cedarPass(t).u;
  // A shared transform keeps the gate feet, paving and cast shadows registered throughout the shot.
- b.save();b.translate(-34*p,0);zoomLayer(b,approachGround,1+s*.027);zoomLayer(b,approachMid,1+s*.045);zoomLayer(b,toriiTop,1+s*.027);b.restore();
+ b.save();b.translate(-34*p,0);zoomLayer(b,approachGround(),1+s*.027);zoomLayer(b,approachMid(),1+s*.045);zoomLayer(b,toriiTop,1+s*.027);b.restore();
  b.save();b.translate(-125*p,0);zoomLayer(b,approachNear,1+s*.07,540,960);b.restore();
 }
 function courtyardScene(b,t){const s=Math.max(0,t-6.5),z=1+s*.013;
  // A straight, slow approach keeps the facade centred and its roof silhouette readable.
- zoomLayer(b,hallBack,1.25+s*.006,540,1100);zoomLayer(b,hallPaint,z,540,1180);zoomLayer(b,hallNear,1.02+s*.015,540,1100);
+ zoomLayer(b,hallBack(),1.25+s*.006,540,1100);zoomLayer(b,hallPaint,z,540,1180);zoomLayer(b,hallNear,1.02+s*.015,540,1100);
 }
 function shrineShot2D(b,t){
  const {x,w}=cedarPass(t);
@@ -977,7 +1019,7 @@ function shrineShot2D(b,t){
  if(x+w*.5<0){courtyardScene(b,t);return;}
  approachScene(b,t);
  b.save();b.beginPath();b.rect(x,0,W+100-x,H);b.clip();courtyardScene(b,t);b.restore();
- b.drawImage(cedarOccluder,x-w*.5,-40,w,H+80);
+ b.drawImage(cedarOccluder(),x-w*.5,-40,w,H+80);
 }
 
 // Painterly tree groups: coherent crowns, receding scale and patches of warm light.
@@ -1065,8 +1107,8 @@ function asFarBody(b){
   woodlandRidge(b,[[-80,1250],[100,1210],[280,1230],[440,1170],[570,1140],[700,1080],[820,1100],[960,1045],[1160,1020]],453,['#638878','#7f9872','#a7b186','#c8c592'],.70);
   woodlandRidge(b,[[-80,1560],[100,1510],[300,1540],[490,1460],[660,1420],[800,1300],[960,1200],[1160,1170]],457,['#476d59','#66835a','#91a366','#bab87e'],.85);
 }
-const asFar=layer(b=>{asFarSky(b);asFarBody(b);});
-const asFarLand=layer(asFarBody),asFarSkyL=layer(asFarSky);   // v14：缆车镜头拆成天空和下面的景（换景时天空不动）
+const asFar=legacyLayer(b=>{asFarSky(b);asFarBody(b);});
+const asFarLand=cachedLayer('yahiko-ridge.png',asFarBody),asFarSkyL=layer(asFarSky);   // v14：缆车镜头拆成天空和下面的景（换景时天空不动）
 const asSlope=[[-80,640],[90,720],[210,820],[330,940],[450,1070],[560,1200],[680,1360],[800,1520],[960,1720],[1160,1900]];
 const asCable=x=>1180-x*.57;
 const towerX=410,towerCableY=asCable(towerX);
@@ -1111,7 +1153,7 @@ function ascentNew(b,t){
   // Track uphill with the cabin; near/far scenery has different parallax.
   const travel=(t-AS0)*155,followX=travel*.23,followY=travel*.18;
   if(!NOSKY){b.fillStyle='#426f89';b.fillRect(0,0,W,H);}
-  b.drawImage(NOSKY?asFarLand:asFar,-45-followX*.15,-80+followY*.18,W+90,H+160);
+  b.drawImage(NOSKY?asFarLand:asFar(),-45-followX*.15,-80+followY*.18,W+90,H+160);
   b.save();b.translate(-followX,followY);b.drawImage(asMid,-180,-80,W+360,H+160);b.restore();
   // Cable, tower and car must share the same projection. Landscape overscan
   // is baked into the common transform below, rather than moving the car alone.
@@ -1155,8 +1197,8 @@ function overlookHill(b,p,seed,pal){
   b.fillStyle=pal[2];b.globalAlpha=.3;b.beginPath();b.ellipse(x,y,r*1.4,r,0,0,TAU);b.fill();
  }b.globalAlpha=1;
 }
-const overlookMid=layer(b=>overlookHill(b,[[-80,1290],[120,1230],[270,1250],[470,1350],[640,1380],[800,1320],[990,1245],[1160,1190]],2401,['#253643','#3c4852','#6a6067']));
-const overlookNear=layer(b=>overlookHill(b,[[-80,1510],[110,1430],[280,1475],[490,1550],[680,1510],[900,1390],[1160,1340]],2501,['#172e32','#2b4141','#50594c']));
+const overlookMid=legacyLayer(b=>overlookHill(b,[[-80,1290],[120,1230],[270,1250],[470,1350],[640,1380],[800,1320],[990,1245],[1160,1190]],2401,['#253643','#3c4852','#6a6067']));
+const overlookNear=legacyLayer(b=>overlookHill(b,[[-80,1510],[110,1430],[280,1475],[490,1550],[680,1510],[900,1390],[1160,1340]],2501,['#172e32','#2b4141','#50594c']));
 function headland(b,hy,u){
  b.save();b.translate(0,hy-950+u*48);
  b.beginPath();b.moveTo(1160,1015);b.bezierCurveTo(1080,1018,1028,1050,990,1080);b.bezierCurveTo(954,1102,960,1120,916,1134);b.bezierCurveTo(892,1154,852,1163,828,1174);b.bezierCurveTo(910,1195,1007,1198,1160,1222);b.closePath();
@@ -1241,13 +1283,13 @@ function lookoutDeck(b,u,hy){
  for(const [x,z]of posts){const dir=x<-3?1:-1;beam([x,2.6,z],[x+dir*.65,3.2,z],.075,'#8a8b74');beam([x,2.7,z],[x,3.2,z+(z<8?.7:-.7)],.07,'#8a8b74');}
  b.restore();
 }
-const lookoutAutumn=layer(b=>{
+const lookoutAutumn=legacyLayer(b=>{
  const p=[[530,2050],[670,1870],[820,1700],[980,1540],[1160,1490]];
  overlookHill(b,p,2701,['#203b38','#3f5245','#6c694b']);
  const trees=[];for(let i=0;i<220;i++){const x=650+rnd(i,2702)*530,y=1540+rnd(i,2703)*470;if(y<contourY(p,x)+24)continue;trees.push({x,y,i});}
  trees.sort((a,c)=>a.y-c.y).forEach(({x,y,i})=>{const h=28+rnd(i,2704)*65;treeCrown(b,x,y,h,h*(.45+rnd(i,2705)*.25),2800+i*7,i%4===0?['#314b3c','#526042','#7a7950']:i%3===0?['#71513c','#987044','#b4965e']:['#5d4a38','#82623d','#a58247'],i%11===0);});
 });
-const sunsetScenicRidge=layer(b=>{
+const sunsetScenicRidge=legacyLayer(b=>{
  const p=[[-100,1540],[55,1480],[165,1495],[290,1550],[420,1660],[555,1700],[690,1665],[825,1585],[960,1515],[1160,1550]];
  overlookHill(b,p,6101,['#24323a','#39464b','#635e60']);
  // Just a small suggestion of the summit lookout, embedded in the ridge rather than a foreground plaza.
@@ -1456,7 +1498,7 @@ function motionBlur(b,t){                                       // 往前冲时�
 }
 const wPx=d=>WF/d,wY=d=>WY0+WHC*WF/d;
 // 远处的杉林（无限远，不动）
-const walkBack=layer(b=>{
+const walkBack=legacyLayer(b=>{
   grad(b,0,0,W,H,[[0,'#1f3a2c'],[.3,'#3d5a44'],[.46,'#7f927a'],[.515,'#b7bfa2'],[.522,'#7d8a5e'],[1,'#56633e']]);
   glow(b,540,940,520,260,[236,232,196],.32);
   for(let i=0;i<70;i++){const x=rnd(i,2001)*1300-110,base=WY0+4+rnd(i,2002)*14;shrineTrunk(b,x,base,base+60,4+rnd(i,2003)*7,2010+i,['#7b8b74','#949a80','#83907a']);}
@@ -1500,7 +1542,7 @@ function gateRect(d,half=1.8,hgt=4.4){const p=wPx(Math.max(d,.05)),yb=wY(Math.ma
 // 出了门以后看到的拜殿（GPT 的正面拜殿），按离拜殿的距离放大
 function courtyard(b,s){const dist=HALL_Z-s,z=21.3/dist;
   b.fillStyle='#2c4434';b.fillRect(0,0,W,H);
-  zoomLayer(b,hallBack,Math.max(.7,1+(z-1)*.45)*1.12,540,1100);zoomLayer(b,hallPaint,z,540,1180);zoomLayer(b,hallNear,1+(z-1)*1.6+.02,540,1100);}
+  zoomLayer(b,hallBack(),Math.max(.7,1+(z-1)*.45)*1.12,540,1100);zoomLayer(b,hallPaint,z,540,1180);zoomLayer(b,hallNear,1+(z-1)*1.6+.02,540,1100);}
 function walkGround(b,s){
   // 地面：苔和落叶的林地
   grad(b,0,WY0,W,H-WY0,[[0,'#8a9468'],[.08,'#5e6c40'],[1,'#3a4a2c']]);
@@ -1520,7 +1562,7 @@ function walkScene(b,t){walkSceneAt(b,t,walkS(t));}
 function walkSceneAt(b,t,s){
   const dF=GATE_Z-s,dB=GATE_Z+GATE_D-s;
   if(dB<.3){courtyard(b,s);return;}
-  b.drawImage(walkBack,0,0,W,H);walkGround(b,s);
+  b.drawImage(walkBack(),0,0,W,H);walkGround(b,s);
   const items=[];
   for(const it of WALK_ITEMS){const d=it.z-s;if(d<.35||d>85)continue;items.push([d,it]);}
   items.push([TORII_Z-s,{k:'torii'}]);items.push([dB,{k:'courtyard'}]);items.push([(dF+dB)/2,{k:'passage'}]);items.push([dF,{k:'gate'}]);
@@ -1552,7 +1594,7 @@ function walkSceneAt(b,t,s){
 // 走出随神门以后镜头不停：慢慢升起来，拜殿和杉树干往下沉，杉树顶露出来，后面是整座弥彦山，山坡上一条缆车索道和一个小车厢；
 // 镜头接着往车厢推，车厢的位置、方向和下一个缆车镜头开头一样，在推进中切过去（同一个车厢的跳近）。
 const CR0=12.2,CR1=14.5,RISE=1750,CAB0=[230,1031];
-const mtnLayer=layer(b=>{
+const mtnLayer=legacyLayer(b=>{
   grad(b,0,0,W,H,[[0,'#3f7fa6'],[.3,'#86bcd6'],[.5,'#cfe2df'],[1,'#a8b48a']]);
   softCloud(b,780,300,520,34,611,.16);softCloud(b,240,420,380,22,613,.12);
   b.fillStyle='#9cb9c6';smoothRidge(b,[[-80,900],[60,860],[180,880],[300,820],[420,860],[520,820],[700,860],[860,800],[1000,840],[1160,820]]);b.fill();   // 远处的山
@@ -1584,11 +1626,11 @@ function craneScene(b,t){
   const pz=Math.pow(2.5,ease(clamp((t-(CR0+1.35))/(CR1-CR0-1.35))));   // 再朝车厢推
   b.fillStyle='#2c4434';b.fillRect(0,0,W,H);
   b.save();b.translate(CAB0[0],CAB0[1]);b.scale(pz,pz);b.translate(-CAB0[0],-CAB0[1]);
-  b.drawImage(mtnLayer,0,-RISE*.35+Y*.35,W,H);
+  b.drawImage(mtnLayer(),0,-RISE*.35+Y*.35,W,H);
   const cx=CAB0[0]+(t-CR0)*18,cy=1200-(cx+40)*.62;           // 小车厢沿索道慢慢往上
   refinedCabin(b,cx,cy+6,.17);
   b.restore();
-  b.save();b.translate(0,Y*.92);zoomLayer(b,hallBack,Math.max(.7,1+(z-1)*.45)*1.12,540,1100);b.restore();
+  b.save();b.translate(0,Y*.92);zoomLayer(b,hallBack(),Math.max(.7,1+(z-1)*.45)*1.12,540,1100);b.restore();
   b.save();b.translate(0,Y*.92-132);b.drawImage(cedarTops,0,-H+40,W,H);b.restore();
   {const y0=Y*.92-92,fa=clamp((Y*.92-92)/200);const q=b.createLinearGradient(0,y0-10,0,y0+260);q.addColorStop(0,`rgba(36,62,46,${fa})`);q.addColorStop(1,'rgba(36,62,46,0)');b.fillStyle=q;b.fillRect(0,y0-10,W,270);}   // 树梢和下面的杉林之间不留一道直线
   b.save();b.translate(0,Y*1.15);zoomLayer(b,hallPaint,z,540,1180);b.restore();
@@ -1682,6 +1724,12 @@ const gladeItems=(()=>{
   tr.push({y:1681,draw:b=>{b.save();b.translate(540,1680);b.scale(.5,.5);b.drawImage(gateSprite,-380,-600,760,640);b.restore();}});
   return tr.sort((a,c)=>a.y-c.y);
 })();
+async function paintGladeItems(b,items){
+  for(const [i,item] of items.entries()){
+    if(i%64===0)await yieldPage();
+    item.draw(b);
+  }
+}
 const gladeMiddle=layer(b=>{
   // Ground begins below the rear crowns; no rectangular edge is exposed to the sky.
   grad(b,0,960,W,H-960,[[0,'rgba(52,81,62,0)'],[.15,'#34513e'],[1,'#22392b']]);
@@ -1700,10 +1748,10 @@ const gladeMiddle=layer(b=>{
   b.lineWidth=50;b.strokeStyle='rgba(30,44,32,.28)';b.beginPath();pts.forEach(([x,y],i)=>b[i?'lineTo':'moveTo'](x,y));b.closePath();b.stroke();
   b.restore();
   b.save();b.translate(GLADE_HC[0],GLADE_HC[1]);b.scale(GLADE_S,GLADE_S);b.translate(-540,-1180);b.drawImage(hallPaint,0,0,W,H);b.restore();
-  gladeItems.filter(it=>it.y<1510).forEach(it=>it.draw(b));
+  return paintGladeItems(b,gladeItems.filter(it=>it.y<1510));
 },W,H,1.25);
-const gladeNear=layer(b=>{
-  gladeItems.filter(it=>it.y>=1510).forEach(it=>it.draw(b));
+const gladeNear=layer(async b=>{
+  await paintGladeItems(b,gladeItems.filter(it=>it.y>=1510));
   // 几道斜光从右上穿过杉林落到空地上（很淡，不是光柱特效）
   b.save();b.globalCompositeOperation='lighter';
   for(const [x0,w,a] of [[940,120,.07],[1060,80,.05],[820,60,.045]]){const q=b.createLinearGradient(0,600,0,1450);q.addColorStop(0,`rgba(255,236,190,0)`);q.addColorStop(.55,`rgba(255,236,190,${a})`);q.addColorStop(1,'rgba(255,236,190,0)');
@@ -1711,14 +1759,14 @@ const gladeNear=layer(b=>{
   b.restore();
 },W,H,1.25);
 // Retain a flattened view for the dormant legacy transition, not for V11 playback.
-const gladeLayer=layer(b=>{
+const gladeLayer=legacyLayer(b=>{
   for(const img of [gladeFar,gladeMiddle,gladeNear])b.drawImage(img,0,0,W,H);
 },W,H,1);
 function riseToShrine(b,t){
   const s=walkS(Math.min(t,TR0))+.8*(t-TR0),RISE1=1900,Y=RISE1*ease(clamp((t-TR0)/1.3)),pz=Math.pow(2.4,ease(clamp((t-(TR0+1.2))/(TR1-TR0-1.2))));
   b.fillStyle='#8fa58a';b.fillRect(0,0,W,H);
   b.save();b.translate(GLADE_HC[0],GLADE_HC[1]);b.scale(pz,pz);b.translate(-GLADE_HC[0],-GLADE_HC[1]);
-  b.drawImage(gladeLayer,0,-RISE1*.55+Y*.55,W,H);
+  b.drawImage(gladeLayer(),0,-RISE1*.55+Y*.55,W,H);
   if(Y<RISE1*.999||pz<1.01){
     b.save();b.translate(0,Y);walkSceneAt(b,t,s);b.restore();
     b.save();b.translate(0,Y-H+40);b.drawImage(cedarTops,0,0,W,H);b.restore();
@@ -1815,7 +1863,7 @@ function toriiShot(b,t){
 const MAPPT={bridge:[722,1252],torii:[742,1150],shrine:[684,1062],rope:[652,1004],summit:[466,812]};
 function wobPath(b,pts,amp,seed,closed=true){const q=pts.map(([x,y],i)=>[x+(rnd(i,seed)-.5)*amp,y+(rnd(i,seed+1)-.5)*amp]);b.beginPath();b.moveTo((q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2);for(let i=1;i<q.length+(closed?1:-1);i++){const a=q[i%q.length],c=q[(i+1)%q.length];b.quadraticCurveTo(a[0],a[1],(a[0]+c[0])/2,(a[1]+c[1])/2);}if(closed)b.closePath();return q;}
 const INK='rgba(84,64,44,.55)';
-const picMap=layer(b=>{
+const picMap=legacyLayer(b=>{
   b.fillStyle='#f1e6cd';b.fillRect(0,0,W,H);                                         // 纸
   for(let i=0;i<9000;i++){const x=rnd(i,4001)*W,y=rnd(i,4002)*H;b.fillStyle=i%2?'rgba(150,120,80,.06)':'rgba(255,250,236,.12)';b.fillRect(x,y,1+rnd(i,4003)*3,1);}
   for(let i=0;i<260;i++){const x=rnd(i,4004)*W,y=rnd(i,4005)*H,a=rnd(i,4006)*TAU,l=6+rnd(i,4007)*20;b.strokeStyle='rgba(140,110,70,.08)';b.lineWidth=.8;b.beginPath();b.moveTo(x,y);b.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);b.stroke();}   // 纸的纤维
@@ -1879,8 +1927,8 @@ const picMap=layer(b=>{
 },W,H,2);
 // ======== v8 地图上的动作：路线、标记、圆形的窗 ========
 // v11 keeps Claude's hand-drawn overview, enlarges its landmarks, and exits once.
-const overviewDetails=layer(b=>{
- b.drawImage(picMap,0,0,W,H);
+const overviewDetails=legacyLayer(b=>{
+ b.drawImage(picMap(),0,0,W,H);
  // Bridge, temple and cable are large enough to identify on a phone.
  b.fillStyle='#547b7a';b.beginPath();b.ellipse(722,1252,68,29,-.08,0,TAU);b.fill();
  b.strokeStyle='#89332c';b.lineWidth=12;b.beginPath();b.moveTo(660,1255);b.quadraticCurveTo(722,1219,784,1255);b.stroke();
@@ -1970,7 +2018,7 @@ function openingAtmosphere(b,warm=false){
 }
 function openingAssets(kind){
  if(openingCache[kind])return openingCache[kind];
- const background=layer(b=>{
+ const background=cachedLayer(kind==='A'?'yahiko-opening.webp':null,b=>{
   openingAtmosphere(b,kind==='C');
   if(kind==='A'){
    // The sea stays beyond a continuous ridge. The park's enclosed water
@@ -2244,7 +2292,7 @@ function mapView(t){                                              // 地图的�
 function toScreen(v,[x,y]){return [v.sx+(x-v.ax)*v.z,v.sy+(y-v.ay)*v.z];}
 function mapShot(b,t){
   const v=mapView(t);
-  b.save();b.translate(v.sx,v.sy);b.scale(v.z,v.z);b.translate(-v.ax,-v.ay);b.drawImage(picMap,0,0,W,H);
+  b.save();b.translate(v.sx,v.sy);b.scale(v.z,v.z);b.translate(-v.ax,-v.ay);b.drawImage(picMap(),0,0,W,H);
   route(b,ROUTE_BT,clamp((t-6.0)/.8));b.restore();
   shade(b,330,380,460,230,.24);if(t<1.8)shade(b,540,1450,560,190,.34*(1-clamp((t-1.3)/.5)));   // 浅色纸上，把标题和大字背后压暗一点
   const PB=toScreen(v,MAPPT.bridge),PT=toScreen(v,MAPPT.torii),done=t>6.0;
@@ -2311,18 +2359,18 @@ function refinedCabin(b,x,y,s){
 function ascentShot(b,t){
  if(variant==='V6'){ascentShotV6(b,t);return;}
  const u=clamp((t-8)/5),v=ease(u);
- b.save();camera(b,1.04+.025*u,558-12*u,976-9*u);b.drawImage(ascentLandscape,0,0,W,H);
+ b.save();camera(b,1.04+.025*u,558-12*u,976-9*u);b.drawImage(ascentLandscape(),0,0,W,H);
  for(const offset of [-6,2,8]){b.strokeStyle=offset===2?'#314c49':'#9fb7a6';b.lineWidth=offset===2?3:1.3;b.beginPath();b.moveTo(-100,newCableY(-100)+offset);b.lineTo(1180,newCableY(1180)+offset);b.stroke();}
  const x=350+270*u;refinedCabin(b,x,newCableY(x),1.02+.045*u);b.restore();
 }
 // Layered western slopes, based on the official summit view towards the sea.
-const blueSea=layer(b=>{
+const blueSea=legacyLayer(b=>{
  grad(b,0,0,W,900,[[0,'#30586b'],[.48,'#8eb0b6'],[1,'#e3d9bc']]);
  softCloud(b,710,560,1020,115,301,.12);softCloud(b,220,740,980,60,305,.19);
  grad(b,0,880,W,H-880,[[0,'#b6c6bf'],[.12,'#8faeae'],[.7,'#588e9a'],[1,'#397281']]);
  for(let i=0;i<1700;i++){let y=890+rnd(i,311)*1000,d=(y-880)/1000;b.fillStyle=i%3?'rgba(224,232,215,.11)':'rgba(41,84,96,.09)';b.fillRect(rnd(i,312)*W,y,3+rnd(i,313)*(12+d*30),.5+d);}
 });
-const goldenSea=layer(b=>{
+const goldenSea=legacyLayer(b=>{
  grad(b,0,0,W,900,[[0,'#345567'],[.32,'#708c93'],[.69,'#c4bda3'],[1,'#e7c890']]);
  softCloud(b,780,600,1100,160,321,.23);softCloud(b,200,780,880,50,325,.22);
  glow(b,286,815,470,350,[255,214,145],.4);glow(b,286,815,105,100,[255,224,154],.55);
@@ -2330,16 +2378,16 @@ const goldenSea=layer(b=>{
  grad(b,0,884,W,H-884,[[0,'#c3bfa3'],[.12,'#a3afa5'],[.6,'#729390'],[1,'#527b7e']]);
  for(let i=0;i<1700;i++){let y=888+rnd(i,331)*1000;b.fillStyle=i%3?'rgba(236,228,194,.13)':'rgba(45,83,87,.11)';b.fillRect(rnd(i,332)*W,y,3+rnd(i,333)*35,1);}
 });
-const summitFar=layer(b=>{
+const summitFar=legacyLayer(b=>{
  naturalRidge(b,[[-70,1555],[50,1490],[110,1480],[200,1510],[300,1460],[390,1390],[475,1320],[570,1280],[650,1300],[760,1215],[860,1160],[945,1180],[1040,1120],[1150,1040]],351,['#4c7066','#648171','#7b8f73','#8f9b7a'],11000);
 });
-const summitMid=layer(b=>{
+const summitMid=legacyLayer(b=>{
  naturalRidge(b,[[-60,1810],[70,1700],[170,1635],[260,1580],[345,1530],[430,1420],[520,1350],[610,1360],[700,1450],[780,1430],[875,1300],[960,1210],[1080,1155],[1150,1115]],371,['#284f43','#365d47','#4d7050','#667f50','#83915a','#9c9c61'],15500);
 });
-const summitNear=layer(b=>{
+const summitNear=legacyLayer(b=>{
  naturalRidge(b,[[-70,2070],[240,1980],[480,1890],[620,1760],[700,1640],[765,1520],[840,1430],[910,1400],[970,1320],[1070,1230],[1160,1195]],391,['#1d4135','#2d523b','#406343','#587346','#76824c','#969253','#a59656'],17000);
 });
-const summitGround=layer(b=>{
+const summitGround=legacyLayer(b=>{
  poly(b,[[-100,1740],[130,1680],[270,1645],[395,1620],[470,1618],[580,1650],[740,1710],[1100,1850],[1100,2020],[-100,2020]],'#555f47');
  poly(b,[[-60,2010],[680,2010],[605,1830],[575,1720],[500,1650],[430,1635],[350,1645],[265,1690],[180,1780]],'#a49d7d');
  for(let i=0;i<900;i++){let x=rnd(i,410)*1100,y=1635+rnd(i,411)*300;b.fillStyle=i%3?'rgba(34,49,38,.15)':'rgba(231,217,173,.16)';b.beginPath();b.ellipse(x,y,1+rnd(i,412)*3,.7+rnd(i,413),0,0,TAU);b.fill();}
@@ -2360,12 +2408,12 @@ function summitShot(b,t){
  if(variant==='V6'){summitShotV6(b,t);return;}
  const u=clamp((t-13)/7),e=ease(u),warm=variant==='B';
  // A: approach a lookout; B: lateral overlook. Sea stays stable, near terrain moves.
- b.save();b.translate(warm?-8*e:-3*e,warm?0:-3*e);b.scale(1.01,1.01);b.drawImage(warm?goldenSea:blueSea,0,0,W,H);seaGlitter(b,t,warm);b.restore();
- b.save();b.translate(warm?-20*e:0,warm?4*e:12*e);b.scale(1.025,1.025);b.drawImage(summitFar,0,0,W,H);b.restore();
- b.save();b.translate(warm?-53*e:-14*e,warm?10*e:30*e);b.scale(1.065,1.065);b.drawImage(summitMid,0,0,W,H);b.restore();
- b.save();b.translate(warm?-115*e:-28*e,warm?18*e:60*e);b.scale(1.14,1.14);b.drawImage(summitNear,0,0,W,H);b.restore();
+ b.save();b.translate(warm?-8*e:-3*e,warm?0:-3*e);b.scale(1.01,1.01);b.drawImage(warm?goldenSea():blueSea(),0,0,W,H);seaGlitter(b,t,warm);b.restore();
+ b.save();b.translate(warm?-20*e:0,warm?4*e:12*e);b.scale(1.025,1.025);b.drawImage(summitFar(),0,0,W,H);b.restore();
+ b.save();b.translate(warm?-53*e:-14*e,warm?10*e:30*e);b.scale(1.065,1.065);b.drawImage(summitMid(),0,0,W,H);b.restore();
+ b.save();b.translate(warm?-115*e:-28*e,warm?18*e:60*e);b.scale(1.14,1.14);b.drawImage(summitNear(),0,0,W,H);b.restore();
  if(!warm){
-  b.save();camera(b,1+.12*e,540,960-75*e);b.drawImage(summitGround,0,0,W,H);visitor(b,411,1636,1.03,'#b19c74');visitor(b,445,1640,.94,'#6c7e7b');b.restore();
+  b.save();camera(b,1+.12*e,540,960-75*e);b.drawImage(summitGround(),0,0,W,H);visitor(b,411,1636,1.03,'#b19c74');visitor(b,445,1640,.94,'#6c7e7b');b.restore();
   grasses(b,t,-1,-24*e);grasses(b,t,1,25*e);
   // A few foreground leaves retreat to the left as the view opens.
   b.save();b.translate(-80*e,32*e);branch(b,-85,1660,210,.58,7,2,481);for(let i=0;i<200;i++){const x=-20+rnd(i,482)*125,y=1370+rnd(i,483)*290;maple(b,x,y,5+rnd(i,484)*8,rnd(i,485)*TAU,['#625a37','#8e713e','#b59351'][i%3]);}b.restore();
@@ -2489,7 +2537,7 @@ function valleyShot(b,t,mode,showGust=true){
   // Foreground parallax is independent of the background camera.
   if(mode!=='water'){b.save();const wind=Math.sin(clamp((t-1)/6)*Math.PI);b.translate(-65*Math.pow(clamp((t-2.2)/3.4),2)+wind*8,wind*3);b.drawImage(NU?unlit('leafNear',leafNear):leafNear,0,0,W,H);b.restore();if(showGust)windLeaves(b,t);}
 }
-function shrineShotV6(b,t){const u=ease(clamp((t-4)/4));b.save();const {z,x,y}=cameraState(t,'shrine');camera(b,z,x,y);b.drawImage(forest,0,0,W,H);leaves(b,t);b.restore();b.save();b.translate(-13*u,9*u);b.drawImage(shrineForeground,0,0,W,H);b.restore();}
+function shrineShotV6(b,t){const u=ease(clamp((t-4)/4));b.save();const {z,x,y}=cameraState(t,'shrine');camera(b,z,x,y);b.drawImage(forest(),0,0,W,H);leaves(b,t);b.restore();b.save();b.translate(-13*u,9*u);b.drawImage(shrineForeground(),0,0,W,H);b.restore();}
 const screenA=layer(()=>{},W,H,1),screenB=layer(()=>{},W,H,1);
 function paintShot(c,id,t){
  const b=c.getContext('2d');b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,W,H);
@@ -2564,7 +2612,8 @@ function render(t){
 // Accessible playback controls also make precise, manual review possible.
 let playing=!params.has('record'),playTime=Number(params.get('t')||0),lastTime=0;
 window.render=render;
-setTimeout(()=>{unlit('valleySet',valleySet);unlit('leafNear',leafNear);if(!reflV)bakeRefl();unlit('reflV',reflV);},0);   // v12：预先做好「没亮灯」的画面，免得亮灯那一刻卡一下window.LOOP_SECONDS=T;
+const controls=document.querySelector('.control');
+cv.inert=controls.inert=true;
 const play=document.getElementById('play'),seek=document.getElementById('seek'),clock=document.getElementById('clock');
 function status(){play.textContent=playing?'暂停':'播放';play.setAttribute('aria-label',playing?'暂停动画':'播放动画');const d=duration();seek.max=(d-.01).toFixed(2);seek.value=(playTime%d).toFixed(2);clock.textContent=(playTime%d).toFixed(1)+' / '+d+' 秒';window.LOOP_SECONDS=d;document.getElementById('duration-note').textContent='弥彦 · 画面方案　/　'+d+' 秒';}
 function update(t){playTime=((t%duration())+duration())%duration();render(playTime);status();}
@@ -2587,10 +2636,22 @@ document.getElementById('watch-end').onclick=()=>{update(variant==='V6'?8:13.6);
 const descriptions={A:'从山顶步道向前轻推，近处枝叶让开，海面在层层山脊后展开。',B:'沿山顶缓缓横移，近坡与远海产生视差，夕光落在海上。',V6:'原 v6 的 Skyline 跟车结尾，保留作对照。'};
 document.querySelectorAll('[data-option]').forEach(el=>el.onclick=()=>{const previousDuration=duration();variant=el.dataset.option;playTime=playTime/previousDuration*duration();document.querySelectorAll('[data-time]').forEach(ch=>{ch.hidden=variant==='V6'&&ch.dataset.chapter==='gate';ch.querySelector('small').textContent=(variant==='V6'?ch.dataset.legacy:ch.dataset.time)+' 秒';});document.querySelectorAll('[data-option]').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));document.getElementById('option-note').textContent=descriptions[variant];update(playTime);});
 
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();play.click();}});
+document.addEventListener('keydown',e=>{if(window.READY&&e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();play.click();}});
 document.addEventListener('visibilitychange',()=>{lastTime=0;});
 if(matchMedia('(prefers-reduced-motion: reduce)').matches&&!params.has('record'))playing=false;
-loadFonts().catch(()=>{}).then(()=>{paintToriiPlaque();update(playTime);window.READY=true;function tick(now){if(playing&&!document.hidden){if(lastTime)playTime=(playTime+(now-lastTime)/1000)%duration();render(playTime);status();}lastTime=now;requestAnimationFrame(tick);}requestAnimationFrame(tick);});
+const filmReady=Promise.all([loadFonts().catch(()=>{}),prepareLayers()]).then(()=>{
+  paintToriiPlaque();update(playTime);
+  cv.inert=controls.inert=false;
+  window.READY=true;
+  function tick(now){
+    if(playing&&!document.hidden){
+      if(lastTime)playTime=(playTime+(now-lastTime)/1000)%duration();
+      render(playTime);status();
+    }
+    lastTime=now;requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+});
 
 </script>
 
@@ -2782,7 +2843,6 @@ loadFonts().catch(()=>{}).then(()=>{paintToriiPlaque();update(playTime);window.R
   playing = false;
   lastTime = 0;
   playTime = 0;
-  update(0);
 
   const seconds = metadata.duration_seconds;
   const audio = document.createElement('audio');
@@ -2854,6 +2914,7 @@ loadFonts().catch(()=>{}).then(()=>{paintToriiPlaque();update(playTime);window.R
     muteButton.setAttribute('aria-pressed', String(audio.muted));
   }
   async function start() {
+    if (!window.READY) await filmReady;
     try {
       if (audio.ended || audio.currentTime >= seconds) audio.currentTime = 0;
       await audio.play();

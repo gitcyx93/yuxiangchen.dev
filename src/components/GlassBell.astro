@@ -1,0 +1,82 @@
+---
+interface Props { note: string }
+const sparks = Array.from({length:24},(_,i) => i*15);
+---
+<svg viewBox="0 0 440 600" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="globe" cx="42%" cy="38%" r="62%">
+      <stop stop-color="#354c87" stop-opacity=".16"/>
+      <stop offset=".56" stop-color="#5ab1ce" stop-opacity=".17"/>
+      <stop offset=".81" stop-color="#a8e3f6" stop-opacity=".45"/>
+      <stop offset=".92" stop-color="#487ea4" stop-opacity=".7"/>
+      <stop offset=".98" stop-color="#9ee3fc" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#efffff"/>
+    </radialGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#78d9f6"/><stop offset=".22" stop-color="#e9ffff"/><stop offset=".65" stop-color="#7199bd"/><stop offset="1" stop-color="#eaffff"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="1" y2=".25">
+      <stop stop-color="#e4b77c"/><stop offset=".2" stop-color="#ffe6ae"/><stop offset=".66" stop-color="#fff3c9"/><stop offset="1" stop-color="#facf96"/>
+    </linearGradient>
+    <linearGradient id="cord" x2="1" y2="0">
+      <stop stop-color="#a2322c"/><stop offset=".42" stop-color="#ff9161"/><stop offset="1" stop-color="#c24736"/>
+    </linearGradient>
+    <path id="shell" d="M126 281C58 189 118 72 205 69L210 59H230L235 69C322 72 382 189 314 281Q220 311 126 281Z"/>
+    <clipPath id="glass"><use href="#shell"/></clipPath>
+    <g id="burst" stroke="currentColor" stroke-linecap="round" fill="none">
+      {sparks.map((angle,i) => (
+        <g transform={`rotate(${angle})`}>
+          <path d={i%2 ? 'M0 -14Q1 -24 5 -32 M7 -37l1 -2' : 'M1 -17 Q0 -31 6 -48 M8 -54l1 -3'} stroke-width={i%2?2:3}/>
+          <circle cy={i%2?-46:-64} cx="11" r={i%2?1.4:2} fill="currentColor"/>
+        </g>
+      ))}
+      <circle r="5" fill="#ffe197" stroke="none"/>
+    </g>
+    <pattern id="twist" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 5L6 1" stroke="#812423" opacity=".68" stroke-width="2"/></pattern>
+    <pattern id="waves" width="24" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6Q12 -6 24 6M0 10Q12 -2 24 10M-12 12Q0 0 12 12Q24 0 36 12" fill="none" stroke="#bd5c36" stroke-width="1.2"/>
+    </pattern>
+  </defs>
+  <g id="hanging">
+    <rect x="217" y="-8" width="6" height="87" fill="url(#cord)"/><rect x="217" y="-8" width="6" height="87" fill="url(#twist)"/>
+    <path d="M207 69Q220 80 233 69L230 56Q220 52 210 56Z" fill="url(#edge)"/>
+    <ellipse cx="220" cy="56" rx="10" ry="3" fill="#36576d" stroke="#d2ebff"/>
+    <ellipse cx="220" cy="280" rx="94" ry="15" fill="#1c2e50" fill-opacity=".6" stroke="#cceaff" stroke-width="2"/>
+    <g id="tongue">
+      <path d="M220 66V335" stroke="#df7449" stroke-width="3.5"/>
+      <rect x="211" y="236" width="18" height="61" rx="9" fill="url(#edge)" stroke="#e8f6f3"/>
+      <path d="M216 242V290" stroke="white" stroke-width="2"/>
+      <circle cx="220" cy="303" r="6" fill="#eb8049"/>
+      <g id="slip" transform="rotate(-7 220 331)">
+        <path d="M186 328H254V558H186Z" fill="url(#paper)" stroke="#fff4cc" stroke-width="1.2"/>
+        <path d="M190 332H250V554H190Z" fill="none" stroke="#c57949" stroke-width=".8"/>
+        <rect x="190" y="532" width="60" height="22" fill="url(#waves)"/>
+        <circle cx="220" cy="340" r="5.5" fill="#81442c" stroke="#bc8a4c" stroke-width="3"/>
+        <path d="M220 318Q207 341 220 341Q230 337 220 318" fill="none" stroke="#ed7746" stroke-width="3"/>
+        <text id="note" x="220" y="444" text-anchor="middle" dominant-baseline="central" fill="#28344b" font-size="23">{Astro.props.note}</text>
+      </g>
+    </g>
+    <use href="#shell" fill="url(#globe)" stroke="url(#edge)" stroke-width="3"/>
+    <g clip-path="url(#glass)">
+      <use href="#burst" color="#ffad68" transform="translate(175 166) rotate(10) scale(1.08)"/>
+      <use href="#burst" color="#fff1a0" transform="translate(175 166) scale(.52)"/>
+      <use href="#burst" color="#fff1b0" transform="translate(284 222) scale(.82)"/>
+      <use href="#burst" color="#ff805c" transform="translate(149 273) scale(.68)"/>
+      <use href="#burst" color="#b9effe" transform="translate(294 110) scale(.6)"/>
+      <path d="M112 190Q110 112 184 83Q129 111 112 190M263 90Q333 123 321 207Q315 130 263 90" fill="white" opacity=".56"/>
+      <path d="M109 204Q113 237 138 272Q101 252 109 204M328 191Q320 246 305 272Q333 242 328 191" fill="#efffff" opacity=".45"/>
+      <ellipse cx="140" cy="119" rx="8" ry="23" transform="rotate(38 140 119)" fill="white" opacity=".86"/>
+      <path d="M151 101Q169 82 201 79 M317 222L312 236" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" opacity=".84"/>
+      <ellipse cx="121" cy="150" rx="4" ry="6" fill="white"/>
+    </g>
+    <path d="M127 280Q220 307 313 280" fill="none" stroke="#b4e1f1" stroke-width="7" stroke-linecap="round"/>
+    <path d="M127 280Q220 304 313 280" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>
+<style>
+  svg { position:absolute; height:100%; width:100%; inset:0; overflow:visible; pointer-events:none }
+  #hanging { transform-origin:220px 0 }
+  #tongue { transform-origin:220px 66px }
+  #note { writing-mode:vertical-rl; font-family:'Songti SC','Hiragino Mincho ProN',serif; letter-spacing:.08em }
+  :global(html:lang(en)) #note { writing-mode:horizontal-tb; transform:rotate(90deg); transform-origin:220px 444px; font-family:Georgia,serif; letter-spacing:.02em }
+</style>

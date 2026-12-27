@@ -1,0 +1,118 @@
+---
+import SubPage from '../layouts/SubPage.astro';
+import type { Lang } from '../i18n/about';
+interface Props { lang: Lang }
+const {lang} = Astro.props;
+const [title, intro, alt, focus, near, far, aperture, soft, sharp, zoom, wide, narrow, reset] = {
+  zh: ['窗边相机', '换个焦点，再试试把光圈开大。', '午后的窗台上放着橘子，海湾对岸有一座红白灯塔。', '对焦', '橘子', '灯塔', '光圈', '虚化', '清晰', '焦距', '广角', '拉近', '复位'],
+  ja: ['窓辺のカメラ', 'ピントを変えて、絞りを開いてみましょう。', '午後の窓辺にみかん、対岸には紅白の灯台。', 'ピント', 'みかん', '灯台', '絞り', 'ぼかす', 'くっきり', '焦点距離', '広角', '望遠', 'リセット'],
+  en: ['Window camera', 'Switch focus, then open the aperture to soften the rest of the scene.', 'An orange on a sunny windowsill, with a striped lighthouse across the bay.', 'Focus', 'Orange', 'Lighthouse', 'Aperture', 'Soft', 'Sharp', 'Focal length', 'Wide', 'Close', 'Reset'],
+}[lang];
+---
+<SubPage lang={lang} slug="optics" title={title} description={alt} maxWidth="68rem">
+  <h1>{title}</h1><p>{intro}</p>
+  <div class="bench">
+    <svg viewBox="0 0 900 600" role="img" aria-label={alt}>
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7ebcd4"/><stop offset="1" stop-color="#fff1c9"/></linearGradient>
+        <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#347f95"/><stop offset="1" stop-color="#7fc7bd"/></linearGradient>
+        <radialGradient id="fruit" cx="32%" cy="24%" r="75%"><stop stop-color="#ffcf52"/><stop offset=".59" stop-color="#ff9417"/><stop offset=".96" stop-color="#da500f"/><stop offset="1" stop-color="#ef7923"/></radialGradient>
+        <pattern id="linen" patternUnits="userSpaceOnUse" width="64" height="56" patternTransform="matrix(1 .08 -.7 .65 0 0)"><rect width="64" height="56" fill="#fff7d9"/><path d="M9 0V56M0 10H64" stroke="#448e95" stroke-opacity=".38" stroke-width="12"/><path d="M21 0V56M0 22H64" stroke="#448e95"/></pattern>
+        <filter id="distance" x="-15%" y="-20%" width="130%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+        <clipPath id="peel"><ellipse cx="331" cy="404" rx="112" ry="99"/></clipPath>
+      </defs>
+      <g id="lens">
+        <g id="coast" filter="url(#distance)">
+          <path fill="url(#sky)" d="M-60-60H960V316H-60Z"/>
+          <circle fill="#fffad9" cx="186" cy="134" r="58"/>
+          <path fill="#ffffeb" opacity=".8" d="M350 118q32-14 58-10q26-44 80-6q18-6 66 16ZM671 66q36-17 67-14q42-38 94 2l48 12Z"/>
+          <path fill="#8fb0af" d="M-60 225L39 205L83 217L133 212L246 272L306 264L399 297L481 285L565 259L644 254L738 221L797 225L960 161V319H-60Z"/>
+          <path fill="url(#sea)" d="M-60 299H960V562H-60Z"/>
+          {Array.from({length:128},(_,i)=><path stroke={i%3 ? '#fff9d7':'#235e77'} opacity={.25+(i%5)*.11} stroke-width={1+i%3} d={`M${(i*347)%950-45} ${302+i*67%168}h${7+i*13%52}`}/>)}
+          <path fill="#345967" d="M473 329l33-19 42-6 27-31 48-6 64-21 52 12 93-56 128 30v98Z"/>
+          <path fill="#648465" d="M516 304l45-36 70-8 49-20 60 9 93-63 127 32v35l-90-19-102 43-76-2-53 16Z"/>
+          <path fill="#fffbdf" d="M569 280l13-102h39l12 102Z"/><path fill="#dc5139" d="M578 203h47l4 30h-55Z"/>
+          <path fill="#426276" d="M595 245h10v15h-10zM582 145h38v29h-38zM570 172h62v8h-62z"/><path fill="#fff4b4" d="M587 149h11v18h-11zM603 149h11v18h-11z"/>
+          <path fill="#cf4837" d="M570 146l31-21 31 21Z"/><path stroke="#344e58" stroke-width="3" d="M601 130v-19M574 173v-12h54v12" fill="none"/>
+          <path fill="#fff8db" d="M652 250h72v28h-72zM417 351h46l-8 8h-30zM440 347v-43l-21 43ZM445 317v30h15Z"/><path fill="#c5543d" d="M642 252l20-18h49l19 18Z"/>
+          <path fill="#355161" d="M661 258h10v20h-10zM684 258h13v10h-13z"/><path fill="none" stroke="#305465" stroke-width="3" d="M308 176q14-4 22 7q4-13 18-15M358 149q10-3 17 6q2-9 15-13"/>
+        </g>
+        <g id="sill">
+          <path fill="#eabe85" d="M-60 437H960V660H-60Z"/><path fill="url(#linen)" d="M-60 438H960V660H-60Z"/>
+          <path fill="#34576c" opacity=".23" d="M960 437H834L472 660H960ZM586 437H477L161 660H287Z"/>
+          <ellipse cx="410" cy="502" rx="220" ry="42" fill="#594432" opacity=".28"/>
+          <ellipse cx="339" cy="482" rx="191" ry="61" fill="#326278"/><ellipse cx="339" cy="473" rx="191" ry="61" fill="#fff7db"/><ellipse cx="339" cy="471" rx="177" ry="53" fill="none" stroke="#327682" stroke-width="5"/>
+          <ellipse cx="367" cy="482" rx="119" ry="28" fill="#ab6642" opacity=".45"/>
+          <ellipse cx="331" cy="404" rx="112" ry="99" fill="url(#fruit)"/>
+          <g clip-path="url(#peel)">{Array.from({length:260},(_,i)=><circle cx={218+i*73%227} cy={305+i*i*37%199} r={.7+i%4*.36} fill={i%3?'#b94010':'#fffba3'} opacity=".34"/>)}</g>
+          <path fill="#345540" d="M321 319q3-21-19-39l7-4q10 9 14 20q35-81 137-40q-47 60-134 46l8 18Z"/>
+          <path fill="#628837" d="M326 299q40-84 134-43q-74 0-134 43Z"/><path stroke="#b0bd59" stroke-width="2" d="M322 302q59-47 134-46M366 276l9-18M384 271l26 11" fill="none"/>
+        </g>
+      </g>
+    </svg>
+    <form>
+      <fieldset><legend>{focus}</legend>
+        <label><input type="radio" name="focus" value="near" checked />{near}</label>
+        <label><input type="radio" name="focus" value="far" />{far}</label>
+      </fieldset>
+      <label>{aperture}<output id="fstop"></output><input type="range" id="aperture" min="0" max="6" value="1"/><small>{soft}<span>{sharp}</span></small></label>
+      <label>{zoom}<output id="length"></output><input type="range" id="zoom" min="35" max="65" value="40"/><small>{wide}<span>{narrow}</span></small></label>
+      <button type="reset">↺ {reset}</button>
+    </form>
+  </div>
+</SubPage>
+<script>
+  const form = document.querySelector('form')!;
+  const aperture = form.querySelector<HTMLInputElement>('#aperture')!;
+  const zoom = form.querySelector<HTMLInputElement>('#zoom')!;
+  function expose() {
+    const focusedNear = form.querySelector<HTMLInputElement>('input:checked')!.value === 'near';
+    const f = [1.4, 2, 2.8, 4, 5.6, 8, 16][aperture.valueAsNumber];
+    const scale = zoom.valueAsNumber / 35;
+    const [x, y] = focusedNear ? [365, 380] : [556, 206];
+    document.querySelector('#lens')!.setAttribute('transform', `translate(${x} ${y}) scale(${scale}) translate(${-x} ${-y})`);
+    document.querySelector('feGaussianBlur')!.setAttribute('stdDeviation', String((17 / f - 1) * scale));
+    document.querySelector('#coast')!.setAttribute('filter', focusedNear ? 'url(#distance)' : 'none');
+    document.querySelector('#sill')!.setAttribute('filter', focusedNear ? 'none' : 'url(#distance)');
+    document.querySelector('#fstop')!.textContent = `f/${f}`;
+    aperture.setAttribute('aria-valuetext', `f/${f}`);
+    document.querySelector('#length')!.textContent = `${zoom.value} mm`;
+    zoom.setAttribute('aria-valuetext', `${zoom.value} mm`);
+  }
+  function syncLens() {
+    const focus = form.querySelector<HTMLInputElement>('input:checked')!.value;
+    const settings = `${focus}-${aperture.value}-${zoom.value}`;
+    const hash = settings === 'near-1-40' ? '' : `#lens=${settings}`;
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+    document.querySelectorAll<HTMLAnchorElement>('.langs a').forEach(link => link.hash = hash);
+  }
+  function readLens() {
+    const saved = location.hash.match(/^#lens=(near|far)-([0-6])-(3[5-9]|[45]\d|6[0-5])$/);
+    form.querySelector<HTMLInputElement>(`input[value="${saved?.[1] ?? 'near'}"]`)!.checked = true;
+    aperture.value = saved?.[2] ?? aperture.defaultValue;
+    zoom.value = saved?.[3] ?? zoom.defaultValue;
+    expose();
+    syncLens();
+  }
+  form.addEventListener('input', expose);
+  form.addEventListener('change', syncLens);
+  form.addEventListener('reset', () => setTimeout(() => { expose(); syncLens(); }, 0));
+  window.addEventListener('hashchange', readLens);
+  readLens();
+</script>
+<style>
+  h1 { font-size: clamp(2rem,4vw,3.3rem); letter-spacing: -.04em; }
+  p,small { color: var(--ink-soft); }
+  .bench { display:grid; grid-template-columns: minmax(0,1fr) minmax(245px, 27%); gap: 4%; align-items:center; margin-top:24px; }
+  svg { width:100%; border: 8px solid #253136; border-radius: 12px; box-shadow: 0 12px 26px #48361e22; }
+  form { display:grid; gap:22px; }
+  fieldset { border:0; margin:0; padding:0; display:flex; gap:18px; flex-wrap:wrap; }
+  fieldset label, button { display:flex; align-items:center; gap:6px; min-height:44px; cursor:pointer; }
+  input { accent-color:var(--copper); cursor:pointer; margin:0; }
+  input[type=range] { display:block; width:100%; height:38px; }
+  output, span { float:right; }
+  output { font-family:var(--mono); color:var(--copper); }
+  small { display:block; }
+  button { padding:0; background:none; border:0; border-top:1px solid var(--line); color:var(--copper); }
+  @media(max-width:760px){ .bench { grid-template-columns:1fr; gap:24px; } form {gap:14px} }
+</style>
