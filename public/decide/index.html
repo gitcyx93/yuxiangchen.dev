@@ -1085,7 +1085,19 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const asked = (new URLSearchParams(root.location.search).get('cur') || '').toUpperCase();
     if (known(asked)) { cur = asked; keep(); }
   }
-  function keep() { try { root.localStorage.setItem(KEY, JSON.stringify({ cur, rates })); } catch { /* 这次有效 */ } }
+  function keep(changedRate) {
+    try {
+      const raw = root.localStorage.getItem(KEY);
+      let saved = {};
+      try { saved = JSON.parse(raw) || {}; } catch { /* 存坏了就用当前值 */ }
+      const next = { cur: changedRate && known(saved.cur) ? saved.cur : cur, rates: { ...rates } };
+      for (const c in rates) {
+        const n = saved.rates?.[c];
+        if (c !== changedRate && n?.v > 0 && typeof n.note === 'string') next.rates[c] = n;
+      }
+      root.localStorage.setItem(KEY, JSON.stringify(next));
+    } catch { /* 这次有效 */ }
+  }
   const per = (c) => (c === 'JPY' ? 1 : rates[c].v); // 1 单位等于多少日元
   const k = () => 1 / per(cur), foreign = () => cur !== 'JPY';
 
@@ -1112,7 +1124,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     NAME, rates, k, foreign, nice, num, up, wan, is, unit, parse, get cur() { return cur; },
     use(c) { cur = c; }, // 只给测试用
     go(c) { cur = c; keep(); const u = new URL(root.location.href); u.searchParams.set('cur', c); if (u.href === root.location.href) root.location.reload(); else root.location.href = u.href; },
-    setRate(c, n) { rates[c] = n; keep(); },
+    setRate(c, n) { rates[c] = n; keep(c); },
   };
   if (node) module.exports = api; else root.Money = api;
 })(typeof self !== 'undefined' ? self : this);
