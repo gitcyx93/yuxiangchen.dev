@@ -21,18 +21,43 @@ export function start(margin: HTMLDetailsElement) {
     path.setAttribute('fill', fill);
     layer.append(path);
   }
+  type Stroke = [string, string];
+  function read(): Stroke[] {
+    const saved = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(saved)) throw new Error('Invalid sketch');
+    return saved.filter((row: unknown) =>
+      Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1]));
+  }
+  let previous: Stroke[] = [];
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) || '[]');
-    if (Array.isArray(saved)) for (const row of saved) {
-      if (Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1])) add(row[0], row[1]);
-    }
+    previous = read();
+    for (const [d, fill] of previous) add(d, fill);
   } catch {}
   undo.disabled = clear.disabled = !layer.childElementCount;
 
   function save() {
+    const paths = Array.from(layer.children, (p): Stroke => [p.getAttribute('d')!, p.getAttribute('fill')!]);
+    try {
+      const latest = read();
+      // Drawing appends and undo/clear truncate. Only remove strokes shared with this tab.
+      function commonPrefix(rows: Stroke[]) {
+        let i = 0;
+        while (i < previous.length && i < rows.length &&
+          previous[i][0] === rows[i][0] && previous[i][1] === rows[i][1]) i++;
+        return i;
+      }
+      const kept = commonPrefix(paths);
+      latest.splice(kept, Math.max(0, commonPrefix(latest) - kept));
+      latest.push(...paths.slice(kept));
+      const text = JSON.stringify(latest);
+      localStorage.setItem(key, text);
+      previous = latest;
+      if (text !== JSON.stringify(paths)) {
+        layer.replaceChildren();
+        for (const [d, fill] of latest) add(d, fill);
+      }
+    } catch {}
     undo.disabled = clear.disabled = !layer.childElementCount;
-    const paths = Array.from(layer.children, p => [p.getAttribute('d'), p.getAttribute('fill')]);
-    try { localStorage.setItem(key, JSON.stringify(paths)); } catch {}
   }
   function finish() {
     if (active === null) return;
