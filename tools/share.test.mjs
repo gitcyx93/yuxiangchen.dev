@@ -38,3 +38,20 @@ for (const ok of [true, false]) {
     assert.equal(nodes['#address'].hidden, true);
   });
 }
+
+for (const ok of [true, false]) {
+  test('adding a frame invalidates a late clipboard ' + (ok ? 'success' : 'failure'), async () => {
+    const { nodes, request, context } = page();
+    context.history = { replaceState(_, title, path) { context.location.href = new URL(path, context.location).href; } };
+    const source = readFileSync(new URL('../src/sea/film.js', import.meta.url), 'utf8')
+      .replace(/^import .*$/m, '').replace('export function', 'function');
+    runInNewContext(source + '\nmountFilm(() => ({ phase: 5, bits: Array(49).fill(false) }), () => {});', context);
+    nodes['#shoot'].onclick();
+    const pending = nodes['#share'].onclick();
+    nodes['#shoot'].onclick();
+    if (ok) request.resolve(); else request.reject();
+    await pending;
+    assert.equal(nodes['#share'].textContent, 'copy');
+    assert.equal(nodes['#film input'].parentElement.hidden, true);
+  });
+}

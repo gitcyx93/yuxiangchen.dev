@@ -26,7 +26,9 @@ export function mountFilm(snapshot, render) {
   const frame = document.createElement('canvas');
   frame.width=1440; frame.height=900;
   const ctx = frame.getContext('2d');
+  let copyVersion = 0;
   function refresh() {
+    copyVersion++;
     shoot.disabled = roll.length===3;
     hint.textContent = shoot.disabled ? hint.dataset.full : hint.dataset.ready;
     download.disabled = share.disabled = !roll.length;
@@ -53,10 +55,13 @@ export function mountFilm(snapshot, render) {
     if(shoot.disabled) download.focus({preventScroll:true});
   };
   share.onclick = async () => {
+    const version = ++copyVersion;
     try {
       await navigator.clipboard.writeText(location.href);
+      if (version !== copyVersion) return;
       share.textContent = share.dataset.done;
     } catch {
+      if (version !== copyVersion) return;
       fallback.parentElement.hidden=false;
       fallback.value=location.href; fallback.select();
     }
