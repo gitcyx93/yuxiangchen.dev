@@ -3,8 +3,8 @@ import type { Lang } from '../i18n/about';
 interface Props { lang: Lang }
 const [title, hint, ink, red, undo, clear, close] = {
   zh: ['纸上留一笔', '只存在这台设备上。方向键移笔，空格落笔或抬笔。', '墨黑', '朱红', '撤销', '清空', '收起'],
-  ja: ['余白に描く', 'この端末にだけ保存します。矢印で移動、スペースでペンを上げ下げ。', '墨', '朱', '元に戻す', '消去', '閉じる'],
-  en: ['Sketch in the margin', 'Saved on this device only. Move with arrows. Space lowers or lifts the pen.', 'Black', 'Red', 'Undo', 'Clear', 'Close'],
+  ja: ['余白に描く', 'この端末にだけ保存します。矢印キーで移動し、スペースキーでペンを上げ下げします。', '墨', '朱', '元に戻す', '消去', '閉じる'],
+  en: ['Sketch in the margin', 'Saved on this device only. Move with the arrow keys. Space lowers or lifts the pen.', 'Black', 'Red', 'Undo', 'Clear', 'Close'],
 }[Astro.props.lang];
 ---
 <details id="margin">

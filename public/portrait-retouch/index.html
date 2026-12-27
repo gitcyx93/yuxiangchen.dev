@@ -168,7 +168,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; } }
 </style>
 <nav class="bar" aria-label="页内位置和语言">
-  <div class="bar-in"><span class="label">肖像后期</span><span class="label" id="where">Yahiko · 634 m</span><a class="label" href="/ja/portrait-retouch/" lang="ja" hreflang="ja">日本語</a></div>
+  <div class="bar-in"><span class="label">肖像后期</span><span class="label" id="where">弥彦山 · 634 m</span><a class="label" href="/ja/portrait-retouch/" lang="ja" hreflang="ja">日本語</a></div>
   <div class="bar-line" id="barLine"></div>
 </nav>
 <main>
@@ -189,7 +189,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         </div>
       </div>
     </div>
-    <section class="step" data-mode="whole" data-side="l" data-name="Yahiko · 634 m"><div class="copy">
+    <section class="step" data-mode="whole" data-side="l" data-name="弥彦山 · 634 m"><div class="copy">
       <p class="label">AI × Deterministic</p>
       <h1>AI 编程给确定性。<br>缺少的，生图补上。</h1>
       <div class="rows">
@@ -306,7 +306,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     <p>算的时候，请人拍取 14,800 和 18,500 的中间，每次花 2 小时：拍 1 小时，联系和来回 1 小时。自己置办每次 1 小时 45 分：拍 1 小时，修 45 分钟。手机加这个做法每次 10 分钟。除了修图的时间，这几个小时数都是估的。学布光和修图的时间没有算。1,200 日元接近 2026 年度日本<a href="https://www.mhlw.go.jp/stf/newpage_75950.html">最低工资的全国平均 1,177 日元</a>。</p>
     <div class="ends">
       <button type="button" id="again">回到开头，再拖一次</button>
-      <a href="/photo-editing/">上一篇：第一个修图的人</a>
+      <a href="/photo-editing/">上一篇：照片编辑简史</a>
     </div>
   </section>
 </article>
@@ -345,6 +345,21 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   }
   /* 融合：O = I + Σ w·clamp(D − I)。分割线左边保持原图 */
   let fx = null, orig = false;
+  const controls = ['mLow', 'mMid', 'mHigh', 'cN', 'cW'];
+  const params = new URLSearchParams(location.search);
+  for (const id of controls) if (params.has(id)) $(id).value = params.get(id);
+  const switcher = document.querySelector('.bar-in a[hreflang]');
+  switcher.addEventListener('click', () => {
+    const url = new URL(switcher.href);
+    for (const id of controls) url.searchParams.set(id, $(id).value);
+    const step = [...spacers, ...sections].findLastIndex(s => s.getBoundingClientRect().top <= innerHeight / 2);
+    if (step > 0) url.searchParams.set('step', step);
+    else url.searchParams.delete('step');
+    switcher.href = url.href;
+  });
+  if (params.has('step')) window.addEventListener('load', () => {
+    [...spacers, ...sections][Number(params.get('step'))]?.scrollIntoView({block: 'center'});
+  });
   const knobs = ['mLow', 'mMid', 'mHigh'], presets = [...document.querySelectorAll('[data-preset]')];
   const GAIN = [0.3, 0.9, 1.4], LIMIT = [16, 16, 14];
   function fuse() {

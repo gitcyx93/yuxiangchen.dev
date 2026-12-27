@@ -8,8 +8,8 @@ export function getStaticPaths() {
 const { lang } = Astro.props;
 const t = {
   zh: { name:'风铃来信', ring:'轻碰风铃，听一声。', note:'夏夜', write:'在纸条上写几个字', copy:'复制带字的链接', copied:'链接已复制', manual:'选中后复制链接', quiet:'浏览器未能播放铃声。' },
-  en: { name:'A wind chime by post', ring:'Tap the bell to hear it ring.', note:'Summer night', write:'Write a short note', copy:'Copy link with note', copied:'Link copied', manual:'Select and copy the link', quiet:'The browser couldn’t play the bell.' },
-  ja: { name:'風鈴だより', ring:'風鈴に触れて鳴らしてみよう。', note:'夏の夜', write:'短冊にひと言', copy:'ひと言入りのリンクをコピー', copied:'コピーしました', manual:'リンクを選んでコピー', quiet:'音を再生できませんでした。' },
+  en: { name:'A wind chime by post', ring:'Tap the bell to hear it ring.', note:'Summer night', write:'Write a short note', copy:'Copy link with note', copied:'Link copied', manual:'Select and copy the link', quiet:'The browser couldn’t play the sound.' },
+  ja: { name:'風鈴だより', ring:'風鈴に触れて鳴らしてみましょう。', note:'夏の夜', write:'短冊にひと言', copy:'リンクをコピー', copied:'コピーしました', manual:'リンクを選んでコピー', quiet:'音を再生できませんでした。' },
 }[lang];
 const lights = [[6,69,38],[3,78,16],[21,77,19],[32,72,32],[73,63,24],[82,71,51],[88,67,16],[94,76,26],[18,68,42],[68,82,18],[36,84,13],[91,55,14],[7,58,10],[25,82,9],[90,85,46],[85,87,18],[58,77,12],[13,79,24]];
 ---

@@ -8,7 +8,7 @@ import { DICT, LANGS, detectLang, type Lang } from './i18n';
 type Sample = {
   id: string;
   speaker: string;
-  condition: string;
+  windowOpen: boolean;
   channel: string;
   seconds: number;
   before: string;
@@ -20,7 +20,7 @@ const SAMPLES: Sample[] = [
   {
     id: 's1',
     speaker: 'p226',
-    condition: 'Office1 · ClosedWindow',
+    windowOpen: false,
     channel: 'ch1',
     seconds: 10,
     before: '/audio/takeweave/s1-before.m4a',
@@ -30,7 +30,7 @@ const SAMPLES: Sample[] = [
   {
     id: 's2',
     speaker: 'p230',
-    condition: 'Office1 · OpenedWindow',
+    windowOpen: true,
     channel: 'ch4',
     seconds: 10,
     before: '/audio/takeweave/s2-before.m4a',
@@ -40,7 +40,7 @@ const SAMPLES: Sample[] = [
   {
     id: 's3',
     speaker: 'p239',
-    condition: 'Office1 · OpenedWindow',
+    windowOpen: true,
     channel: 'ch8',
     seconds: 10,
     before: '/audio/takeweave/s3-before.m4a',
@@ -50,7 +50,7 @@ const SAMPLES: Sample[] = [
   {
     id: 's4',
     speaker: 'p254',
-    condition: 'Office1 · OpenedWindow',
+    windowOpen: true,
     channel: 'ch5',
     seconds: 10,
     before: '/audio/takeweave/s4-before.m4a',
@@ -60,7 +60,7 @@ const SAMPLES: Sample[] = [
   {
     id: 's5',
     speaker: 'p244',
-    condition: 'Office1 · OpenedWindow',
+    windowOpen: true,
     channel: 'ch2',
     seconds: 10,
     before: '/audio/takeweave/s5-before.m4a',
@@ -412,7 +412,7 @@ function Compare({ lang }: { lang: Lang }) {
                 <span className="tw-sample-txt">
                   <span className="tw-sample-sp">{s.speaker}</span>
                   <span className="tw-sample-cond">
-                    {s.condition} · {s.channel}
+                    {lang === 'zh' ? `办公室 1 · ${s.windowOpen ? '开窗' : '关窗'}` : `Office 1 · Window ${s.windowOpen ? 'open' : 'closed'}`} · {s.channel}
                   </span>
                 </span>
               </button>
@@ -468,7 +468,7 @@ function Compare({ lang }: { lang: Lang }) {
           className="tw-scrub"
           role="slider"
           tabIndex={0}
-          aria-label="progress"
+          aria-label={lang === 'zh' ? '播放进度' : 'Playback progress'}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
@@ -569,7 +569,7 @@ function BringYourOwn({ lang }: { lang: Lang }) {
   const [mode, setMode] = useState<'upload' | 'record'>('upload');
   const [a, setA] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<'errDecode' | 'errSize' | 'errMic' | null>(null);
   const [drag, setDrag] = useState(false);
   const [rec, setRec] = useState(false);
   const [level, setLevel] = useState(0);
@@ -620,7 +620,7 @@ function BringYourOwn({ lang }: { lang: Lang }) {
         return next;
       });
     } catch {
-      setErr(t.errDecode);
+      setErr('errDecode');
     } finally {
       setBusy(false);
     }
@@ -629,7 +629,7 @@ function BringYourOwn({ lang }: { lang: Lang }) {
   const onFile = useCallback(
     (f: File | undefined) => {
       if (!f) return;
-      if (f.size > 40 * 1024 * 1024) return setErr(t.errSize);
+      if (f.size > 40 * 1024 * 1024) return setErr('errSize');
       void analyse(f, f.name);
     },
     [analyse, t]
@@ -672,7 +672,7 @@ function BringYourOwn({ lang }: { lang: Lang }) {
       setSecs(0);
       timer.current = window.setInterval(() => setSecs((x) => x + 1), 1000);
     } catch {
-      setErr(t.errMic);
+      setErr('errMic');
       cleanup();
     }
   }, [analyse, cleanup, t]);
@@ -785,7 +785,7 @@ function BringYourOwn({ lang }: { lang: Lang }) {
 
       {err && (
         <p className="tw-alert" role="alert">
-          {err}
+          {t[err]}
         </p>
       )}
 
@@ -904,7 +904,7 @@ export default function Page() {
   return (
     <>
       <header className="tw-nav">
-        <a className="tw-brand" href="/">
+        <a className="tw-brand" href={lang === 'en' ? '/en/' : '/'}>
           <WeaveMark />
           Takeweave
         </a>
@@ -1013,7 +1013,7 @@ export default function Page() {
 
       <footer className="tw-foot">
         <span>{d.foot}</span>
-        <a href="/">yuxiangchen.dev</a>
+        <a href={lang === 'en' ? '/en/' : '/'}>yuxiangchen.dev</a>
       </footer>
     </>
   );

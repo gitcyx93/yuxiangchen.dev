@@ -22,7 +22,7 @@ export function printSeal(ctx, bits) {
   ctx.restore();
 }
 
-export function createSeal(changed) {
+export function createSeal(changed, initial) {
   const block = document.querySelector('#block');
   const cells = [...block.children];
   const undo = document.querySelector('#undo');
@@ -30,7 +30,7 @@ export function createSeal(changed) {
   const stamp = document.createElement('canvas');
   stamp.width = stamp.height = 560;
   const ink = stamp.getContext('2d');
-  let bits = pattern(peak);
+  let bits = /^[01]{49}$/.test(initial) ? [...initial].map(v => v === '1') : pattern(peak);
   const history = [];
   function draw() {
     ink.clearRect(0,0,560,560);

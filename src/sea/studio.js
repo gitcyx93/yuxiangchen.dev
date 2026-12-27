@@ -5,7 +5,14 @@ import { coast } from './coast.js';
 const view = document.querySelector('#view');
 const ctx = view.getContext('2d');
 const sun = document.querySelector('#sun');
-const readSeal = createSeal(paint);
+const params = new URLSearchParams(location.search);
+if (params.has('sun')) sun.value = params.get('sun');
+const readSeal = createSeal(paint, params.get('seal'));
+document.querySelectorAll('nav a[hreflang]').forEach(link => {
+  link.addEventListener('click', () => {
+    link.search = new URLSearchParams({sun: sun.value, seal: readSeal().map(Number).join('')});
+  });
+});
 const snapshot = () => ({ phase:sun.valueAsNumber, bits:readSeal() });
 function render(context, {phase,bits}) {
   coast(context,phase);

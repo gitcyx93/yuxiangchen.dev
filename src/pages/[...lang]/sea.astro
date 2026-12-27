@@ -10,18 +10,19 @@ const home = Astro.params.lang ? `/${lang}/` : '/';
 const t = {
   zh: ['首页','拖动太阳，直到入夜。','太阳的位置','海上的落日与灯塔','回到日落'],
   ja: ['ホーム','太陽を動かして、夜まで。','太陽の位置','海に沈む夕日と灯台','夕日に戻す'],
-  en: ['Home','Drag the sun into the night.','Sun position','Sunset and a lighthouse by the sea','Sunset']
+  en: ['Home','Drag the sun into the night.','Sun position','Sunset and a lighthouse by the sea','Back to sunset']
 }[lang]!;
 ---
-<html lang={lang}>
+<html lang={lang === 'zh' ? 'zh-CN' : lang}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content={t[1]} />
   <title>{names[lang]} · yuxiangchen.dev</title>
 </head>
 <body>
   <main>
-    <nav><a href={home}>← {t[0]}</a><span>{Object.entries({zh:'中文',ja:'日本語',en:'English'}).map(([l,label]) => l === lang ? <b>{label}</b> : <a lang={l} href={`${l==='zh'?'':'/'+l}/sea/`}>{label}</a>)}</span></nav>
+    <nav aria-label={{zh:'语言与导航', ja:'言語とナビゲーション', en:'Language and navigation'}[lang]}><a href={home}>← {t[0]}</a><span>{Object.entries({zh:'中文',en:'English',ja:'日本語'}).map(([l,label]) => l === lang ? <b aria-current="page">{label}</b> : <a lang={l === 'zh' ? 'zh-CN' : l} hreflang={l === 'zh' ? 'zh-CN' : l} href={`${l==='zh'?'':'/'+l}/sea/`}>{label}</a>)}</span></nav>
     <header><h1>{names[lang]}</h1><button id="reset">↺ {t[4]}</button></header>
     <figure>
       <canvas id="view" width="1440" height="900" aria-label={t[3]}></canvas>

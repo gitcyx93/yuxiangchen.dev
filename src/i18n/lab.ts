@@ -14,6 +14,6 @@ export function subPath(lang: Lang, slug: LabSlug): string {
 
 export const LAB_NAV: Record<Lang, { home: string; langsLabel: string; htmlLang: string; langName: string }> = {
   zh: { home: '首页', langsLabel: '语言', htmlLang: 'zh-CN', langName: '中文' },
-  en: { home: 'Home', langsLabel: 'Language', htmlLang: 'en', langName: 'EN' },
+  en: { home: 'Home', langsLabel: 'Language', htmlLang: 'en', langName: 'English' },
   ja: { home: 'ホーム', langsLabel: '言語', htmlLang: 'ja', langName: '日本語' },
 };

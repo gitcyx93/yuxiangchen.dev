@@ -97,6 +97,10 @@ const t = {
   };
   window.addEventListener('hashchange', readBoard);
   readBoard();
+  if (new URLSearchParams(location.search).has('preview')) preview(true);
+  document.querySelectorAll<HTMLAnchorElement>('.langs a').forEach(link => {
+    link.addEventListener('click', () => { link.search = picture.hidden ? '' : '?preview'; });
+  });
 </script>
 <style>
   header,footer,footer div { display:flex; justify-content:space-between; align-items:center; gap:var(--gap-tight); flex-wrap:wrap }

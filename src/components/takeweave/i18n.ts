@@ -2,7 +2,7 @@ export type Lang = 'zh' | 'en';
 
 export const LANGS: { code: Lang; label: string }[] = [
   { code: 'zh', label: '中文' },
-  { code: 'en', label: 'EN' },
+  { code: 'en', label: 'English' },
 ];
 
 /** 跟随访问者的系统 / 浏览器语言，中文以外一律英文 */
@@ -236,7 +236,7 @@ const en: Dict = {
       { k: 'Output', v: '48 kHz mono' },
     ],
     factsNote:
-      'The product default is 85%, adjustable from 75% to 100% in steps of 5. Every sample on this page uses 100%.',
+      'The product default is 85%, adjustable from 75% to 100% in 5% steps. Every sample on this page uses 100%.',
   },
   listen: {
     num: '01',

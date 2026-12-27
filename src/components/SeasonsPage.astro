@@ -26,7 +26,7 @@ const REELS: Reel[] = [
     src: '/niigata/takada-yozakura.html',
     thumb: '/niigata/thumbs/takada-yozakura.webp',
     season: { zh: '春', en: 'Spring', ja: '春' },
-    title: { zh: '高田夜樱', en: 'Takada Night Sakura', ja: '高田の夜桜' },
+    title: { zh: '高田夜樱', en: 'Takada night blossoms', ja: '高田の夜桜' },
     place: { zh: '上越 · 高田城址', en: 'Joetsu · Takada Castle', ja: '上越・高田城址' },
     accent: '#c97b84',
   },
@@ -36,7 +36,7 @@ const REELS: Reel[] = [
     src: '/niigata/nagaoka-hanabi.html',
     thumb: '/niigata/thumbs/nagaoka-hanabi.webp',
     season: { zh: '夏', en: 'Summer', ja: '夏' },
-    title: { zh: '长冈花火', en: 'Nagaoka Fireworks', ja: '長岡花火' },
+    title: { zh: '长冈花火', en: 'Nagaoka fireworks', ja: '長岡花火' },
     place: { zh: '长冈 · 信浓川', en: 'Nagaoka · Shinano River', ja: '長岡・信濃川' },
     accent: '#c98842',
   },
@@ -46,8 +46,8 @@ const REELS: Reel[] = [
     src: '/niigata/yahiko.html',
     thumb: '/niigata/thumbs/yahiko.webp',
     season: { zh: '秋', en: 'Autumn', ja: '秋' },
-    title: { zh: '弥彦山海', en: 'Yahiko Autumn', ja: '弥彦の秋' },
-    place: { zh: '弥彦 · 红叶谷与山顶', en: 'Yahiko · Ridge & Sea', ja: '弥彦・もみじ谷と山頂' },
+    title: { zh: '弥彦山海', en: 'Yahiko in autumn', ja: '弥彦の秋' },
+    place: { zh: '弥彦 · 红叶谷与山顶', en: 'Yahiko · Momiji Valley & Summit', ja: '弥彦・もみじ谷と山頂' },
     accent: '#a34a29',
   },
   {
@@ -56,8 +56,8 @@ const REELS: Reel[] = [
     src: '/niigata/yuzawa.html',
     thumb: '/niigata/thumbs/yuzawa.webp',
     season: { zh: '冬', en: 'Winter', ja: '冬' },
-    title: { zh: '越后汤泽', en: 'Echigo-Yuzawa Snow', ja: '越後湯沢 雪国' },
-    place: { zh: '汤泽 · 雪国夜色', en: 'Yuzawa · Snow Country', ja: '湯沢・雪国' },
+    title: { zh: '越后汤泽', en: 'Echigo-Yuzawa snow', ja: '越後湯沢 雪国' },
+    place: { zh: '汤泽 · 雪国夜色', en: 'Yuzawa · Snow country at night', ja: '湯沢・雪の夜景' },
     accent: '#5c7c99',
   },
 ];
@@ -99,20 +99,20 @@ const COPY: Record<
     close: '收起',
     prev: '上一幕',
     next: '下一幕',
-    reducedPrompt: '系统开启了“减少动态效果”，当前显示静帧。',
+    reducedPrompt: '系统开启了「减少动态效果」，当前显示静帧。',
     playMotion: '仍要播放动画',
-    keysHint: '1–4 切季节 · ← → 换片 · L 开关灯 · Esc 收回',
+    keysHint: '1–4 切季节 · ← → 换片 · L 开关灯 · Esc 收起',
   },
   en: {
-    pageTitle: 'Four-Season Light Table — Chen Yuxiang',
+    pageTitle: 'Seasons light table — Chen Yuxiang',
     desc: 'Four short films from Niigata: Takada sakura, Nagaoka fireworks, Yahiko autumn, Echigo-Yuzawa snow.',
     kicker: 'Niigata',
-    heading: 'Four-Season Light Table',
+    heading: 'Seasons light table',
     lead: 'Pick a slide. The lights will dim as the film begins.',
     playLabel: 'Screen',
     dimLabel: 'Dim room',
     lightLabel: 'Lights on',
-    standalone: 'Open',
+    standalone: 'Open full page',
     unavailable: 'The film couldn’t load.',
     retry: 'Try again',
     close: 'Close',
@@ -131,7 +131,7 @@ const COPY: Record<
     playLabel: '上映',
     dimLabel: '暗くする',
     lightLabel: '明るくする',
-    standalone: '開く',
+    standalone: '別ページで開く',
     unavailable: '映像を読み込めませんでした。',
     retry: 'もう一度試す',
     close: '閉じる',
@@ -139,7 +139,7 @@ const COPY: Record<
     next: '次へ',
     reducedPrompt: '「視差効果を減らす」が有効なため静止画を表示しています。',
     playMotion: 'アニメーションを再生',
-    keysHint: '1–4 季節 · ← → 切替 · L 照明 · Esc 閉じる',
+    keysHint: '1–4 季節・← → 切替・L 照明・Esc 閉じる',
   },
 };
 
@@ -179,7 +179,7 @@ const t = COPY[lang];
           <span class="mount-frame">
             <img
               src={reel.thumb}
-              alt={`${reel.season[lang]} · ${reel.title[lang]}`}
+              alt={`${reel.season[lang]}${lang === 'ja' ? '・' : ' · '}${reel.title[lang]}`}
               width="540"
               height="960"
               loading="eager"
@@ -234,7 +234,7 @@ const t = COPY[lang];
         </template>
       </div>
 
-      <nav class="strip" aria-label={t.heading}>
+      <nav class="strip" aria-label={{zh:'四季片单', en:'Season reels', ja:'季節の切り替え'}[lang]}>
         {
           REELS.map((reel, idx) => (
             <button
@@ -245,7 +245,7 @@ const t = COPY[lang];
             >
               <img src={reel.thumb} alt="" width="72" height="128" loading="lazy" />
               <span>
-                <small>{reel.num} · {reel.season[lang]}</small>
+                <small>{reel.num}{lang === 'ja' ? '・' : ' · '}{reel.season[lang]}</small>
                 <b>{reel.title[lang]}</b>
               </span>
             </button>
@@ -285,8 +285,17 @@ const t = COPY[lang];
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let activeIndex = -1;
-      let darkRoom = true;
-      let allowMotion = !prefersReduced;
+      const view = new URLSearchParams(location.search);
+      let darkRoom = view.get('light') !== 'on';
+      let allowMotion = !prefersReduced || view.get('motion') === 'on';
+      for (const link of document.querySelectorAll('.langs a')) {
+        link.addEventListener('click', () => {
+          const next = new URL(link.href);
+          next.searchParams.set('light', darkRoom ? 'off' : 'on');
+          if (prefersReduced && allowMotion) next.searchParams.set('motion', 'on');
+          link.href = next.href;
+        });
+      }
 
       function syncRoomLight() {
         const isDark = activeIndex >= 0 && darkRoom;
@@ -829,6 +838,9 @@ const t = COPY[lang];
     }
 
     .stage-wrap { scroll-margin-top: 12px; }
+    @media (max-width: 480px) {
+      nav.strip { grid-template-columns: 1fr; }
+    }
     .strip-item { min-width: 0; overflow-wrap: anywhere; }
     .keys-hint {
       position: relative;

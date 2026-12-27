@@ -40,7 +40,9 @@ button { font: inherit; color: inherit; }
 #tabs b { display: block; font-weight: 600; line-height: 1.25; }
 #tabs small { display: block; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
 #tabs [aria-selected=true] small { color: #CFC8B8; }
-#tabs #lang { flex: 0 0 auto; justify-content: center; font-weight: 600; }
+.tab-row { display: flex; align-items: center; }
+#tabs { flex: 1; }
+#lang { flex: none; margin: 10px 16px 0 0; padding: 8px; background: none; color: inherit; font: inherit; border: 1px solid var(--key-edge); border-radius: 9px; cursor: pointer; }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 36px; padding: 18px 28px 20px; }
 #stage { display: flex; flex-direction: column; }
@@ -158,7 +160,7 @@ td { font-weight: 600; }
 </style>
 </head>
 <body>
-<nav id="tabs" role="tablist"></nav>
+<div class="tab-row"><nav id="tabs" role="tablist"></nav><button id="lang" type="button"></button></div>
 <main>
   <section id="stage">
     <header>
@@ -411,13 +413,13 @@ td { font-weight: 600; }
   const $ = (id) => document.getElementById(id);
   const TXT = {
     cash: ['只算现金', '現金だけ'], time: ['加上时间', '時間も含む'],
-    assume: ['假设', '前提'], out: ['没算进去的', '計算に入れていないもの'], reset: ['恢复原值', '元に戻す'],
+    assume: ['假设', '前提'], out: ['没算进去的', '計算に入れていないもの'], reset: ['恢复原值', '初期値に戻す'],
     found: ['查到', '調査'], guess: ['估算', '見積'], mine: ['你改的', '変更'],
     never: ['收不回来', '回収できない'], always: ['一直划算', '常に得'], over: ['20 年以上', '20年以上'],
     month: ['个月', 'か月'], atleast: ['至少', '最低'], wan: ['万', '万'],
     even: ['收回成本', '損益ゼロ'], sell: ['卖掉', '売却'], sellAt: ['这时卖掉能拿回', 'この時点の売却額'],
     price: ['购入价', '購入価格'], horizon: ['打算用多久', '使う期間'], curve: ['净收益，拖它反推用量', '純益（ドラッグで使用量を逆算）'],
-    lang: ['日', '中'],
+    lang: ['日本語', '中文'],
     tco: ['总持有成本', '総保有コスト'], per: ['月均成本', '月あたりコスト'], pb: ['回本时间', '回収期間'], roi: ['投资回报率', '投資収益率'], npv: ['净现值', '正味現在価値'],
     tcoTip: ['TCO：付出去的所有现金，减去最后转卖拿回的。', 'TCO：支払った現金の合計から、最後の売却額を引いたもの。'],
     perTip: ['总持有成本 ÷ 使用月数。', '総保有コスト ÷ 使用月数。'],
@@ -447,11 +449,11 @@ td { font-weight: 600; }
   const num = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d });
   const wan = (v, sign) => {
     const a = Math.abs(v) / 1e4, s = v < -49 ? '−' : sign && v > 49 ? '+' : '';
-    return s + num(a, a >= 100 ? 0 : 1) + ' ' + t('wan');
+    return s + num(a, a >= 100 ? 0 : 1) + (L ? '' : ' ') + t('wan');
   };
   const up = (v, d) => { const k = 10 ** d; return Math.ceil(v * k - 1e-9) / k; }; // 门槛往上取整，说「至少」才不会错
   const months = (m) => (m === Infinity ? null : m > 240 ? undefined : Math.max(0, up(m, 0)));
-  const uText = (u, c = cur, d = c.u.digits) => `${num(u, d)} ${c.u.unit[L]}`;
+  const uText = (u, c = cur, d = c.u.digits) => `${num(u, d)}${L ? '' : ' '}${c.u.unit[L]}`;
   function answer(c, r) { // → [前缀, 数, 单位]
     if (c.answer === 'payback') {
       const m = months(r.payback);
@@ -466,6 +468,7 @@ td { font-weight: 600; }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   function build() {
     document.documentElement.lang = L ? 'ja' : 'zh-CN';
+    document.title = L ? '買うか買わないか' : '买还是不买';
     const tabs = $('tabs'); tabs.replaceChildren();
     for (const c of cases) {
       const b = el('button'); b.id = 'tab-' + c.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', c === cur);
@@ -473,10 +476,9 @@ td { font-weight: 600; }
       const s = el('span'); s.append(el('b', '', c.name[L]), el('small')); b.append(s);
       b.onclick = () => go(c); tabs.append(b);
     }
-    const lb = el('button', '', t('lang')); lb.id = 'lang'; lb.lang = L ? 'zh-CN' : 'ja';
+    const lb = $('lang'); lb.textContent = t('lang'); lb.lang = L ? 'zh-CN' : 'ja';
     lb.setAttribute('aria-label', L ? '中文' : '日本語');
     lb.onclick = () => { L = 1 - L; try { localStorage.setItem('cw-lang', L); } catch {} build(); render(); };
-    tabs.append(lb);
 
     $('q').textContent = cur.q[L]; $('vs').textContent = cur.vs[L];
     $('uname').textContent = cur.u.name[L]; $('umax').textContent = num(cur.u.max);
@@ -519,13 +521,13 @@ td { font-weight: 600; }
     const p = P(), e = M.evaluate(cur, p);
     for (const c of cases) {
       const x = answer(c, M.evaluate(c, P(c)).time);
-      $('tab-' + c.id).querySelector('small').textContent = x.filter(Boolean).join(' ');
+      $('tab-' + c.id).querySelector('small').textContent = x.filter(Boolean).join(L ? '' : ' ');
     }
     for (const k of ['cash', 'time']) {
       const [pre, n, unit] = answer(cur, e[k]), big = $('a-' + k).children[1], sub = $('a-' + k).children[2];
       big.replaceChildren();
-      if (pre) big.append(el('span', '', pre + ' '));
-      big.append(n); if (unit) big.append(el('span', '', ' ' + unit));
+      if (pre) big.append(el('span', '', pre + (L ? '' : ' ')));
+      big.append(n); if (unit) big.append(el('span', '', (L ? '' : ' ') + unit));
       sub.replaceChildren(L ? `${p.T}か月使うと ` : `用 ${p.T} 个月 `, el('b', '', wan(e[k].net, true) + (L ? '円' : '日元')));
       // 用量尺
       const be = e[k].breakeven, pos = Math.min(be / cur.u.max, 1) * 100, off = be > cur.u.max;
@@ -548,7 +550,7 @@ td { font-weight: 600; }
 
     const cell = (r, i, v) => { $('r-' + r).cells[i].textContent = v; };
     const yen = L ? '円' : '日元';
-    cell('tco', 1, wan(e.tco) + yen); cell('per', 1, num(Math.round(e.perMonth / 10) * 10) + ' ' + yen);
+    cell('tco', 1, wan(e.tco) + yen); cell('per', 1, num(Math.round(e.perMonth / 10) * 10) + (L ? '' : ' ') + yen);
     ['cash', 'time'].forEach((k, i) => {
       const m = months(e[k].payback);
       cell('pb', i + 1, M.price(p) === 0 ? '—' : m === null ? t('never') : m === undefined ? t('over') : `${num(m)} ${t('month')}`);

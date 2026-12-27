@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>弥彦｜秋日山海 v16</title>
+<title>弥彦山海</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0a1018;color:#ece4d6;font-family:"Microsoft YaHei",system-ui,sans-serif}body{display:flex;justify-content:center;align-items:center;padding:28px;gap:52px;min-height:100vh;background:radial-gradient(ellipse at 35% 50%,#192533,#0a1018 70%)}
 .film{position:relative;flex:none;width:min(42vw,calc((100vh - 56px)*9/16));aspect-ratio:9/16;box-shadow:0 30px 100px #0008;border:1px solid #c2a67b22;border-radius:3px;overflow:hidden;background:#080f21}canvas{width:100%;height:100%;display:block;cursor:pointer}.panel{width:355px;flex:none}.eyebrow{font-size:10px;letter-spacing:3px;color:#ad9476;margin-bottom:22px}h1{font-size:31px;line-height:1.55;font-weight:400;letter-spacing:2px;margin:0 0 15px}.intro{font-size:13px;color:#9ea8af;line-height:2;margin:0 0 30px}.control{border-top:1px solid #ffffff1a;padding-top:20px}.buttons{display:flex;align-items:center;gap:10px}button{font:inherit;font-size:12px;color:#c9d0d1;background:#ffffff07;border:1px solid #ffffff19;border-radius:4px;padding:9px 15px;cursor:pointer}button:hover{border-color:#c5a474;color:#f7ead4}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #dcac70;outline-offset:4px}#play{background:#c0a177;color:#101822;border:0;min-width:72px}#clock{font:11px ui-monospace,monospace;color:#92a1ae;margin-left:auto}input{width:100%;margin:23px 0 15px;accent-color:#c0a177;height:3px;cursor:pointer}.chapters{display:flex;gap:7px;flex-wrap:wrap}.chapters button{border:0;padding:8px 10px;color:#8b9ba8;background:#ffffff04}.chapters small{display:block;font:10px monospace;color:#bd9c74;margin-bottom:5px}details{margin-top:35px;border-top:1px solid #ffffff10;padding-top:18px;font-size:11px;color:#82929e;line-height:1.9}summary{cursor:pointer;color:#a4afb5}details p{margin:13px 0}a{color:#b6a487;text-decoration:none}.credit{font-size:10px;color:#536574;letter-spacing:1px;margin-top:28px}
@@ -12,8 +12,8 @@
 </style>
 </head>
 <body>
-<main class="film" aria-label="弥彦秋日山海插画短片"><canvas id="c" width="1080" height="1920" aria-label="红叶谷夜景、杉林神社、缆车上山与 山顶看海，点击可暂停">您的浏览器不支持画布动画。</canvas></main>
-<aside class="panel"><div class="eyebrow">新潟四季 · 秋 / V15</div><h1>在弥彦<br>上山看海 入夜看秋</h1><p class="intro">红叶谷亮灯的夜晚，杉林深处的神社，<br>坐缆车上山，在山顶看太阳沉进日本海。</p><div class="control"><div class="options" role="group" aria-label="选择开场方案"><button data-opening="A" aria-pressed="true">A · 当前方案</button><button data-opening="C" aria-pressed="false">C · 历史对照</button></div><p id="opening-note" aria-live="polite" style="font-size:12px;line-height:1.8;color:#c1c6c4">A：从导览图进入夜里的观月桥。</p><div class="buttons"><button id="play">暂停</button><button id="restart">重播</button><button id="watch-end">看后半段</button><span id="clock">0.0 / 22.8 秒</span></div><input id="seek" aria-label="播放位置（秒）" type="range" min="0" max="22.79" step="0.01" value="0"><div class="chapters"><button data-time="0" data-legacy="0"><small>0 秒</small>全景导览</button><button data-time="3.6" data-legacy="0"><small>3.6 秒</small>红叶谷夜景</button><button data-time="7" data-legacy="4"><small>7 秒</small>杉林鸟居</button><button data-time="10.2" data-legacy="8"><small>10.2 秒</small>林中拜殿</button><button data-time="13.6" data-legacy="8"><small>13.6 秒</small>缆车上山</button><button data-time="16.8" data-legacy="13"><small>16.8 秒</small>山顶日落</button></div></div><div class="credit" id="duration-note">弥彦 · 秋日山海 v16　/　22.8 秒</div><div class="sources">画面方案，尚未定稿 · 风格化实景参考<br><a href="https://yahikoyama-ropeway.jp/ropeway/" target="_blank" rel="noopener">缆车运营方实景</a> · <a href="https://niigata-kankou.or.jp/spot/detail_7462.html" target="_blank" rel="noopener">新潟县山顶海景</a></div><div class="sources"><a href="https://www.yahiko-jinjya.or.jp/meguru/ichinotorii/index.html" target="_blank" rel="noopener">神社官方：一之鸟居</a> · <a href="https://www.yahiko-jinjya.or.jp/meguru/gosyaden/index.html" target="_blank" rel="noopener">拜殿实景</a><br>全景导览 → 红叶谷 → 杉林神社 → 缆车 → 山顶日落。<br>交通：燕三条站至弥彦站，JR参考车程33–42分钟；换乘等待另计，请查当日班次。<br>红叶通常在11月，随当年天气变化。日落范围参考2026年11月新潟市天文历，非弥彦山顶精确预报。<br><a href="https://www.e-yahiko.com/access/" target="_blank" rel="noopener">交通参考</a> · <a href="https://niigata-kankou.or.jp/spot/detail_7482.html" target="_blank" rel="noopener">红叶季参考</a> · <a href="https://eco.mtk.nao.ac.jp/koyomi/dni/2026/s1611.html.en" target="_blank" rel="noopener">国立天文台日落表</a></div></aside>
+<main class="film" aria-label="弥彦秋日山海插画短片"><canvas id="c" width="1080" height="1920" aria-label="红叶谷夜景、杉林神社、缆车上山与山顶看海，点击可暂停">您的浏览器不支持画布动画。</canvas></main>
+<aside class="panel"><div class="eyebrow">新潟四季 · 秋</div><h1>在弥彦<br>上山看海 入夜看秋</h1><p class="intro">红叶谷亮灯的夜晚，杉林深处的神社，<br>坐缆车上山，在山顶看太阳沉进日本海。</p><div class="control"><div class="buttons"><button id="play">暂停</button><button id="restart">重播</button><button id="watch-end">看后半段</button><span id="clock">0.0 / 22.8 秒</span></div><input id="seek" aria-label="播放位置（秒）" type="range" min="0" max="22.79" step="0.01" value="0"><div class="chapters"><button data-time="0" data-legacy="0"><small>0 秒</small>全景导览</button><button data-time="3.6" data-legacy="0"><small>3.6 秒</small>红叶谷夜景</button><button data-time="7" data-legacy="4"><small>7 秒</small>杉林鸟居</button><button data-time="10.2" data-legacy="8"><small>10.2 秒</small>林中拜殿</button><button data-time="13.6" data-legacy="8"><small>13.6 秒</small>缆车上山</button><button data-time="16.8" data-legacy="13"><small>16.8 秒</small>山顶日落</button></div></div><div class="credit" id="duration-note">弥彦山海　/　22.8 秒</div><div class="sources">画面方案，尚未定稿 · 风格化实景参考<br><a href="https://yahikoyama-ropeway.jp/ropeway/" target="_blank" rel="noopener">缆车运营方实景</a> · <a href="https://niigata-kankou.or.jp/spot/detail_7462.html" target="_blank" rel="noopener">新潟县山顶海景</a></div><div class="sources"><a href="https://www.yahiko-jinjya.or.jp/meguru/ichinotorii/index.html" target="_blank" rel="noopener">神社官方：一之鸟居</a> · <a href="https://www.yahiko-jinjya.or.jp/meguru/gosyaden/index.html" target="_blank" rel="noopener">拜殿实景</a><br>全景导览 → 红叶谷 → 杉林神社 → 缆车 → 山顶日落。<br>交通：燕三条站至弥彦站，JR 参考车程 33–42 分钟；换乘等待另计，请查当日班次。<br>红叶通常在 11 月，随当年天气变化。日落范围参考 2026 年 11 月新潟市天文历，非弥彦山顶精确预报。<br><a href="https://www.e-yahiko.com/access/" target="_blank" rel="noopener">交通参考</a> · <a href="https://niigata-kankou.or.jp/spot/detail_7482.html" target="_blank" rel="noopener">红叶季参考</a> · <a href="https://eco.mtk.nao.ac.jp/koyomi/dni/2026/s1611.html.en" target="_blank" rel="noopener">国立天文台日落表</a></div></aside>
 <script>
 // 嵌入的字体（思源黑体、Sora）：只含本页用到的字，由 viz/tools/embed-font.py 生成。均为 SIL Open Font License 1.1。
 /*FONTS-START Source Han Sans SC|Sora*/
@@ -2622,16 +2622,6 @@ seek.oninput=()=>{playing=false;update(Number(seek.value));};
 document.querySelectorAll('[data-time]').forEach(el=>el.onclick=()=>{playing=false;update(Number(variant==='V6'?el.dataset.legacy:el.dataset.time));});
 document.getElementById('restart').onclick=()=>{update(0);playing=true;lastTime=0;status();};
 cv.onclick=()=>play.click();
-const openingNotes={A:'A：从导览图进入夜里的观月桥。',C:'C：红叶前景与远海的开场，作对照。'};
-function syncOpeningControls(){
- document.querySelectorAll('[data-opening]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.opening===openingVariant)));
- document.getElementById('opening-note').textContent=openingNotes[openingVariant];
-}
-document.querySelectorAll('[data-opening]').forEach(el=>el.onclick=()=>{
- openingVariant=el.dataset.opening;syncOpeningControls();lastTime=0;update(0);
- // Preserve paused/playing state so both first frames can be compared.
-});
-syncOpeningControls();
 document.getElementById('watch-end').onclick=()=>{update(variant==='V6'?8:13.6);playing=true;lastTime=0;status();};
 const descriptions={A:'从山顶步道向前轻推，近处枝叶让开，海面在层层山脊后展开。',B:'沿山顶缓缓横移，近坡与远海产生视差，夕光落在海上。',V6:'原 v6 的 Skyline 跟车结尾，保留作对照。'};
 document.querySelectorAll('[data-option]').forEach(el=>el.onclick=()=>{const previousDuration=duration();variant=el.dataset.option;playTime=playTime/previousDuration*duration();document.querySelectorAll('[data-time]').forEach(ch=>{ch.hidden=variant==='V6'&&ch.dataset.chapter==='gate';ch.querySelector('small').textContent=(variant==='V6'?ch.dataset.legacy:ch.dataset.time)+' 秒';});document.querySelectorAll('[data-option]').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));document.getElementById('option-note').textContent=descriptions[variant];update(playTime);});
@@ -2898,11 +2888,7 @@ const filmReady=Promise.all([loadFonts().catch(()=>{}),prepareLayers()]).then(()
   message.style.cssText = 'font-size:11px;line-height:1.8;color:#b5c6ba;margin:10px 0';
   message.textContent = '已暂停；画面与声音使用同一音频时钟。';
   control.appendChild(message);
-  const options = document.querySelector('.options');
-  if (options) options.style.display = 'none';
-  const openingNote = document.getElementById('opening-note');
-  if (openingNote) openingNote.style.display = 'none';
-  document.getElementById('duration-note').textContent = '弥彦 v16 修订版 · 环境音 · 22.8 秒';
+  document.getElementById('duration-note').textContent = '弥彦山海 · 环境音 · 22.8 秒';
 
   function refresh() {
     playButton.textContent = audio.paused ? '有声播放' : '暂停';
@@ -2957,7 +2943,7 @@ const filmReady=Promise.all([loadFonts().catch(()=>{}),prepareLayers()]).then(()
   audio.addEventListener('playing', refresh);
   audio.addEventListener('seeked', refresh);
   audio.addEventListener('error', () => {
-    message.textContent = '环境音读取失败；请确认使用完整生成的HTML，并尝试近期版本Chrome或Safari。';
+    message.textContent = '环境音读取失败；请确认使用完整的 HTML 文件，并尝试新版 Chrome 或 Safari。';
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.pause();

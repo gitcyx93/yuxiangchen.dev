@@ -4,9 +4,9 @@ import type { Lang } from '../i18n/about';
 interface Props { lang: Lang }
 const {lang} = Astro.props;
 const [title, intro, alt, focus, near, far, aperture, soft, sharp, zoom, wide, narrow, reset] = {
-  zh: ['窗边相机', '换个焦点，再试试把光圈开大。', '午后的窗台上放着橘子，海湾对岸有一座红白灯塔。', '对焦', '橘子', '灯塔', '光圈', '虚化', '清晰', '焦距', '广角', '拉近', '复位'],
-  ja: ['窓辺のカメラ', 'ピントを変えて、絞りを開いてみましょう。', '午後の窓辺にみかん、対岸には紅白の灯台。', 'ピント', 'みかん', '灯台', '絞り', 'ぼかす', 'くっきり', '焦点距離', '広角', '望遠', 'リセット'],
-  en: ['Window camera', 'Switch focus, then open the aperture to soften the rest of the scene.', 'An orange on a sunny windowsill, with a striped lighthouse across the bay.', 'Focus', 'Orange', 'Lighthouse', 'Aperture', 'Soft', 'Sharp', 'Focal length', 'Wide', 'Close', 'Reset'],
+  zh: ['窗边相机', '换个焦点，再试试把光圈开大。', '午后的窗台上放着橘子，海湾对岸有一座红白灯塔。', '对焦', '橘子', '灯塔', '光圈', '虚化', '清晰', '焦距', '广角', '长焦', '复位'],
+  ja: ['窓辺のカメラ', 'ピントを変えて、絞りを開いてみましょう。', '午後の窓辺にみかん、対岸には紅白の灯台。', 'ピント', 'みかん', '灯台', '絞り', 'ぼけ', 'くっきり', '焦点距離', '広角', '望遠', 'リセット'],
+  en: ['Window camera', 'Switch focus, then open the aperture to soften the rest of the scene.', 'An orange on a windowsill in the afternoon, with a red-and-white lighthouse across the bay.', 'Focus', 'Orange', 'Lighthouse', 'Aperture', 'Soft', 'Sharp', 'Focal length', 'Wide', 'Tele', 'Reset'],
 }[lang];
 ---
 <SubPage lang={lang} slug="optics" title={title} description={alt} maxWidth="68rem">
@@ -57,7 +57,7 @@ const [title, intro, alt, focus, near, far, aperture, soft, sharp, zoom, wide, n
       </fieldset>
       <label>{aperture}<output id="fstop"></output><input type="range" id="aperture" min="0" max="6" value="1"/><small>{soft}<span>{sharp}</span></small></label>
       <label>{zoom}<output id="length"></output><input type="range" id="zoom" min="35" max="65" value="40"/><small>{wide}<span>{narrow}</span></small></label>
-      <button type="reset">↺ {reset}</button>
+      <button type="reset"><span aria-hidden="true">↺</span> {reset}</button>
     </form>
   </div>
 </SubPage>

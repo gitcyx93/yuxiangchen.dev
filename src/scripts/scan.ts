@@ -10,6 +10,20 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const view = new URLSearchParams(location.search);
+const cards = (id: string) => Array.from($(id).querySelectorAll<HTMLButtonElement>('.card'));
+const selected = (id: string) => cards(id).filter(b => b.ariaPressed === 'true');
+let lx = 0.74, ly = 0.2;
+for (const link of document.querySelectorAll<HTMLAnchorElement>('.langs a[hreflang]')) {
+  link.addEventListener('click', () => {
+    link.search = new URLSearchParams({
+      object: selected('objs')[0].dataset.o!, background: selected('bgs')[0].dataset.b!,
+      film: selected('reel')[0].dataset.f!, scenes: selected('scenes').map(b => b.dataset.s).join(','),
+      x: String(lx), y: String(ly),
+    }).toString();
+  });
+}
+
 function press(group: HTMLElement, on: HTMLElement) {
   group.querySelectorAll<HTMLElement>('.card').forEach((c) => c.setAttribute('aria-pressed', String(c === on)));
 }
@@ -75,6 +89,19 @@ function picks(id: string, fn: (b: HTMLElement) => void) {
     v.ariaLabel = b.textContent!.trim();
     v.play().catch(() => {});
   });
+  const film = cards('reel').find(b => b.dataset.f === view.get('film'));
+  if (film) {
+    press(g, film);
+    v.poster = `/scan/${film.dataset.s}.webp`;
+    v.src = `/scan/${film.dataset.f}.mp4`;
+    v.ariaLabel = film.textContent!.trim();
+  }
+  const scenes = view.get('scenes')?.split(',') ?? [];
+  const wanted = cards('scenes').filter(b => scenes.includes(b.dataset.s!));
+  if (wanted.length) {
+    for (const b of wanted) if (b.ariaPressed !== 'true') b.click();
+    for (const b of selected('scenes')) if (!wanted.includes(b)) b.click();
+  }
 }
 
 /* ---- the stage ---- */
@@ -240,7 +267,10 @@ function stage() {
 
   /* the lamp hangs from the rail: sideways moves the light, down lowers it */
   const lamp = $('lamp');
-  let lx = 0.74, ly = 0.2;
+  if (view.has('x') && view.has('y')) {
+    const x = Number(view.get('x')), y = Number(view.get('y'));
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) { lx = x; ly = y; }
+  }
   const light = () => {
     lamp.style.left = `${lx * 100}%`;
     lamp.style.setProperty('--cord', `${(el.clientWidth > 760 ? 24 : 14) + ly * el.clientHeight * 0.36}px`);
@@ -278,6 +308,9 @@ function stage() {
   light();
   dress();
   loop();
-  return show('bowl').then(() => load('shoe'));
+  cards('bgs').find(b => b.dataset.b === view.get('background'))?.click();
+  const shoe = view.get('object') === 'shoe';
+  if (shoe) press(og, cards('objs').find(b => b.dataset.o === 'shoe')!);
+  return show(shoe ? 'shoe' : 'bowl').then(() => load(shoe ? 'bowl' : 'shoe'));
 }
 Promise.resolve().then(stage).catch(console.error);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>怎么买</title>
+<title>划算计算器</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* 颜色 → 含义。一个颜色只表达一件事，两页通用。
@@ -387,6 +387,13 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 #books .status.bad { color: var(--ink); font-weight: 600; }
 
 /* 窄屏：状态另起一行 */
+@media (max-width: 480px) {
+  #books > .btn, #books .now { padding-inline: 5px; font-size: 14px; }
+  #books .now { gap: 5px; max-width: 40vw; }
+  #books .drop:first-child .now { max-width: clamp(65px, 100vw - 276px, 180px); }
+  #books .now::after { flex: none; }
+  #books .now > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 @media (max-width: 900px) { #books { flex-wrap: wrap; gap: 6px 8px; } #books .status { flex-basis: 100%; } }
 @media (max-width: 900px) { body > header { position: relative; } #money { position: static; } #money .card { left: 14px; right: 14px; width: auto; max-width: none; } }
 </style>
@@ -511,8 +518,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "每月多": "毎月の伸び",
     "这个月 {0} 次": "この月 {0}回",
     "总览": "全体",
-    "加项目": "プロジェクトを追加",
-    "项目": "プロジェクト",
+    "加项目": "収入源を追加",
+    "项目": "収入源",
     "日元/个": "円/本",
     "看哪个月": "表示する月",
     "支出": "支出",
@@ -522,7 +529,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "每天获客费": "1日の集客費",
     "每天材料和交通": "1日の材料費・交通費",
     "每月做出": "毎月つくる数",
-    "个": "個",
+    "个": "本",
     "每月加快": "毎月のペースアップ",
     "收入下个月还剩": "翌月に残る収入",
     "每月花的时间": "毎月かける時間",
@@ -544,11 +551,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "{0} 个月内还是亏的": "{0}か月たっても赤字",
     "第 {0} 个月起不亏": "{0}か月目から黒字",
     "第 {0} 个月的收入": "{0}か月目の収入",
-    "要干 {0} 小时": "作業 {0}時間",
-    "{0} 个月一共要垫 {1}": "{0}か月の持ち出し {1}円",
-    "不亏之前一共要垫 {0}": "黒字までの持ち出し {0}円",
+    "要干 {0} 小时": "作業{0}時間",
+    "{0} 个月一共要垫 {1}": "{0}か月の持ち出し {1}",
+    "不亏之前一共要垫 {0}": "黒字までの持ち出し {0}",
     "不亏 {0}": "黒字 {0}",
-    "每月做出 {0} 个": "毎月 {0}本",
+    "每月做出 {0} 个": "毎月{0}本",
     "每月只做得完 {0} {1}": "できるのは月 {0}{1}まで",
     "{0} 小时": "{0}時間",
     "每小时 {0}": "時給 {0}",
@@ -593,7 +600,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "不用省": "削減不要",
     "已经够本": "達成済み",
     "卖掉": "売却",
-    "用满 {0} 个月再卖掉，正好不亏。不算项目收入，也不算已经省下的时间。": "{0}か月使って売却すると損益ゼロ。収入源の収入と、すでに浮いた時間は含まない。",
+    "用满 {0} 个月再卖掉，正好不亏。不算项目收入，也不算已经省下的时间。": "{0}か月使って売却すると損益ゼロ。各収入源からの収入と、すでに浮いた時間は含みません。",
     "靠收入预计（{0}）才排第一": "収入予測（{0}）込みで1位",
     "用 {0} 个月": "{0}か月使用",
     "收回 {0}": "{0}回収",
@@ -672,14 +679,14 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "没有依据": "根拠なし",
     "出处": "出典",
     "恢复": "復元",
-    "要填一个数": "数値を入力",
-    "只能填数字": "数字のみ入力可",
-    "不能是负数": "負の数は不可",
+    "要填一个数": "数値を入力してください",
+    "只能填数字": "数字だけを入力してください",
+    "不能是负数": "負の数は入力できません",
     "{0}{1} 万": "{0}{1}万",
-    "原来 {0}，{1}": "元は {0}、{1}",
+    "原来 {0}，{1}": "元は{0}、{1}",
     "{0}：{1}": "{0}：{1}",
-    "最少 {0}": "最小 {0}",
-    "最多 {0}": "最大 {0}",
+    "最少 {0}": "最小値は{0}です",
+    "最多 {0}": "最大値は{0}です",
     "{0}，已恢复": "{0}。元に戻しました",
     "每次付费": "課金1回の金額",
     "下载后付费的": "DL後の課金率",
@@ -774,24 +781,24 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "例子": "サンプル",
     "哪个划算": "どれが得か",
     "卖多少才不亏": "いくつ売れば黒字か",
-    "要有且只有一个维持现状的方案": "現状維持のプランは1つだけ必要",
+    "要有且只有一个维持现状的方案": "現状維持のプランは1つだけ必要です",
     "功耗": "消費電力",
     "维护时间": "保守時間",
     "内容不是决策": "内容が検討データではありません",
     "决策": "検討",
     "使用月数": "使用月数",
-    "使用月数要是 1 到 60 的整数": "使用月数は1〜60の整数",
+    "使用月数要是 1 到 60 的整数": "使用月数は1〜60の整数を指定してください",
     "缺共用的假设": "共通の前提がありません",
     "时薪": "時給",
     "可用时间": "使える時間",
     "假设里": "前提",
     "已有设备": "手持ちの機器",
     "任务的编号不能是 T": "作業IDにTは使えません",
-    "要有一个、且只有一个维持现状": "現状維持が1つだけ必要",
-    "方案的颜色号不对": "プランの色番号が不正",
+    "要有一个、且只有一个维持现状": "現状維持が1つだけ必要です",
+    "方案的颜色号不对": "プランの色番号が正しくありません",
     "每小时费用": "時間単価",
     "有的方案缺 token 这一项": "トークンの項目がないプランがあります",
-    "token 要按每月付的钱记": "トークンは月払いで記録",
+    "token 要按每月付的钱记": "トークンは月払いで記録してください",
     "上线时间": "公開時期",
     "爬坡时间": "立ち上げ期間",
     "开发时间": "開発時間",
@@ -808,44 +815,44 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "另一个窗口改过了。先导出，再刷新。": "別のウィンドウで変更されました。書き出してから再読み込みしてください。",
     "空间满了，或浏览器不允许。请导出。": "容量不足か、ブラウザで保存できません。書き出してください。",
     "{0}缺数值": "{0}の数値がありません",
-    "{0}要是不小于 0 的数": "{0}は0以上の数値が必要",
+    "{0}要是不小于 0 的数": "{0}は0以上の数値が必要です",
     "{0}缺出处标记": "{0}の出典区分がありません",
-    "{0}的出处要是文字": "{0}の出典は文字列が必要",
+    "{0}的出处要是文字": "{0}の出典は文字列が必要です",
     "{0}原来的数": "{0}の元の値",
     "{0}的{1}": "{0}の{1}",
-    "{0}要是列表": "{0}はリスト形式が必要",
+    "{0}要是列表": "{0}はリスト形式が必要です",
     "{0}里有一项缺编号": "{0}にIDのない項目があります",
-    "{0}里有重复的编号 {1}": "{0}でID {1}が重複",
+    "{0}里有重复的编号 {1}": "{0}でID {1}が重複しています",
     "{0}里有一项缺名字": "{0}に名前のない項目があります",
-    "版本是 {0}，这里只认 {1}": "バージョン{0}は非対応（対応は{1}）",
+    "版本是 {0}，这里只认 {1}": "バージョン{0}は非対応です（対応は{1}）",
     "任务「{0}」的小时数": "作業「{0}」の時間",
-    "任务「{0}」的小时数要是 0 到 730 的整数": "作業「{0}」の時間は0〜730の整数",
+    "任务「{0}」的小时数要是 0 到 730 的整数": "作業「{0}」の時間は0〜730の整数を指定してください",
     "任务「{0}」没写是不是必需": "作業「{0}」に必須かどうかの指定がありません",
     "「{0}」": "「{0}」",
-    "维持现状以外的方案最多 {0} 个": "現状維持以外のプランは最大{0}件",
+    "维持现状以外的方案最多 {0} 个": "現状維持以外のプランは最大{0}件です",
     "方案「{0}」": "プラン「{0}」",
     "{0}的东西": "{0}の項目",
     "{0}里「{1}」": "{0}の「{1}」",
-    "{0}要写明是买还是租": "{0}は購入かレンタルの指定が必要",
+    "{0}要写明是买还是租": "{0}は購入かレンタルの指定が必要です",
     "{0}的封顶": "{0}の上限",
     "{0}留下了不存在的设备": "{0}に存在しない機器が残っています",
     "{0}缺任务安排": "{0}の作業割り当てがありません",
-    "{0}的任务安排不对": "{0}の作業割り当てが不正",
+    "{0}的任务安排不对": "{0}の作業割り当てが正しくありません",
     "{0}的省时指向不存在的任务": "{0}の時短が存在しない作業を指しています",
     "{0}的省时": "{0}の時短",
     "{0}再投进去的 token": "{0}の再投入トークン",
     "项目「{0}」": "収入源「{0}」",
-    "{0}依赖不存在的任务": "{0}が存在しない作業に依存",
+    "{0}依赖不存在的任务": "{0}が存在しない作業に依存しています",
     "{0}缺赚钱方式": "{0}の収益方式がありません",
     "{0}缺收入的数": "{0}の収入の数値がありません",
     "{0}缺 {1}": "{0}の{1}がありません",
-    "{0}的 {1}": "{0}の {1}",
+    "{0}的 {1}": "{0}の{1}",
     "没有导入：文件的版本是 {0}，这里只认 {1}。": "読み込めません：ファイルのバージョン{0}は非対応です（対応は{1}）。",
     "没有导入：第 {0} 个决策{1}，{2}。": "読み込めません：{0}件目の検討{1}、{2}。",
     "{0}（导入）": "{0}（読込）",
     "导入了 {0} 个决策。": "検討を{0}件読み込みました。",
     "没有保存：{0}": "保存できません：{0}",
-    "怎么买": "買い方",
+    "划算计算器": "お得度シミュレーター",
     "方案比较": "プラン比較",
     "盈亏平衡": "損益分岐",
     "撤销": "元に戻す",
@@ -902,11 +909,11 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "月费制，不按小时收。": "月額制。時間課金ではない。",
     "月费制，没有封顶一说。": "月額制のため、上限という概念はない。",
     "云上也要管系统，自建的维护时间只算多出来的部分。": "クラウドでもOS管理は必要なので、自前の保守時間は増える分だけ。",
-    "新 App 慢慢被搜到。": "新しいAppは少しずつ検索で見つかる。",
+    "新 App 慢慢被搜到。": "新しいアプリは少しずつ検索で見つかる。",
     "改内容、回复、跟系统更新。": "内容の修正、返信、OS更新への対応。",
     "没有粉丝的个人能有多少，没查到。": "フォロワーのいない個人がどれだけ得られるかは不明。",
-    "RevenueCat 2026：多数分类最低档接近 0–0.3%，这里取 1%。": "RevenueCat 2026：多くのカテゴリで下位は0–0.3%近く。ここでは1%とする。",
-    "RevenueCat 2026：健康健身类第 35 天付费比例的中位。样本已筛掉没收入的 App，偏高。": "RevenueCat 2026：ヘルス＆フィットネスの35日目の課金率（中央値）。収益のないAppは除外済みのため高め。",
+    "RevenueCat 2026：多数分类最低档接近 0–0.3%，这里取 1%。": "RevenueCat 2026：多くのカテゴリで下位は0〜0.3%近く。ここでは1%とする。",
+    "RevenueCat 2026：健康健身类第 35 天付费比例的中位。样本已筛掉没收入的 App，偏高。": "RevenueCat 2026：ヘルス＆フィットネスの35日目の課金率（中央値）。収益のないアプリは除外済みのため高め。",
     "RevenueCat 2026：健康健身类前 25%。": "RevenueCat 2026：ヘルス＆フィットネスの上位25%。",
     "定低一点。": "低めの価格設定。",
     "RevenueCat 2026：月订阅全球中位 8 美元，按 159.64 换算。": "RevenueCat 2026：月額課金の世界中央値8ドルを159.64で換算。",
@@ -922,10 +929,10 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "做两三条样片，写商品页。": "サンプル動画を2、3本作り、出品ページを書く。",
     "回复询价。": "見積もり依頼への返信。",
     "新手每月接到几单没查到。": "初心者が月に何件受注できるかは不明。",
-    "新手每月接到几单没查到。按一年 2–4 个客户推的（JILPT，2017，只有 64 人）。": "初心者が月に何件受注できるかは不明。年2–4社の顧客数から推定（JILPT、2017、対象は64人のみ）。",
+    "新手每月接到几单没查到。按一年 2–4 个客户推的（JILPT，2017，只有 64 人）。": "初心者が月に何件受注できるかは不明。年2〜4社の顧客数から推定（JILPT、2017、対象は64人のみ）。",
     "ココナラ 约 30 秒内的标价，累计 3 单。": "ココナラの約30秒以内の出品価格。販売実績は累計3件。",
-    "众包个人价 5 万–50 万的下限（クラウドワークス 整理文）。": "クラウドソーシングの個人相場5万–50万の下限（クラウドワークスのまとめ記事）。",
-    "个人创作者 10 万–80 万的下限（クラウドワークス 整理文）。": "個人クリエイター相場10万–80万の下限（クラウドワークスのまとめ記事）。",
+    "众包个人价 5 万–50 万的下限（クラウドワークス 整理文）。": "クラウドソーシングの個人相場5万〜50万の下限（クラウドワークスのまとめ記事）。",
+    "个人创作者 10 万–80 万的下限（クラウドワークス 整理文）。": "個人クリエイター相場10万〜80万の下限（クラウドワークスのまとめ記事）。",
     "ココナラ 含税手续费（官方公告，2021-04 起，coconala.com/news/532）。ランサーズ 从 2026-12 起是 19.8%。": "ココナラの税込手数料（公式発表、2021-04から、coconala.com/news/532）。ランサーズは2026-12から19.8%。",
     "不买广告。": "広告は出さない。",
     "寄送由客户付。": "送料は客の負担。",
@@ -990,7 +997,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     "保险和杂费": "保険と雑費",
     "网店卖手作": "ハンドメイド販売",
     "每月 240,000 日元除以 160 小时。例子里的数，换成你自己的。": "月240,000円÷160時間。例の数字。自分の数字に置き換える。",
-    "手作饰品": "手作アクセ",
+    "手作饰品": "手作りアクセ",
     "BASE スタンダードプラン：支付 3.6% 加服务费 3%，另外每单 40 日元算在材料里（atsoho，2026-07）。": "BASE スタンダードプラン：決済3.6%＋サービス利用料3%。ほかに1件40円は材料費に含める（atsoho、2026-07）。",
     "材料 800（估），加クリックポスト邮费 240（日本郵便，2026-10 起）和支付的 40。": "材料800（推定）に、クリックポスト送料240（日本郵便、2026-10から）と決済の40を加算。",
     "做、拍照、打包。": "制作・撮影・梱包。",
@@ -2749,7 +2756,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   const times = (n, k) => ({ ...n, v: n.v * k, ...(n.was ? { was: { ...n.was, v: n.was.v * k } } : {}) });
 
   let host, onChange, d = null, made = '', ui = null, busy = false;
-    let plan = null, page = null; // 选了哪个方案、右边打开了哪个项目。只是看法，不存
+  let plan = null, page = null; // 选中的方案和右边打开的项目
 
   const tier = () => (TIERS[d.tier] ? d.tier : 'low');
   const base = () => d.options.find((o) => o.base);
@@ -2904,7 +2911,9 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     say(ui.in.name, tr`第 ${g.month} 个月的收入`); big(ui.in, now); say(ui.in.more, tr`要干 ${F.num(g.hours, 0)} 小时`);
     big(ui.out, g.spend.total); ui.wage.set(see.wage ? 'yes' : 'no'); say(ui.total, yen(g.spend.total));
     say(ui.gap.name, gap < -0.5 ? tr('还差') : tr('多出')); big(ui.gap, Math.abs(gap)); ui.gap.box.classList.toggle('ok', gap >= -0.5);
-    say(ui.gap.more, g.lack > 0.5 ? (g.from == null ? tr`${g.T} 个月一共要垫 ${F.wan(g.lack)}` : tr`不亏之前一共要垫 ${F.wan(g.lack)}`) : '');
+    const advance = F.wan(g.lack);
+    const amount = advance + (lang === 'ja' || advance.endsWith('万') ? '' : ' ') + UNIT;
+    say(ui.gap.more, g.lack > 0.5 ? (g.from == null ? tr`${g.T} 个月一共要垫 ${amount}` : tr`不亏之前一共要垫 ${amount}`) : '');
     root.Flow.set(g, d.projects); ui.tier.set(d.tier);
 
     d.projects.forEach((p, k) => {
@@ -2962,7 +2971,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
 
   // 从总览点过来：直接打开那一项
   const open = (id) => { page = id; };
-  root.IncomeView = { mount, render, open };
+  root.IncomeView = { mount, render, open,
+    view: () => ({ plan, page }), restore: (v) => { plan = v.plan; page = v.page; } };
 })(self);
 </script>
 <script>
@@ -3015,7 +3025,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     r.body.append(add(el('div', 'top'), el('h3', '', tr('支出')), button('＋ ' + tr('加支出'), () => fresh((id) => L.addCost(d, null, id)), tr('加支出：') + tr('共用'))));
     const scale = (n, m) => ({ ...n, v: n.v * m, ...(n.was ? { was: { ...n.was, v: n.was.v * m } } : {}) });
     r.fields.push([(x) => scale(x.shared.w, I.WORK), L.row(r.body, { id: 'wage', name: tr('自己的工资'), step: 10000, onChange: (n, { done }) => send(F.put(d, ['shared', 'w'], scale(n, 1 / I.WORK)), done) })]);
-    if (base.items.some((i) => i.id === 'token')) r.fields.push([(x) => x.options.find((o) => o.base).items.find((i) => i.id === 'token').monthly, L.row(r.body, { id: 'token', name: 'token', onChange: (n, { done }) => send(I.setToken(d, n), done) })]);
+    if (base.items.some((i) => i.id === 'token')) r.fields.push([(x) => x.options.find((o) => o.base).items.find((i) => i.id === 'token').monthly, L.row(r.body, { id: 'token', name: tr('token'), onChange: (n, { done }) => send(I.setToken(d, n), done) })]);
     costs(r, L.costs(d).filter((i) => !ids.has(i.for)));
     r.power = el('b'); if (base.keeps.length) r.body.append(add(el('div', 'edit power'), el('span', '', tr('电费')), r.power, el('span', 'unit', M.unit(tr('日元')))));
     return r.box;
@@ -3061,7 +3071,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     paint();
   }
   function mount(e, cb, go) { host = e; onChange = cb; onOpen = go; made = ''; d = null; }
-  root.Overview = { mount, render };
+  root.Overview = { mount, render, expanded: open };
 })(self);
 </script>
 <script>
@@ -3293,7 +3303,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   }
   function drawBooks() {
     if (!book) return;
-    ui.now.textContent = S.get(book).name;
+    ui.now.replaceChildren(el('span', '', S.get(book).name));
     const bad = ui.saved && !ui.saved.ok;
     ui.status.classList.toggle('bad', !!bad);
     ui.status.textContent = bad ? ui.saved.why : said || (ui.saved && ui.saved.why)
@@ -3344,6 +3354,25 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   let kept = book, saved, frame = 0;   // kept 是上次松手时的样子
   const past = [], undo = $('undo');
   const now = () => Store.get(book);
+  // Only carry transient display choices across a language navigation in this tab.
+  const viewKey = 'decide:language-view';
+  try {
+    const v = JSON.parse(sessionStorage.getItem(viewKey));
+    sessionStorage.removeItem(viewKey);
+    if (v && v.lang === lang && v.id === book.current) {
+      root.Lines.see.month = v.month;
+      root.Lines.see.wage = v.wage;
+      root.IncomeView.restore(v);
+      v.expanded.forEach(id => root.Overview.expanded.add(id));
+    }
+  } catch { /* Storage is optional. */ }
+  function switchLanguage(next) {
+    try {
+      sessionStorage.setItem(viewKey, JSON.stringify({ lang: next, id: book.current,
+        ...root.Lines.see, ...root.IncomeView.view(), expanded: [...root.Overview.expanded] }));
+    } catch { /* Still allow navigation. */ }
+    go(next);
+  }
 
   function draw() {
     frame = 0;
@@ -3409,7 +3438,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
 
   function langs() {
     const box = document.createElement('div'); box.id = 'lang'; box.className = 'pick'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '中文 / 日本語');
-    for (const [k, t] of [['zh', '中文'], ['ja', '日本語']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.lang = k; b.setAttribute('aria-pressed', k === lang); b.onclick = () => { if (k !== lang) go(k); }; box.append(b); }
+    for (const [k, t] of [['zh', '中文'], ['ja', '日本語']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.lang = k === 'zh' ? 'zh-CN' : k; b.setAttribute('aria-pressed', k === lang); b.onclick = () => { if (k !== lang) switchLanguage(k); }; box.append(b); }
     undo.after(box);
   }
 

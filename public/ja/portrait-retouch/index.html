@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ポートレートの仕上げ</title>
-<meta name="description" content="一枚のポートレートを三つの層に分け、どこまで変えるかを自分で決める。撮影と仕上げにかかるお金と時間も比べます。">
+<meta name="description" content="一枚のポートレートを三つの層に分け、どこまで変えるかを自分で決めます。撮影と仕上げにかかるお金と時間も比べます。">
 <link rel="canonical" href="https://yuxiangchen.dev/ja/portrait-retouch/">
 <link rel="alternate" hreflang="zh-CN" href="https://yuxiangchen.dev/portrait-retouch/">
 <link rel="alternate" hreflang="ja" href="https://yuxiangchen.dev/ja/portrait-retouch/">
@@ -171,7 +171,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 @media (min-width: 1000px) { .step h1, .step h2 { font-size: clamp(1.75rem, min(3.3vw, 6.2vh), 5.5rem); } }
 </style>
 <nav class="bar" aria-label="現在の位置と言語">
-  <div class="bar-in"><span class="label">ポートレートの仕上げ</span><span class="label" id="where">Yahiko · 634 m</span><a class="label" href="/portrait-retouch/" lang="zh-CN" hreflang="zh-CN">中文</a></div>
+  <div class="bar-in"><span class="label">ポートレートの仕上げ</span><span class="label" id="where">弥彦山・634m</span><a class="label" href="/portrait-retouch/" lang="zh-CN" hreflang="zh-CN">中文</a></div>
   <div class="bar-line" id="barLine"></div>
 </nav>
 <main>
@@ -180,7 +180,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
       <div class="work" id="work">
         <canvas id="mix" width="543" height="724" role="img" aria-label="いまの割合で合成した結果。押しているあいだは調整前を表示"></canvas>
         <span class="label tag" id="state">調整後</span>
-        <button type="button" id="hold" aria-pressed="false">押すと調整前</button>
+        <button type="button" id="hold" aria-pressed="false">長押しで調整前</button>
       </div>
       <div class="rig-zone">
         <div class="rig" id="rig">
@@ -192,7 +192,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         </div>
       </div>
     </div>
-    <section class="step" data-mode="whole" data-side="l" data-name="Yahiko · 634 m"><div class="copy">
+    <section class="step" data-mode="whole" data-side="l" data-name="弥彦山・634m"><div class="copy">
       <p class="label">AI × Deterministic</p>
       <h1>確かさは、コードで。<br>足りない分は、<br>画像生成で。</h1>
       <div class="rows">
@@ -233,7 +233,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
         <button type="button" data-preset="30,50,72">ほどよく</button>
         <button type="button" data-preset="48,67,90">しっかり</button>
       </div>
-      <p class="label note">写真を押しているあいだ、調整前が見えます。</p>
+      <p class="label note">写真を押している間だけ、調整前を表示。</p>
     </div></section>
   </div>
   <div class="spacers" id="spacers"></div>
@@ -244,19 +244,19 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
       <h2>これまでは、<br>いくらかかったか</h2>
       <div class="body">
         <p>こういう写真がほしいとき、これまでの選択肢は二つでした。人に頼むか、機材をそろえて自分で撮るか。</p>
-        <p>日本でカメラマンに出張撮影を頼むと、一人の撮影で <span class="num">14,800～18,500</span> 円が相場です<sup><a href="#s1">1</a></sup>。打ち合わせと撮影、約50枚からのデータが含まれます。自分でそろえるなら、ボディ、レンズ、ライト一灯だけで <span class="num">509,080</span> 円。スタンドやソフトボックスは別です。</p>
-        <p>見落としやすいのが、レタッチの時間です。ビジネス向けの顔写真を撮っているカメラマンの Rafal Wegiel さんは、以前は一枚に30～60分かけていたと話しています<sup><a href="#s6">6</a></sup>。慣れた人でも、それだけかかります。</p>
+        <p>日本でカメラマンに出張撮影を頼むと、一人の撮影で <span class="num">14,800〜18,500</span>円が相場です<sup><a href="#s1">1</a></sup>。打ち合わせと撮影、約50枚からのデータが含まれます。自分でそろえるなら、ボディ、レンズ、ライト一灯だけで <span class="num">509,080</span>円。スタンドやソフトボックスは別です。</p>
+        <p>見落としやすいのが、レタッチの時間です。ビジネス向けの顔写真を撮っているカメラマンの Rafal Wegiel さんは、以前は一枚に30〜60分かけていたと話しています<sup><a href="#s6">6</a></sup>。慣れた人でも、それだけかかります。</p>
       </div>
     </div>
     <table class="bill">
       <thead><tr><td></td><th scope="col">機材をそろえる</th><th scope="col">スマホとこの方法</th></tr></thead>
       <tbody>
-        <tr><th scope="row">カメラ</th><td data-h="機材をそろえる">ソニー α7 IV ボディ <span class="num">361,900</span> 円<sup><a href="#s2">2</a></sup></td><td data-h="この方法">手持ちのスマホ</td></tr>
-        <tr><th scope="row">レンズ</th><td data-h="機材をそろえる">85mm F1.8 <span class="num">70,400</span> 円<sup><a href="#s3">3</a></sup></td><td data-h="この方法">スマホのレンズ</td></tr>
-        <tr><th scope="row">ライト</th><td data-h="機材をそろえる">ストロボ AD200ProII <span class="num">76,780</span> 円<sup><a href="#s4">4</a></sup></td><td data-h="この方法">その場の光</td></tr>
-        <tr><th scope="row">ソフト</th><td data-h="機材をそろえる">Photoshop と Lightroom 月 <span class="num">2,380</span> 円<sup><a href="#s5">5</a></sup></td><td data-h="この方法">画像生成ができる AI 月 <span class="num">3,000</span> 円<sup><a href="#s7">7</a></sup></td></tr>
+        <tr><th scope="row">カメラ</th><td data-h="機材をそろえる">ソニー α7 IV ボディ <span class="num">361,900</span>円<sup><a href="#s2">2</a></sup></td><td data-h="この方法">手持ちのスマホ</td></tr>
+        <tr><th scope="row">レンズ</th><td data-h="機材をそろえる">85mm F1.8 <span class="num">70,400</span>円<sup><a href="#s3">3</a></sup></td><td data-h="この方法">スマホのレンズ</td></tr>
+        <tr><th scope="row">ライト</th><td data-h="機材をそろえる">ストロボ AD200ProII <span class="num">76,780</span>円<sup><a href="#s4">4</a></sup></td><td data-h="この方法">その場の光</td></tr>
+        <tr><th scope="row">ソフト</th><td data-h="機材をそろえる">Photoshop と Lightroom 月 <span class="num">2,380</span>円<sup><a href="#s5">5</a></sup></td><td data-h="この方法">画像生成ができる AI 月 <span class="num">3,000</span>円<sup><a href="#s7">7</a></sup></td></tr>
         <tr><th scope="row">撮る</th><td data-h="機材をそろえる">ライティングと撮影で約1時間（概算）</td><td data-h="この方法">スマホの動画17コマ、0.6秒ほど</td></tr>
-        <tr><th scope="row">仕上げる</th><td data-h="機材をそろえる">一枚30～60分<sup><a href="#s6">6</a></sup></td><td data-h="この方法">スライダー3本、数分（概算）</td></tr>
+        <tr><th scope="row">仕上げる</th><td data-h="機材をそろえる">一枚30〜60分<sup><a href="#s6">6</a></sup></td><td data-h="この方法">スライダー3本、数分（概算）</td></tr>
       </tbody>
     </table>
   </section>
@@ -298,7 +298,7 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   <section class="src" data-name="出典">
     <h2>価格と時間の出典</h2>
     <ol>
-      <li id="s1"><a href="https://meetsmore.com/services/portrait-photographers">ミツモア「プロフィール写真撮影の料金相場」</a>、2026年12月20日更新。直近2年間の見積もりから算出。スタジオ撮影は14,800～23,000円。</li>
+      <li id="s1"><a href="https://meetsmore.com/services/portrait-photographers">ミツモア「プロフィール写真撮影の料金相場」</a>、2026年12月20日更新。直近2年間の見積もりから算出。スタジオ撮影は14,800〜23,000円。</li>
       <li id="s2"><a href="https://www.sony.jp/ichigan/products/ILCE-7M4/">ソニー α7 IV</a>、ボディ、税込、2026年12月。</li>
       <li id="s3"><a href="https://www.sony.jp/ichigan/products/SEL85F18/">ソニー FE 85mm F1.8</a>、税込、2026年12月。</li>
       <li id="s4"><a href="https://dc.watch.impress.co.jp/docs/news/1661124.html">デジカメ Watch</a>、2025年2月の発売時の価格。</li>
@@ -348,6 +348,21 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   }
   /* 融合：O = I + Σ w·clamp(D − I)。分割线左边保持原图 */
   let fx = null, orig = false;
+  const controls = ['mLow', 'mMid', 'mHigh', 'cN', 'cW'];
+  const params = new URLSearchParams(location.search);
+  for (const id of controls) if (params.has(id)) $(id).value = params.get(id);
+  const switcher = document.querySelector('.bar-in a[hreflang]');
+  switcher.addEventListener('click', () => {
+    const url = new URL(switcher.href);
+    for (const id of controls) url.searchParams.set(id, $(id).value);
+    const step = [...spacers, ...sections].findLastIndex(s => s.getBoundingClientRect().top <= innerHeight / 2);
+    if (step > 0) url.searchParams.set('step', step);
+    else url.searchParams.delete('step');
+    switcher.href = url.href;
+  });
+  if (params.has('step')) window.addEventListener('load', () => {
+    [...spacers, ...sections][Number(params.get('step'))]?.scrollIntoView({block: 'center'});
+  });
   const knobs = ['mLow', 'mMid', 'mHigh'], presets = [...document.querySelectorAll('[data-preset]')];
   const GAIN = [0.3, 0.9, 1.4], LIMIT = [16, 16, 14];
   function fuse() {

@@ -42,6 +42,7 @@ const calc = {
         </div>
       </div>
       <nav class="langs" aria-label={t.langs}>
+        <a href={lang === 'ja' ? '/ja/' : '/'}>← {lang === 'ja' ? 'ホーム' : '首页'}</a>
         {
           SCAN_LANGS.map((l) =>
             l === lang ? (
@@ -74,7 +75,7 @@ const calc = {
       </div>
       <div class="screen">
       <video id="film" src={`/scan/${FILMS[0].key}.mp4`} poster={`/scan/${FILMS[0].still}.webp`} muted loop playsinline controls preload="metadata" aria-label={t.films[FILMS[0].key]}></video>
-      <div class="set reel" role="group" id="reel">
+      <div class="set reel" role="group" id="reel" aria-label={lang === 'ja' ? '短編動画' : '短片'}>
         {
           FILMS.map((f, i) => (
             <button class="card" data-f={f.key} data-s={f.still} aria-pressed={i === 0 ? 'true' : 'false'}>
@@ -90,7 +91,7 @@ const calc = {
       <div class="left">
         <h2>{t.billH.map((x) => <span class="nb">{x}</span>)}</h2>
         <p>{t.billP}</p>
-        <div class="set scenes" role="group" id="scenes">
+        <div class="set scenes" role="group" id="scenes" aria-label={lang === 'ja' ? '撮影シーン' : '拍摄场景'}>
           {
             SCENES.map((s, i) => (
               <button class="card" data-s={s} aria-pressed={i === 0 ? 'true' : 'false'}>
@@ -134,7 +135,7 @@ const calc = {
       <div class="notes">
         <h3>{t.noteH}</h3>
         <ul>
-          {t.notes.map((n) => <li>{n.t}{n.a.map(([l, h]) => <a href={h}>{l}</a>)}</li>)}
+          {t.notes.map((n) => <li>{n.t.split('撮影パートナー').map((part, i) => <>{i > 0 && <span lang="ja">撮影パートナー</span>}{part}</>)}{n.a.map(([l, h]) => <a href={h} lang={l === '撮影パートナー' ? 'ja' : undefined}>{l}</a>)}</li>)}
         </ul>
       </div>
     </section>
