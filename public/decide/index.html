@@ -1263,7 +1263,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       if (!s) return o.empty ? { v: null } : { err: tr('要填一个数') };
       const cash = o.money !== false && M.is(o.unit) ? M.parse(s) : null; // 「500美元」
       if (cash == null && !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return { err: tr('只能填数字') };
-      const v = keep(cash == null ? into(round(Number(s))) : alien() ? cash : round(cash));
+      const v = cash == null ? keep(into(round(Number(s)))) : alien() ? cash : round(cash);
       if (!Number.isFinite(v)) return { err: tr('只能填数字') };
       if (Number(s) < 0) return { err: tr('不能是负数') };
       if (v < o.min) return { err: tr`最少 ${num(out(o.min))}` };

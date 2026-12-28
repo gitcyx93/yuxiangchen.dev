@@ -1,3 +1,4 @@
+import { seeded } from './seeded.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -50,4 +51,51 @@ test('edits after clock rollback remain marked unexported across reload', () => 
   const exported = { ...store.load(disk), exportedAt: "2026-12-28T10:00:00.000Z", changedSinceExport: false };
   store.save(exported, disk);
   assert.equal(store.unexported(store.load(disk)), false);
+});
+
+test('seed 1228: stale decision edits, failed reads, quota and clock changes', () => {
+  const pick = seeded(1228);
+  const { book } = calculator();
+  const d = book.list[0];
+  d.name = 'draft';
+  d.options = [{ ...d.options.find(o => o.base), items: [], keeps: [], by: {}, saves: {} }];
+  d.tasks = d.owned = d.projects = [];
+  let time = Date.UTC(2026, 11, 28), fault = 0;
+  book.exportedAt = book.savedAt = new Date(time).toISOString();
+  let raw = JSON.stringify(book), expected = [d.name, d.shared.w.v, false];
+  const disk = {
+    getItem() { if (fault === 1) throw Error(); return raw; },
+    setItem(key, text) { if (fault === 2) throw Error(); raw = text; },
+  };
+  const readers = ['zh', 'ja'].map(lang => calculator(lang).store);
+  const open = () => {
+    const { store } = calculator(pick(2) ? 'zh' : 'ja');
+    return { store, book: store.load(disk) ?? book, seen: fault === 1 ? undefined : raw };
+  };
+  const tabs = [open(), open()];
+  for (let i = 0; i < 1000; i++) {
+    const index = pick(2);
+    fault = Math.max(0, pick(10) - 7);
+    time += pick(2) ? 1000 : -2000;
+    if (!pick(4)) tabs[index] = open();
+    else {
+      const t = tabs[index], s = t.store;
+      const name = 'edit-' + i, amount = pick(100000);
+      const next = s.rename(t.book, t.book.current, name);
+      const current = s.get(next);
+      current.shared = { ...current.shared, w: { ...current.shared.w, v: amount } };
+      const ok = !fault && t.seen === raw, before = raw;
+      const result = s.save(next, disk, new Date(time));
+      assert.equal(result.ok, ok, 'save ' + i);
+      t.book = result.book;
+      if (ok) {
+        t.seen = raw;
+        expected = [name, amount, true];
+      } else assert.equal(raw, before);
+    }
+    fault = 0;
+    const reader = readers[pick(2)], loaded = reader.load(disk);
+    const decision = reader.get(loaded);
+    assert.deepEqual([decision.name, decision.shared.w.v, reader.unexported(loaded)], expected, 'reload ' + i);
+  }
 });
