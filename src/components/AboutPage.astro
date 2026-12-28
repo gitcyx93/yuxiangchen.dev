@@ -152,12 +152,21 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
           const claude = (window as any).claude;
           let start = data;
           let db;
+          let seen: string | null = null;
+          let attempted: string | undefined;
+          const readDraft = async (doc: any): Promise<string | null> => {
+            const snap = await doc.get();
+            if (snap.exists === false) return null;
+            const json = snap.data().json;
+            if (snap.exists !== true || typeof json !== 'string') throw new Error('Invalid drawing');
+            return json;
+          };
           try {
             const connection = claude?.use ? await Promise.race([claude.use('db'), new Promise((r) => setTimeout(() => r(null), 8000))]) : null;
             if (connection) {
-              const snap = await (connection as any).doc('ink/' + lang).get();
-              if (snap.exists) {
-                const draft: InkData = JSON.parse(snap.data().json);
+              seen = await readDraft((connection as any).doc('ink/' + lang));
+              if (seen !== null) {
+                const draft: InkData = JSON.parse(seen);
                 if (!Array.isArray(draft?.strokes) || !draft.strokes.every(st =>
                   st && (st.l === 'w' || st.l === 'n') && Array.isArray(st.p) &&
                   st.p.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]))
@@ -176,7 +185,15 @@ const ink = (INK as Record<string, unknown>)[Astro.props.lang] ?? { strokes: [] 
               ? {
                   label: '保存',
                   save: async (d) => {
-                    await (db as any).doc('ink/' + lang).set({ json: JSON.stringify(d), at: new Date().toISOString() });
+                    const doc = (db as any).doc('ink/' + lang);
+                    const latest = await readDraft(doc);
+                    // A rejected write may have reached storage before the reply was lost.
+                    if (latest !== seen && latest !== attempted) throw new Error('Conflict');
+                    seen = latest;
+                    attempted = JSON.stringify(d);
+                    await doc.set({ json: attempted, at: new Date().toISOString() });
+                    seen = attempted;
+                    attempted = undefined;
                     return '已保存，告诉 Claude 一声就行';
                   },
                 }

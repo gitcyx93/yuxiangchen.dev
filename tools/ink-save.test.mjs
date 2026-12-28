@@ -1,9 +1,11 @@
+import { seeded } from './seeded.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
 
+const drawingSource = stripTypeScriptTypes(readFileSync(new URL('../src/scripts/ink-draw.ts', import.meta.url), 'utf8'));
 function drawing(save) {
   const events = {}, status = {};
   const element = () => ({
@@ -13,8 +15,7 @@ function drawing(save) {
     addEventListener(name, fn) { events[name] = fn; },
     setPointerCapture() {},
   });
-  const source = readFileSync(new URL('../src/scripts/ink-draw.ts', import.meta.url), 'utf8');
-  const start = vm.runInNewContext(stripTypeScriptTypes(source)
+  const start = vm.runInNewContext(drawingSource
     .replace(/^import .*$/m, '').replace('export function', 'function') + '\nstartDrawing', {
     document: { documentElement: element(), body: element(), createElement: element, createElementNS: element },
     addEventListener: element().addEventListener, renderInk() {}, layoutNow: () => 'w',
@@ -77,13 +78,13 @@ test('a failed write does not block the queued save', async () => {
   assert.equal(page.dirty(), false);
 });
 
-async function draft(get) {
+async function openDraft(get, set) {
   const page = readFileSync(new URL('../src/components/AboutPage.astro', import.meta.url), 'utf8');
   const body = page.split('then(async ({ startDrawing }) => {')[1].split('\n        });')[0];
   let writes = 0, downloads = 0;
   const db = { doc: () => ({
     get,
-    async set() { writes++; },
+    async set(value) { writes++; await set?.(value); },
   }) };
   const saver = await vm.runInNewContext(stripTypeScriptTypes('(async () => {' + body + '})()'), {
     document: { fonts: {}, createElement: () => ({ click() { downloads++; } }) },
@@ -91,8 +92,13 @@ async function draft(get) {
     data: { strokes: [] }, root: {}, svg: {}, lang: 'zh',
     startDrawing: ({ data, saver }) => { db.start = data; db.saver = saver; },
   }).then(() => db.saver);
-  await saver.save({ strokes: [] });
-  return [db.start.strokes.length, writes, downloads];
+  return { saver, data: db.start, counts: () => [db.start.strokes.length, writes, downloads] };
+}
+
+async function draft(get) {
+  const page = await openDraft(get);
+  await page.saver.save({ strokes: [] });
+  return page.counts();
 }
 
 test('failed draft read falls back to download without replacing the remote drawing', async () => {
@@ -109,4 +115,94 @@ test('new and readable drafts still allow saving', async () => {
   assert.deepEqual(await draft(async () => ({ exists: false })), [0, 1, 0]);
   const json = JSON.stringify({ strokes: [{ a: 'page', l: 'w', s: 4, c: 'ink', p: [[1, 2, 0]] }] });
   assert.deepEqual(await draft(async () => ({ exists: true, data: () => ({ json }) })), [1, 1, 0]);
+});
+
+test('seed 1228: queued snapshots with slow, failed and lost replies', async () => {
+  const pick = seeded(1228);
+  for (let i = 0; i < 1000; i++) {
+    const gate = Promise.withResolvers(), requests = [], outcomes = [], snapshots = [];
+    let stored = 1, visible = 0, expected = 1, sent = 0;
+    const page = drawing(async data => {
+      const index = sent++;
+      if (!index) await gate.promise;
+      snapshots.push(data.strokes.length);
+      if (outcomes[index] !== 1) stored = data.strokes.length;
+      if (outcomes[index]) throw Error('offline');
+      return 'saved';
+    });
+    const count = 2 + pick(4), undoAt = pick(count + 1), wanted = [];
+    for (let n = 0; n < count; n++) {
+      if (n === undoAt) { await page.click('undo'); visible = 1; }
+      const outcome = pick(3); // acknowledged, refused, committed without acknowledgement
+      outcomes.push(outcome);
+      wanted.push(visible);
+      if (outcome !== 1) expected = visible;
+      requests.push(page.click('save'));
+    }
+    if (undoAt === count) { await page.click('undo'); visible = 1; }
+    assert.equal(sent, 1);
+    assert.equal(page.dirty(), true);
+    gate.resolve();
+    await Promise.all(requests);
+    assert.deepEqual(snapshots, wanted);
+    assert.equal(stored, expected);
+    const saved = outcomes.at(-1) === 0 && undoAt !== count;
+    assert.equal(page.status.textContent === 'saved', saved, 'status ' + i);
+    assert.equal(page.dirty(), !saved);
+    if (saved) assert.equal(stored, visible);
+  }
+});
+
+test('another tab cannot replace a newly saved draft from an empty view', async () => {
+  let json = JSON.stringify({ strokes: [] });
+  const open = () => openDraft(async () => ({ exists: true, data: () => ({ json }) }),
+    async value => { json = value.json; });
+  const a = await open(), b = await open();
+  const drawing = { strokes: [{ a: 'page', l: 'w', s: 4, c: 'ink', p: [[1, 2, 1], [2, 3, 1]] }] };
+  await a.saver.save(drawing);
+  await assert.rejects(b.saver.save(b.data));
+  assert.equal(JSON.stringify((await open()).data), JSON.stringify(drawing));
+});
+
+test('seed 1228: two draft writers reload after conflicts and missing replies', async () => {
+  const pick = seeded(1228);
+  let json, fault, expected;
+  const open = async () => {
+    const page = await openDraft(async () => {
+      if (fault === 1) throw Error('offline');
+      const snapshot = json;
+      return { exists: snapshot !== undefined, data: () => ({ json: snapshot }) };
+    }, async value => {
+      if (fault === 2) throw Error('offline');
+      json = value.json;
+      if (fault === 3) throw Error('offline');
+    });
+    assert.equal(JSON.stringify(page.data), expected ?? '{"strokes":[]}');
+    return { ...page, seen: expected };
+  };
+  const tabs = [await open(), await open()];
+  for (let i = 0; i < 500; i++) {
+    const index = pick(2), t = tabs[index];
+    if (!pick(4)) tabs[index] = await open();
+    else {
+      fault = Math.max(0, pick(8) - 4);
+      const next = { strokes: [{ a: 'page', l: 'w', s: 4, c: 'ink', p: [[i, 0, 1], [i, 1, 1]] }] };
+      const stale = t.seen !== expected;
+      const save = t.saver.save(next);
+      if (stale || fault) await assert.rejects(save, 'write ' + i);
+      else await save;
+      if (!stale && (!fault || fault === 3)) expected = t.seen = JSON.stringify(next);
+      fault = 0;
+    }
+    assert.equal(json, expected, 'remote ' + i);
+  }
+});
+
+test('a missing reply keeps the queued edit dirty', async () => {
+  const page = drawing(() => new Promise(() => {}));
+  page.click('save');
+  await page.click('undo');
+  page.click('save');
+  assert.equal(page.dirty(), true);
+  assert.equal(page.status.textContent, '保存中…');
 });
