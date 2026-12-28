@@ -1,3 +1,4 @@
+import { seeded } from './seeded.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ const source = ['ribbon', 'sketch'].map(name =>
     .replace(/^import .*$/m, '').replace('export function', 'function')
 ).join('\n');
 
-function tab(storage) {
+function tab(storage, random = crypto) {
   const layer = {
     children: [],
     get childElementCount() { return this.children.length; },
@@ -27,7 +28,7 @@ function tab(storage) {
   };
   const events = {};
   runInNewContext(source + '\nstart(margin)', {
-    crypto, document, localStorage: storage, window: { addEventListener(k, f) { events[k] = f; } },
+    crypto: random, document, localStorage: storage, window: { addEventListener(k, f) { events[k] = f; } },
     margin: { querySelector, querySelectorAll: () => [{ dataset: { color: '#23262a' } }], scrollIntoView() {} },
   });
   const key = key => nodes.svg.onkeydown({ key, preventDefault() {} });
@@ -103,4 +104,68 @@ test('old two-field strokes survive the first save from two tabs', () => {
   assert.equal(tab(storage).nodes.g.childElementCount, 3);
   a.nodes['#erase'].onclick();
   assert.equal(tab(storage).nodes.g.childElementCount, 1);
+});
+
+test('seed 1228: two sketch tabs with intermittent storage failures', () => {
+  const pick = seeded(1228);
+  let serial = 0, blocked = 0, saved = [];
+  const random = { getRandomValues(a) { a[0] = ++serial; return a; } };
+  const storage = {
+    getItem() { if (blocked === 1) throw Error(); return this.raw ?? null; },
+    setItem(_, raw) { if (blocked === 2) throw Error(); this.raw = raw; },
+  };
+  const open = () => ({
+    page: tab(storage, random), visible: blocked === 1 ? [] : saved.slice(),
+    added: new Set(), removed: new Set(), mine: [],
+  });
+  const tabs = [open(), open()];
+  for (let i = 0; i < 1200; i++) {
+    const index = pick(2), t = tabs[index], op = pick(8);
+    blocked = Math.max(0, pick(12) - 9);
+    const remove = id => {
+      t.visible = t.visible.filter(x => x !== id);
+      if (!t.added.delete(id)) t.removed.add(id);
+    };
+    let write = false;
+    if (op === 0) tabs[index] = open();
+    else if (op <= 4) {
+      const id = (serial + 1) + '-0-0-0';
+      t.page.dot();
+      t.mine.push(id);
+      t.visible.push(id);
+      t.added.add(id);
+      write = true;
+    } else if (op === 5 && t.visible.length) {
+      t.page.nodes['#erase'].onclick();
+      t.visible.forEach(remove);
+      t.mine = [];
+      write = true;
+    } else if (op >= 6 && t.mine.length) {
+      t.page.nodes['#backstroke'].onclick();
+      remove(t.mine.pop());
+      write = true;
+    }
+    if (write && !blocked) {
+      saved = saved.filter(id => !t.removed.has(id)).concat([...t.added]);
+      t.visible = saved.slice();
+      t.mine = t.mine.filter(id => saved.includes(id));
+      t.added.clear();
+      t.removed.clear();
+    }
+    blocked = 0;
+    const ids = page => page.nodes.g.children.map(p => p['data-id']);
+    assert.deepEqual(ids(t.page), t.visible, 'view at ' + i);
+    assert.deepEqual(ids(tab(storage, random)), saved, 'reload at ' + i);
+  }
+});
+
+test('a second undo skips the stroke merged from another tab', () => {
+  const storage = disk(), a = tab(storage), b = tab(storage);
+  a.dot();
+  b.dot();
+  const other = b.nodes.g.lastElementChild['data-id'];
+  a.dot();
+  a.nodes['#backstroke'].onclick();
+  a.nodes['#backstroke'].onclick();
+  assert.deepEqual(JSON.parse(storage.raw).map(row => row[2]), [other]);
 });

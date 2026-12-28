@@ -21,6 +21,7 @@ export function start(margin: HTMLDetailsElement) {
     path.setAttribute('d', d);
     path.setAttribute('fill', fill);
     layer.append(path);
+    return id;
   }
   type Stroke = [string, string, string];
   function read(): Stroke[] {
@@ -36,7 +37,9 @@ export function start(margin: HTMLDetailsElement) {
     previous = read();
     for (const row of previous) add(...row);
   } catch {}
-  undo.disabled = clear.disabled = !layer.childElementCount;
+  const mine = new Set<string>();
+  undo.disabled = true;
+  clear.disabled = !layer.childElementCount;
 
   function save() {
     const paths = Array.from(layer.children, (p): Stroke => [p.getAttribute('d')!, p.getAttribute('fill')!, p.getAttribute('data-id')!]);
@@ -49,12 +52,15 @@ export function start(margin: HTMLDetailsElement) {
       const text = JSON.stringify(latest);
       localStorage.setItem(key, text);
       previous = latest;
+      const retained = new Set(latest.map(row => row[2]));
+      for (const id of mine) if (!retained.has(id)) mine.delete(id);
       if (text !== JSON.stringify(paths)) {
         layer.replaceChildren();
         for (const row of latest) add(...row);
       }
     } catch {}
-    undo.disabled = clear.disabled = !layer.childElementCount;
+    undo.disabled = !mine.size;
+    clear.disabled = !layer.childElementCount;
   }
   function finish() {
     if (active === null) return;
@@ -64,7 +70,7 @@ export function start(margin: HTMLDetailsElement) {
     save();
   }
   function draw(radius: number) {
-    if (!points.length) add('', color);
+    if (!points.length) mine.add(add('', color));
     const last = points.at(-1);
     if (last && Math.hypot(last[0]-x, last[1]-y) < 1) return;
     points.push([x, y, radius]);
@@ -114,8 +120,15 @@ export function start(margin: HTMLDetailsElement) {
     color = button.dataset.color!;
     colors.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
   });
-  undo.onclick = () => { layer.lastElementChild?.remove(); save(); };
-  clear.onclick = () => { layer.replaceChildren(); save(); };
+  undo.onclick = () => {
+    for (const path of Array.from(layer.children).reverse()) {
+      if (!mine.delete(path.getAttribute('data-id')!)) continue;
+      path.remove();
+      save();
+      break;
+    }
+  };
+  clear.onclick = () => { mine.clear(); layer.replaceChildren(); save(); };
   function close() {
     finish();
     margin.open = false;
