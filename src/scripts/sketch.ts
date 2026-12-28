@@ -15,24 +15,52 @@ export function start(margin: HTMLDetailsElement) {
   let points: Point[] = [];
   let x = 300, y = 135;
 
-  function add(d: string, fill: string) {
+  function add(d: string, fill: string, id = crypto.getRandomValues(new Uint32Array(4)).join('-')) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('data-id', id);
     path.setAttribute('d', d);
     path.setAttribute('fill', fill);
     layer.append(path);
+    return id;
   }
+  type Stroke = [string, string, string];
+  function read(): Stroke[] {
+    const saved = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(saved)) throw new Error('Invalid sketch');
+    // Old two-field strokes get the same IDs in every tab until the next save.
+    return saved.filter((row: unknown) =>
+      Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1]))
+      .map(([d, fill, id], i) => [d, fill, typeof id === 'string' ? id : `legacy-${i}`]);
+  }
+  let previous: Stroke[] = [];
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) || '[]');
-    if (Array.isArray(saved)) for (const row of saved) {
-      if (Array.isArray(row) && typeof row[0] === 'string' && /^M[\d .aLQMZ-]+$/.test(row[0]) && /^#[a-f0-9]{6}$/.test(row[1])) add(row[0], row[1]);
-    }
+    previous = read();
+    for (const row of previous) add(...row);
   } catch {}
-  undo.disabled = clear.disabled = !layer.childElementCount;
+  const mine = new Set<string>();
+  undo.disabled = true;
+  clear.disabled = !layer.childElementCount;
 
   function save() {
-    undo.disabled = clear.disabled = !layer.childElementCount;
-    const paths = Array.from(layer.children, p => [p.getAttribute('d'), p.getAttribute('fill')]);
-    try { localStorage.setItem(key, JSON.stringify(paths)); } catch {}
+    const paths = Array.from(layer.children, (p): Stroke => [p.getAttribute('d')!, p.getAttribute('fill')!, p.getAttribute('data-id')!]);
+    try {
+      // Apply only this tab's additions and removals, even if other strokes moved.
+      const before = new Set(previous.map(row => row[2]));
+      const current = new Set(paths.map(row => row[2]));
+      const latest = read().filter(([, , id]) => !before.has(id) || current.has(id));
+      for (const row of paths) if (!before.has(row[2])) latest.push(row);
+      const text = JSON.stringify(latest);
+      localStorage.setItem(key, text);
+      previous = latest;
+      const retained = new Set(latest.map(row => row[2]));
+      for (const id of mine) if (!retained.has(id)) mine.delete(id);
+      if (text !== JSON.stringify(paths)) {
+        layer.replaceChildren();
+        for (const row of latest) add(...row);
+      }
+    } catch {}
+    undo.disabled = !mine.size;
+    clear.disabled = !layer.childElementCount;
   }
   function finish() {
     if (active === null) return;
@@ -42,7 +70,7 @@ export function start(margin: HTMLDetailsElement) {
     save();
   }
   function draw(radius: number) {
-    if (!points.length) add('', color);
+    if (!points.length) mine.add(add('', color));
     const last = points.at(-1);
     if (last && Math.hypot(last[0]-x, last[1]-y) < 1) return;
     points.push([x, y, radius]);
@@ -71,6 +99,7 @@ export function start(margin: HTMLDetailsElement) {
   pad.onpointermove = trace;
   pad.onlostpointercapture = e => { if (active === e.pointerId) finish(); };
   pad.onblur = finish;
+  window.addEventListener("pagehide", finish);
   pad.onkeydown = e => {
     if (typeof active === 'number') return;
     if (e.key === ' ') {
@@ -91,8 +120,15 @@ export function start(margin: HTMLDetailsElement) {
     color = button.dataset.color!;
     colors.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
   });
-  undo.onclick = () => { layer.lastElementChild?.remove(); save(); };
-  clear.onclick = () => { layer.replaceChildren(); save(); };
+  undo.onclick = () => {
+    for (const path of Array.from(layer.children).reverse()) {
+      if (!mine.delete(path.getAttribute('data-id')!)) continue;
+      path.remove();
+      save();
+      break;
+    }
+  };
+  clear.onclick = () => { mine.clear(); layer.replaceChildren(); save(); };
   function close() {
     finish();
     margin.open = false;

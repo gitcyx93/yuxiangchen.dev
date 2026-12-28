@@ -21,6 +21,7 @@ export function startDrawing(opts: {
   let size = SIZES[1];
   let tool: 'pen' | 'eraser' | 'scroll' = 'pen';
   let dirty = false;
+  let pending: Promise<string> | null = null;
 
   document.documentElement.classList.add('ink-drawing');
   const redraw = () => renderInk(root, svg, data, false);
@@ -96,12 +97,21 @@ export function startDrawing(opts: {
       redraw();
     }
     if (b.dataset.act === 'save') {
+      const snapshot = data;
       status.textContent = '保存中…';
+      const write = () => saver.save(snapshot);
+      const request = pending ? pending.then(write, write) : write();
+      pending = request;
       try {
-        status.textContent = await saver.save(data);
+        const message = await request;
+        if (pending !== request || data !== snapshot) return;
+        status.textContent = message;
         dirty = false;
       } catch (err) {
+        if (pending !== request || data !== snapshot) return;
         status.textContent = '没保存成功：' + ((err as Error)?.message || err);
+      } finally {
+        if (pending === request) pending = null;
       }
     }
     sync();

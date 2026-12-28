@@ -51,7 +51,9 @@ bell.addEventListener('click',event=>{
   }
 });
 
+let copyVersion = 0;
 function renderNote() {
+  copyVersion++;
   status.textContent='';
   address.hidden=true;
   note.textContent=message.value.trim() || initial;
@@ -75,12 +77,16 @@ message.addEventListener('input',renderNote);
 window.addEventListener('hashchange',readLink);
 readLink();
 copy.addEventListener('click',async()=>{
+  const version = ++copyVersion;
   const url = new URL(location.pathname,location.origin);
   url.hash = new URLSearchParams({note:message.value.trim()}).toString();
   try {
     await navigator.clipboard.writeText(url.href);
+    if (version !== copyVersion) return;
+    address.hidden=true;
     status.textContent=copy.dataset.copied;
   } catch {
+    if (version !== copyVersion) return;
     address.hidden=false;
     address.value=url.href;
     address.select();

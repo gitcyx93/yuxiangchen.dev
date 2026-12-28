@@ -1046,7 +1046,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
 
   let back = null;
   function word(s) {
-    if (lang === 'ja') return data[s] ?? ui[s] ?? s;
+    if (lang === 'ja') return Object.hasOwn(data, s) ? data[s] : Object.hasOwn(ui, s) ? ui[s] : s;
     back ||= new Map([...Object.entries(ui), ...Object.entries(data)].map(([zh, ja]) => [ja, zh]));
     return data[s] === undefined && back.has(s) ? back.get(s) : s;
   }
@@ -1085,7 +1085,19 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     const asked = (new URLSearchParams(root.location.search).get('cur') || '').toUpperCase();
     if (known(asked)) { cur = asked; keep(); }
   }
-  function keep() { try { root.localStorage.setItem(KEY, JSON.stringify({ cur, rates })); } catch { /* 这次有效 */ } }
+  function keep(changedRate) {
+    try {
+      const raw = root.localStorage.getItem(KEY);
+      let saved = {};
+      try { saved = JSON.parse(raw) || {}; } catch { /* 存坏了就用当前值 */ }
+      const next = { cur: changedRate && known(saved.cur) ? saved.cur : cur, rates: { ...rates } };
+      for (const c in rates) {
+        const n = saved.rates?.[c];
+        if (c !== changedRate && n?.v > 0 && typeof n.note === 'string') next.rates[c] = n;
+      }
+      root.localStorage.setItem(KEY, JSON.stringify(next));
+    } catch { /* 这次有效 */ }
+  }
   const per = (c) => (c === 'JPY' ? 1 : rates[c].v); // 1 单位等于多少日元
   const k = () => 1 / per(cur), foreign = () => cur !== 'JPY';
 
@@ -1112,7 +1124,7 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
     NAME, rates, k, foreign, nice, num, up, wan, is, unit, parse, get cur() { return cur; },
     use(c) { cur = c; }, // 只给测试用
     go(c) { cur = c; keep(); const u = new URL(root.location.href); u.searchParams.set('cur', c); if (u.href === root.location.href) root.location.reload(); else root.location.href = u.href; },
-    setRate(c, n) { rates[c] = n; keep(); },
+    setRate(c, n) { rates[c] = n; keep(c); },
   };
   if (node) module.exports = api; else root.Money = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -1251,7 +1263,8 @@ main > * { min-height: 0; overflow: hidden auto; padding: 18px 14px 20px; }
       if (!s) return o.empty ? { v: null } : { err: tr('要填一个数') };
       const cash = o.money !== false && M.is(o.unit) ? M.parse(s) : null; // 「500美元」
       if (cash == null && !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return { err: tr('只能填数字') };
-      const v = keep(cash == null ? into(round(Number(s))) : alien() ? cash : round(cash));
+      const v = cash == null ? keep(into(round(Number(s)))) : alien() ? cash : round(cash);
+      if (!Number.isFinite(v)) return { err: tr('只能填数字') };
       if (Number(s) < 0) return { err: tr('不能是负数') };
       if (v < o.min) return { err: tr`最少 ${num(out(o.min))}` };
       if (v > o.max) return { err: tr`最多 ${num(out(o.max))}` };
@@ -2197,8 +2210,8 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
   // ── 导出、导入 ──
   const exportBook = (book, now = new Date()) =>
     JSON.stringify({ app: KEY, v: V, exportedAt: now.toISOString(), decisions: book.list }, null, 2) + '\n';
-  // savedAt 只在内容变了时才动，所以比一下就知道有没有改过还没导出的
-  const unexported = (book) => !book.exportedAt || (book.savedAt || '') > book.exportedAt;
+  // 新记录直接记下导出后是否改动，旧记录才用时间比较。
+  const unexported = (book) => !book.exportedAt || (book.changedSinceExport ?? ((book.savedAt || '') > book.exportedAt));
 
   // 有一处不对就整份不收，book 原样返回。seed 是自带的示例：没动过的示例可以被换掉
   function importBook(text, book, seed) {
@@ -2252,8 +2265,10 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     if (locked) return fail(tr('旧内容读不出来，不能盖掉它。请导出。'));
     try {
       const old = storage.getItem(KEY);
-      if (seen !== undefined && old !== seen) return fail(tr('另一个窗口改过了。先导出，再刷新。'));
-      const next = { ...book, savedAt: last && same(last.list, book.list) ? last.savedAt : now.toISOString() };
+      if (old !== (seen ?? null)) return fail(tr('另一个窗口改过了。先导出，再刷新。'));
+      const changed = !last || !same(last.list, book.list);
+      const next = { ...book, savedAt: changed ? now.toISOString() : last.savedAt };
+      if (changed && book.exportedAt === last?.exportedAt) next.changedSinceExport = true;
       const text = JSON.stringify(next);
       storage.setItem(KEY, text); seen = text; last = next;
       const why = notice; notice = '';
@@ -3277,7 +3292,7 @@ Object.assign(JA.data, {"我的账":"自分の収支","用三年再卖掉。":"3
     a.href = URL.createObjectURL(new Blob([S.export(book, now)], { type: 'application/json' }));
     a.download = `worth-${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())}.json`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
-    giveBook({ ...book, exportedAt: now.toISOString() });
+    giveBook({ ...book, exportedAt: now.toISOString(), changedSinceExport: false });
   }
   async function upload(file) {
     let s;
