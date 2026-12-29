@@ -6,7 +6,7 @@ This is Chen Yuxiang's personal site. It is the public face of a private reposit
 
 - Attach PDL to the session before designing or changing anything visible here (`add_repo`, owner `gitcyx93`, repo `personal-design-language`), then read its `AGENTS.md`. Its rules apply to this site.
 - Everything the owner says about how something looks or feels goes into PDL's `taste/verdicts.md`, verbatim, not into this repository. This repository is public; PDL's `taste/` and `sensibility/` are private and must never be copied here.
-- Pages under `public/photo-editing/` and `public/portrait-retouch/` are generated from PDL's `lab/` by `python3 lab/publish_site.py <path to this repo>`. Do not edit them here.
+- Pages under `public/photo-editing/`, `public/portrait-retouch/`, `public/ja/portrait-retouch/` and `public/niigata-inbound/` are generated from PDL's `lab/` by `python3.13 lab/publish_site.py <path to this repo>`. Do not edit them here.
 - Pages written directly in this repository (`src/`) follow PDL's `web` dialect (`dialects/web/`). It is at an early stage: where it is silent, follow the owner's corrections and record them in PDL.
 
 ## Deploying
@@ -20,7 +20,7 @@ The domain `yuxiangchen.dev` is bound to this Pages project (rebound by the owne
 The owner draws arrows and circles on the home page himself. Strokes live in `src/data/ink.json` (one entry per language) and are drawn by `src/scripts/ink.ts`; each stroke is pinned to the nearest `data-anchor` element and shows only on the layout it was drawn on (wide or narrow, split at 760px).
 
 - Drawing page: the private Artifact https://claude.ai/artifact/D5ktrGVtsQqAXwC6QoJqHN (built by `tools/ink_artifact.py` from `dist/`). Its save button writes `ink/<lang>` into that Artifact's database as `{json, at}`. To publish his drawing: read it with `ArtifactData` (`get`, collection `ink`, doc `zh`), put the parsed object under that language in `src/data/ink.json`, build, commit.
-- Fallback: any page with `?draw` in the URL opens the same tools locally and downloads `ink-<lang>.json` on save.
+- Fallback: the home page with `?draw` in the URL opens the same tools locally and downloads `ink-<lang>.json` on save.
 - After changing the page layout, rebuild the Artifact so the owner draws on the current layout.
 
 <!-- pdl:start（由 personal-design-language 的 npm run export 生成，不手改） -->
